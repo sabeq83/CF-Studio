@@ -45,9 +45,11 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [newPresetKey, setNewPresetKey] = useState('');
   const [visualStylePreset, setVisualStylePreset] = useState('3d_claymation_cozy');
 
-  const [tasks, setTasks] = useState([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
+  const [loadingMoreCampaigns, setLoadingMoreCampaigns] = useState(false);
   const [campaigns, setCampaigns] = useState([]);
+  const [totalCampaigns, setTotalCampaigns] = useState(0);
+  const [hasMoreCampaigns, setHasMoreCampaigns] = useState(false);
 
   const [productionMode, setProductionMode] = useState('single');
   const [activeAccordion, setActiveAccordion] = useState(captureMode ? -1 : 0);
@@ -56,6 +58,10 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [toast, setToast] = useState(null);
   const pollingRef = useRef(null);
   const terminalRef = useRef(null);
+  const campaignSentinelRef = useRef(null);
+  const campaignsRef = useRef([]);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const [showConfigForm, setShowConfigForm] = useState(false);
   const [isSchedulerActive, setIsSchedulerActive] = useState(true);
@@ -68,6 +74,10 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [brandProfiles, setBrandProfiles] = useState([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [filterBrandId, setFilterBrandId] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [campaignSearchQuery, setCampaignSearchQuery] = useState('');
+  const [debouncedCampaignSearch, setDebouncedCampaignSearch] = useState('');
+  const filtersRef = useRef({ brandId: 'all', status: 'all', q: '' });
   const [products, setProducts] = useState([]);
   const [campaignName, setCampaignName] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -398,7 +408,6 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
 
   useEffect(() => {
     fetchAssets('', '');
-    if (!captureMode) fetchTasks();
     if (!captureMode) pollLogs();
     fetchNicheKBs();
     fetch('/api/v2/brand-profiles').then(r => r.json()).then(d => { if (d.success) setBrandProfiles(d.data || []); }).catch(() => {});
@@ -407,16 +416,55 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     fetchPresets();
 
     pollingRef.current = captureMode ? null : setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (loadingMoreRef.current) return;
       fetchTasks(true);
-    }, 5000);
+    }, 8000);
 
-    const logInterval = captureMode ? null : setInterval(pollLogs, 3000);
+    const logInterval = captureMode ? null : setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pollLogs();
+    }, 3000);
 
     return () => {
       clearInterval(pollingRef.current);
       clearInterval(logInterval);
     };
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCampaignSearch(campaignSearchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [campaignSearchQuery]);
+
+  useEffect(() => {
+    filtersRef.current = {
+      brandId: filterBrandId,
+      status: filterStatus,
+      q: debouncedCampaignSearch
+    };
+    if (!captureMode) {
+      fetchTasks(false, false);
+    }
+  }, [filterBrandId, filterStatus, debouncedCampaignSearch]);
+
+  useEffect(() => {
+    if (captureMode || !hasMoreCampaigns) return;
+    const sentinel = campaignSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting) && !loadingMoreRef.current && !loadingTasks) {
+          fetchTasks(false, true);
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCampaigns, loadingTasks, campaigns.length]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -789,106 +837,55 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     showToast('Tabel review kombinasi berhasil dibuat!');
   };
 
-  const fetchTasks = async (isPoll = false) => {
-    if (!isPoll) setLoadingTasks(true);
+  const CAMPAIGN_PAGE_SIZE = 20;
+
+  const fetchTasks = async (isPoll = false, append = false) => {
+    if (append && loadingMoreRef.current) return;
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current;
+    if (append) {
+      loadingMoreRef.current = true;
+      setLoadingMoreCampaigns(true);
+    } else if (!isPoll) {
+      setLoadingTasks(true);
+    }
+
     try {
-      const res = await fetch('/api/v2/multiplier');
+      const activeFilters = filtersRef.current;
+      const offset = append ? campaignsRef.current.length : 0;
+      const limit = isPoll ? Math.max(campaignsRef.current.length, CAMPAIGN_PAGE_SIZE) : CAMPAIGN_PAGE_SIZE;
+      const qs = new URLSearchParams({
+        mode: 'summary',
+        limit: String(limit),
+        offset: String(offset),
+        brandId: activeFilters.brandId || 'all',
+        status: activeFilters.status || 'all',
+        ...(activeFilters.q ? { q: activeFilters.q } : {})
+      });
+      const res = await fetch(`/api/v2/multiplier?${qs.toString()}`);
       const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
       if (data.success) {
-        setTasks(data.tasks || []);
+        const incoming = data.campaigns || [];
+        let nextCampaigns = incoming;
+        if (append) {
+          const seen = new Set(campaignsRef.current.map(c => c.id));
+          nextCampaigns = [...campaignsRef.current, ...incoming.filter(c => !seen.has(c.id))];
+        }
+        campaignsRef.current = nextCampaigns;
+        setCampaigns(nextCampaigns);
+        setTotalCampaigns(Number(data.pagination?.total ?? nextCampaigns.length));
+        setHasMoreCampaigns(Boolean(data.pagination?.hasMore));
         setIsSchedulerActive(data.isSchedulerActive);
-
-        // Group tasks into campaigns (batches)
-        const groups = {};
-        data.tasks.forEach(t => {
-          const bid = t.batch_id || `single_${t.id}`;
-          if (!groups[bid]) {
-            let brandName = '';
-            let bridgingObj = {};
-            let audioObj = {};
-            try {
-              const snap = t.product_snapshot_json ? (typeof t.product_snapshot_json === 'string' ? JSON.parse(t.product_snapshot_json) : t.product_snapshot_json) : null;
-              brandName = snap?.product_name || '';
-            } catch (_) {}
-            try { bridgingObj = typeof t.bridging_config_json === 'string' ? JSON.parse(t.bridging_config_json) : (t.bridging_config_json || {}); } catch(_) {}
-            try { audioObj = typeof t.audio_config_json === 'string' ? JSON.parse(t.audio_config_json) : (t.audio_config_json || {}); } catch(_) {}
-
-            const resolvedCampaignName = t.campaign_name || bridgingObj.campaign_name || audioObj.campaignName || t.yt_title || (t.new_caption ? t.new_caption.slice(0, 50) : `Multiplier Campaign ${bid.slice(-6)}`);
-            const resolvedBrandId = t.brand_profile_id || bridgingObj.brand_profile_id || audioObj.brandProfileId || 'default_tenant';
-            const resolvedBrandName = t.account_name || t.brand_name || bridgingObj.brandName || bridgingObj.account_name || audioObj.accountName || brandName || 'Tanpa Akun';
-
-            groups[bid] = {
-              id: bid,
-              brand_profile_id: resolvedBrandId,
-              brand_name: resolvedBrandName,
-              campaign_name: resolvedCampaignName,
-              created_at: t.created_at,
-              status: t.status,
-              tasks: [],
-              stats: {
-                total: 0, completed: 0, failed: 0, processing: 0, paused: 0, draft: 0,
-                storyboard_done: 0, tts_done: 0, visuals_done: 0
-              }
-            };
-          } else if (t.campaign_name && groups[bid].campaign_name.startsWith('Multiplier Campaign')) {
-            groups[bid].campaign_name = t.campaign_name;
-          } else if (t.yt_title && groups[bid].campaign_name.startsWith('Multiplier Campaign')) {
-            groups[bid].campaign_name = t.yt_title;
-          }
-          groups[bid].tasks.push(t);
-          groups[bid].stats.total++;
-          if (t.status === 'draft') {
-            groups[bid].stats.draft++;
-          } else if (t.status === 'completed') {
-            groups[bid].stats.completed++;
-          } else if (t.status === 'failed') {
-            groups[bid].stats.failed++;
-          } else if (t.status === 'paused') {
-            groups[bid].stats.paused++;
-          } else {
-            groups[bid].stats.processing++;
-          }
-
-          // 1. Progres Riil Storyboard (Naskah & Storyboard selesai dibuat)
-          const hasStoryboard = !!(t.remake_storyboard_json && t.remake_storyboard_json !== '[]') ||
-            ['waiting_approval', 'generating_audio', 'generating_visuals', 'ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasStoryboard) groups[bid].stats.storyboard_done++;
-
-          // 2. Progres Riil TTS Audio (Voiceover selesai di-generate)
-          const hasAudio = !!(t.audio_path || t.final_audio_path) ||
-            ['generating_visuals', 'ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasAudio) groups[bid].stats.tts_done++;
-
-          // 3. Progres Riil Visual (Klip video AI selesai dibuat)
-          const hasVisuals = !!(t.video_paths_json && t.video_paths_json !== '[]') ||
-            ['ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasVisuals) groups[bid].stats.visuals_done++;
-        });
-
-        // Determine aggregated campaign status
-        const campaignList = Object.values(groups).map(g => {
-          let overallStatus = 'running';
-          if (g.stats.draft === g.stats.total && g.stats.total > 0) {
-            overallStatus = 'draft';
-          } else if (g.stats.completed === g.stats.total && g.stats.total > 0) {
-            overallStatus = 'completed';
-          } else if (g.stats.processing > 0) {
-            overallStatus = 'running';
-          } else if (g.stats.failed > 0) {
-            overallStatus = 'failed';
-          } else if (g.stats.paused > 0) {
-            overallStatus = 'paused';
-          }
-
-          return { ...g, status: overallStatus };
-        });
-
-        setCampaigns(campaignList.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
       }
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isPoll) setLoadingTasks(false);
+      if (append) {
+        loadingMoreRef.current = false;
+        setLoadingMoreCampaigns(false);
+      } else if (!isPoll) {
+        setLoadingTasks(false);
+      }
     }
   };
 
@@ -1133,7 +1130,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     }
   };
 
-  const filteredCampaigns = campaigns.filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId);
+  const filteredCampaigns = campaigns;
 
 
   function validateStudioStep(step) {
@@ -3172,10 +3169,51 @@ return (
           flexWrap: 'wrap',
           gap: 12
         }}>
-          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>🎬 Daftar Kampanye Multiplier ({filteredCampaigns.length})</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔍 FILTER BRAND:</span>
+          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+            🎬 Daftar Kampanye Multiplier ({filteredCampaigns.length}{totalCampaigns > filteredCampaigns.length ? ` / ${totalCampaigns}` : ''})
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+            <input
+              type="search"
+              aria-label="Cari kampanye Multiplier"
+              placeholder="Cari nama atau ID kampanye..."
+              value={campaignSearchQuery}
+              onChange={e => setCampaignSearchQuery(e.target.value)}
+              style={{
+                background: 'var(--input-bg)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                fontSize: '0.8rem',
+                minWidth: '210px',
+                flex: '1 1 210px',
+                maxWidth: '300px'
+              }}
+            />
             <select
+              aria-label="Filter Status Kampanye Multiplier"
+              value={filterStatus}
+              onChange={e => setFilterStatus(e.target.value)}
+              style={{
+                background: 'var(--surface-interactive)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: 600
+              }}
+            >
+              <option value="all">Semua Status</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed (Ada Error)</option>
+              <option value="running">Running</option>
+              <option value="paused">Paused</option>
+            </select>
+            <select
+              aria-label="Filter Brand Kampanye Multiplier"
               value={filterBrandId}
               onChange={e => setFilterBrandId(e.target.value)}
               style={{
@@ -3194,6 +3232,20 @@ return (
                 <option key={bp.id} value={bp.id}>{bp.brand_name}</option>
               ))}
             </select>
+            {(filterBrandId !== 'all' || filterStatus !== 'all' || campaignSearchQuery) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setFilterBrandId('all');
+                  setFilterStatus('all');
+                  setCampaignSearchQuery('');
+                }}
+                style={{ fontSize: '0.75rem', padding: '6px 10px' }}
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
 
@@ -3203,7 +3255,11 @@ return (
         ) : filteredCampaigns.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
             <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🎬</div>
-            <p style={{ color: 'var(--text-muted)' }}>Tidak ada kampanye yang cocok dengan filter brand ini.</p>
+            <p style={{ color: 'var(--text-muted)' }}>
+              {filterBrandId !== 'all' || filterStatus !== 'all' || debouncedCampaignSearch
+                ? 'Tidak ada kampanye yang cocok dengan pencarian atau filter saat ini.'
+                : 'Belum ada kampanye Multiplier.'}
+            </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -3248,7 +3304,7 @@ return (
                           borderRadius: 4,
                           fontWeight: 700
                         }}>
-                          🧬 1 BLUEPRINT TO 5 MULTI-ANGLES
+                          🧬 1 BLUEPRINT TO {c.stats?.total || 0} MULTI-ANGLES
                         </span>
                         <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', padding: '3px 8px', borderRadius: 8, background: statusBg, color: statusColor, border: `1px solid ${statusBorder}` }}>
                           {c.status}
@@ -3351,6 +3407,23 @@ return (
                 </div>
               );
             })}
+            <div ref={campaignSentinelRef} style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              {hasMoreCampaigns ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={loadingMoreCampaigns}
+                  onClick={() => fetchTasks(false, true)}
+                  style={{ padding: '8px 16px', fontSize: '0.8rem' }}
+                >
+                  {loadingMoreCampaigns
+                    ? 'Memuat 20 kampanye berikutnya...'
+                    : `Muat 20 kampanye lagi (menampilkan ${filteredCampaigns.length} dari ${totalCampaigns})`}
+                </button>
+              ) : (
+                <span>Menampilkan seluruh {filteredCampaigns.length} kampanye.</span>
+              )}
+            </div>
           </div>
         )}
 

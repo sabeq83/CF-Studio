@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup — Detail Kampanye Bersih &amp; Infinite Scroll (Multiplier / Pillar)</title>
+  <style>
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-subtle: rgba(0, 0, 0, 0.24);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --overlay-subtle: rgba(30, 41, 59, 0.06);
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #66758a;
+      --border-subtle: #d8e0ea;
+      --border-strong: #aebccd;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 12px 34px rgba(31, 45, 61, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-ring) 72%, transparent);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .topbar-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+      padding: 8px 14px;
+      border-radius: var(--radius-xs);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      border-color: var(--action-primary);
+    }
+    .theme-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .notice-bar {
+      background: var(--status-info-soft);
+      border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
+      color: var(--text-primary);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      margin-bottom: 20px;
+    }
+
+    .surface-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-switcher {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+
+    .col-header {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .detail-box {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .detail-meta {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .code-id {
+      font-family: var(--font-mono);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-solid {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      border: none;
+      padding: 8px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 12px;
+      border-radius: var(--radius-xs);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .removed-accordion {
+      border: 1px dashed var(--status-danger);
+      background: var(--status-danger-soft);
+      border-radius: var(--radius-xs);
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-decoration: line-through;
+      opacity: 0.85;
+    }
+    .kept-accordion {
+      border: 1px solid color-mix(in srgb, var(--status-success) 45%, transparent);
+      background: var(--surface-interactive);
+      border-radius: var(--radius-xs);
+      padding: 12px 14px;
+      font-size: 0.82rem;
+    }
+    .kept-accordion summary {
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+    }
+    .items-table th, .items-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .items-table th {
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    /* Infinite scroll list section */
+    .filter-bar {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .filter-select, .filter-input {
+      background: var(--input-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+    .filter-select {
+      font-weight: 600;
+    }
+    .filter-input {
+      min-width: 220px;
+      flex: 1 1 220px;
+    }
+    .filter-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+
+    .scroll-viewport {
+      max-height: 560px;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .campaign-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .campaign-card:hover {
+      border-color: var(--border-strong);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tag-chip {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .status-chip {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .status-completed { background: var(--status-success-soft); color: var(--status-success); }
+    .status-running { background: var(--status-info-soft); color: var(--status-info); }
+    .status-failed { background: var(--status-danger-soft); color: var(--status-danger); }
+    .status-paused { background: var(--status-warning-soft); color: var(--status-warning); }
+
+    .metrics-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .sentinel-box {
+      padding: 18px;
+      text-align: center;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 class="topbar-title">Mockup Review — Detail Kampanye Bersih &amp; Infinite Scroll</h1>
+      <p class="topbar-sub">Tahap 1 review UI sebelum perubahan backend/komponen Next.js (data di bawah adalah simulasi).</p>
+    </div>
+    <div class="controls">
+      <button type="button" class="tab-btn" id="tab-detail" aria-selected="true" onclick="switchView('detail')">1. Halaman Detail (Tanpa 4 Accordion)</button>
+      <button type="button" class="tab-btn" id="tab-infinite" aria-selected="false" onclick="switchView('infinite')">2. Infinite Scroll (Multiplier &amp; Pillar)</button>
+      <button type="button" class="theme-btn" id="theme-toggle" onclick="toggleTheme()">Mode Terang</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: DETAIL KAMPANYE BERSIH -->
+    <section id="view-detail">
+      <div class="notice-bar">
+        Keempat accordion <strong>Info Konfigurasi</strong> (<em>Basic Creative Strategy</em>, <em>Aesthetics &amp; Visual Settings</em>, <em>Product Bridging Settings</em>, <em>Visual Identity</em>) dihapus di 3 halaman detail. Di <strong>Pillar Campaign</strong>, panel kontrol <strong>Finishing Pass Override &amp; Live Preview</strong> tetap dipertahankan.
+      </div>
+
+      <div class="section-switcher">
+        <button type="button" class="tab-btn" id="page-multiplier" aria-selected="true" onclick="switchDetailPage('multiplier')">Multiplier Labs Detail</button>
+        <button type="button" class="tab-btn" id="page-re" aria-selected="false" onclick="switchDetailPage('re')">RE Campaign Detail</button>
+        <button type="button" class="tab-btn" id="page-pillar" aria-selected="false" onclick="switchDetailPage('pillar')">Pillar Campaign Detail</button>
+      </div>
+
+      <div class="split-grid">
+        <!-- Sebelum -->
+        <div class="surface-card">
+          <div class="col-header">
+            <span>Sebelum (Saat Ini)</span>
+            <span class="status-chip status-paused">4 Accordion Menghalangi Daftar Item</span>
+          </div>
+          <div class="detail-box" id="detail-before"></div>
+        </div>
+
+        <!-- Sesudah -->
+        <div class="surface-card">
+          <div class="col-header">
+            <span>Sesudah (Usulan)</span>
+            <span class="status-chip status-completed">Langsung ke Aksi &amp; Item Produksi</span>
+          </div>
+          <div class="detail-box" id="detail-after"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: INFINITE SCROLL MULTIPLIER & PILLAR -->
+    <section id="view-infinite" class="hidden">
+      <div class="notice-bar" id="perf-summary">
+        Simulasi memuat <strong>20 kampanye per permintaan</strong> (dari 65 data simulasi). Gulir ke bagian bawah kotak daftar untuk memicu pemuatan 20 kampanye berikutnya secara otomatis, atau ubah filter Brand untuk menguji paginasi dari sisi server.
+      </div>
+
+      <div class="section-switcher">
+        <button type="button" class="tab-btn" id="list-multiplier" aria-selected="true" onclick="switchListKind('multiplier')">Daftar Multiplier Labs (Batch Summary)</button>
+        <button type="button" class="tab-btn" id="list-pillar" aria-selected="false" onclick="switchListKind('pillar')">Daftar Pillar Campaign</button>
+      </div>
+
+      <div class="filter-bar">
+        <div>
+          <strong id="list-heading">Daftar Kampanye Multiplier</strong>
+          <span id="list-counter" style="margin-left:8px; font-size:0.82rem; color:var(--text-muted);">Menampilkan 20 dari 65</span>
+        </div>
+        <div class="filter-controls">
+          <input
+            type="search"
+            id="search-input"
+            class="filter-input"
+            placeholder="Cari nama atau ID kampanye..."
+            aria-label="Cari nama atau ID kampanye"
+            oninput="onSearchChange(this.value)"
+          />
+          <select id="status-filter" class="filter-select" aria-label="Filter Status Kampanye" onchange="onStatusChange(this.value)">
+            <option value="all">Semua Status</option>
+            <option value="completed">Completed</option>
+            <option value="failed">Failed (Ada Error)</option>
+            <option value="running">Running</option>
+            <option value="paused">Paused</option>
+          </select>
+          <select id="brand-filter" class="filter-select" aria-label="Filter Brand" onchange="onBrandChange(this.value)">
+            <option value="all">Semua Brand</option>
+            <option value="nutribake">NutriBake</option>
+            <option value="dapurbotani">DapurBotani</option>
+            <option value="siasatsehat">SiasatSehat</option>
+          </select>
+          <button type="button" class="btn-ghost" onclick="resetAllFilters()">Reset Filter</button>
+        </div>
+      </div>
+
+      <div class="scroll-viewport" id="scroll-viewport">
+        <div id="campaign-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+        <div class="sentinel-box" id="scroll-sentinel">
+          <div id="sentinel-text">Gulir ke bawah untuk memuat 20 kampanye berikutnya...</div>
+          <button type="button" class="btn-solid" id="load-more-btn" style="margin-top:10px;" onclick="loadNextPage()">Muat 20 Kampanye Lagi</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentDetailPage = 'multiplier';
+    let currentListKind = 'multiplier';
+    let currentBrand = 'all';
+    let currentStatus = 'all';
+    let currentSearch = '';
+    let visibleCount = 20;
+    let isLoadingMore = false;
+    const PAGE_SIZE = 20;
+
+    const BRANDS = [
+      { id: 'nutribake', name: 'NutriBake' },
+      { id: 'dapurbotani', name: 'DapurBotani' },
+      { id: 'siasatsehat', name: 'SiasatSehat' }
+    ];
+    const STATUSES = ['completed', 'running', 'completed', 'paused', 'failed'];
+
+    const SAMPLE_DATA = Array.from({ length: 65 }, (_, i) => {
+      const idx = i + 1;
+      const b = BRANDS[i % BRANDS.length];
+      const st = STATUSES[i % STATUSES.length];
+      const hasFailedItem = st === 'failed' || (st === 'running' && i % 10 === 1);
+      return {
+        id: `sim_${String(idx).padStart(3, '0')}`,
+        brandId: b.id,
+        brandName: b.name,
+        title: `[SIMULASI #${idx}] Kampanye ${b.name} Batch ${Math.ceil(idx / 3)}`,
+        status: st,
+        total: 4 + (i % 4),
+        done: st === 'completed' ? 4 + (i % 4) : 2,
+        failed: hasFailedItem ? 1 : 0,
+        createdAt: `29 Nov 2026, ${String(7 - Math.floor(i / 12)).padStart(2, '0')}:${String(59 - (i % 60)).padStart(2, '0')}`
+      };
+    });
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', next);
+      document.getElementById('theme-toggle').textContent = next === 'light' ? 'Mode Gelap' : 'Mode Terang';
+    }
+
+    function switchView(view) {
+      document.getElementById('view-detail').classList.toggle('hidden', view !== 'detail');
+      document.getElementById('view-infinite').classList.toggle('hidden', view !== 'infinite');
+      document.getElementById('tab-detail').setAttribute('aria-selected', String(view === 'detail'));
+      document.getElementById('tab-infinite').setAttribute('aria-selected', String(view === 'infinite'));
+    }
+
+    function switchDetailPage(kind) {
+      currentDetailPage = kind;
+      ['multiplier', 're', 'pillar'].forEach(k => {
+        document.getElementById('page-' + k).setAttribute('aria-selected', String(k === kind));
+      });
+      renderDetailComparison();
+    }
+
+    function renderDetailComparison() {
+      const metaMap = {
+        multiplier: {
+          title: '[SIMULASI] Kampanye Multiplier: Pan Anti-Lengket Seri A',
+          id: 'batch_mul_demo_01',
+          brand: 'NutriBake',
+          extra: '1 Blueprint -> 5 Angles',
+          actions: ['Jalankan Kampanye', 'Skeduler Aktif', 'Push to Contentflow', 'Sync to Nextcloud', 'Export Data'],
+          hasFinishing: false,
+          tableTitle: 'Item Produksi Video (5)',
+          rows: ['Angle 1 — Masak Telur Tanpa Minyak', 'Angle 2 — Uji Mudah Dibilas']
+        },
+        re: {
+          title: '[SIMULASI] RE Campaign: Wajan Ceramic Cream 28cm',
+          id: 're_demo_02',
+          brand: 'DapurBotani',
+          extra: 'MANUAL REVIEW',
+          actions: ['Pause Campaign', 'Push to Content Flow', 'Sync to Cloud'],
+          hasFinishing: false,
+          tableTitle: 'Item Produksi Video (4)',
+          rows: ['Item 1 — Hook Kerak Membandel', 'Item 2 — Demo Panas Merata']
+        },
+        pillar: {
+          title: '[SIMULASI] Pillar Campaign: Edukasi Baking Sehat',
+          id: 'opc_demo_03',
+          brand: 'NutriBake',
+          extra: 'FULL AUTO PILOT',
+          actions: ['Pause Campaign', 'Push to Contentflow', 'Sync to Cloud'],
+          hasFinishing: true,
+          tableTitle: 'Item Produksi Video (6)',
+          rows: ['Pilar 1 — Pengganti Gula Rafinasi', 'Pilar 2 — Teknik Adonan Anti Bantat']
+        }
+      };
+
+      const cfg = metaMap[currentDetailPage];
+      const headerHtml = `
+        <div>
+          <strong style="font-size:1.05rem;">${cfg.title}</strong>
+          <div class="detail-meta" style="margin-top:8px;">
+            <span>ID: <span class="code-id">${cfg.id}</span></span>
+            <span>Brand: <strong>${cfg.brand}</strong></span>
+            <span class="tag-chip">${cfg.extra}</span>
+          </div>
+          <div class="btn-row" style="margin-top:12px;">
+            ${cfg.actions.map((a, idx) => `<button type="button" class="${idx === 0 ? 'btn-solid' : 'btn-ghost'}">${a}</button>`).join('')}
+          </div>
+        </div>
+      `;
+
+      const removedBlock = [
+        'Info Konfigurasi Basic Creative Strategy',
+        'Info Konfigurasi Aesthetics & Visual Settings',
+        'Info Konfigurasi Product Bridging Settings',
+        'Info Konfigurasi Visual Identity'
+      ].map(title => `
+        <div class="removed-accordion">
+          <span>${title}</span>
+          <span style="font-weight:700; font-size:0.72rem;">DIHAPUS</span>
+        </div>
+      `).join('');
+
+      const finishingBlock = cfg.hasFinishing ? `
+        <details open class="kept-accordion">
+          <summary>
+            <span>Finishing Pass Override &amp; Live Preview (7 Templates)</span>
+            <span class="status-chip status-completed">Dipertahankan</span>
+          </summary>
+          <div style="margin-top:10px; color:var(--text-secondary); font-size:0.78rem;">
+            Kontrol interaktif template finishing, caption mode, dan loudness target tetap tersedia di halaman detail Pillar Campaign.
+          </div>
+        </details>
+      ` : '';
+
+      const tableHtml = `
+        <div>
+          <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px;">${cfg.tableTitle}</div>
+          <table class="items-table">
+            <thead>
+              <tr><th>#</th><th>Judul / Angle</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              ${cfg.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r}</td><td><span class="status-chip status-completed">Ready</span></td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById('detail-before').innerHTML = headerHtml + removedBlock + finishingBlock + tableHtml;
+      document.getElementById('detail-after').innerHTML = headerHtml + finishingBlock + tableHtml;
+    }
+
+    function switchListKind(kind) {
+      currentListKind = kind;
+      document.getElementById('list-multiplier').setAttribute('aria-selected', String(kind === 'multiplier'));
+      document.getElementById('list-pillar').setAttribute('aria-selected', String(kind === 'pillar'));
+      document.getElementById('list-heading').textContent =
+        kind === 'multiplier' ? 'Daftar Kampanye Multiplier' : 'Daftar Kampanye Pillar';
+      resetSimulation();
+    }
+
+    function onBrandChange(val) {
+      currentBrand = val;
+      resetSimulation();
+    }
+
+    function onStatusChange(val) {
+      currentStatus = val;
+      resetSimulation();
+    }
+
+    function onSearchChange(val) {
+      currentSearch = (val || '').trim().toLowerCase();
+      resetSimulation();
+    }
+
+    function resetAllFilters() {
+      currentBrand = 'all';
+      currentStatus = 'all';
+      currentSearch = '';
+      document.getElementById('brand-filter').value = 'all';
+      document.getElementById('status-filter').value = 'all';
+      document.getElementById('search-input').value = '';
+      resetSimulation();
+    }
+
+    function resetSimulation() {
+      visibleCount = PAGE_SIZE;
+      document.getElementById('scroll-viewport').scrollTop = 0;
+      renderCampaignList();
+    }
+
+    function getFilteredData() {
+      return SAMPLE_DATA.filter(item => {
+        if (currentBrand !== 'all' && item.brandId !== currentBrand) return false;
+        if (currentStatus === 'failed') {
+          if (item.status !== 'failed' && item.failed === 0) return false;
+        } else if (currentStatus !== 'all' && item.status !== currentStatus) {
+          return false;
+        }
+        if (currentSearch) {
+          const hay = `${item.title} ${item.id} ${item.brandName}`.toLowerCase();
+          if (!hay.includes(currentSearch)) return false;
+        }
+        return true;
+      });
+    }
+
+    function loadNextPage() {
+      const total = getFilteredData().length;
+      if (isLoadingMore || visibleCount >= total) return;
+      isLoadingMore = true;
+      document.getElementById('sentinel-text').textContent = 'Memuat 20 kampanye berikutnya dari server...';
+      document.getElementById('load-more-btn').disabled = true;
+
+      setTimeout(() => {
+        visibleCount = Math.min(visibleCount + PAGE_SIZE, total);
+        isLoadingMore = false;
+        renderCampaignList();
+      }, 350);
+    }
+
+    function renderCampaignList() {
+      const all = getFilteredData();
+      const slice = all.slice(0, visibleCount);
+      const hasMore = visibleCount < all.length;
+
+      document.getElementById('list-counter').textContent = `Menampilkan ${slice.length} dari ${all.length}`;
+
+      const listEl = document.getElementById('campaign-list');
+      if (slice.length === 0) {
+        listEl.innerHTML = `<div class="sentinel-box">Tidak ada kampanye yang cocok dengan pencarian/filter saat ini. <button type="button" class="btn-ghost" style="margin-left:8px;" onclick="resetAllFilters()">Reset Filter</button></div>`;
+      } else {
+        listEl.innerHTML = slice.map(item => `
+          <div class="campaign-card">
+            <div class="card-top">
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <span class="tag-chip">Brand: ${item.brandName}</span>
+                  <span class="status-chip status-${item.status}">${item.status}</span>
+                </div>
+                <strong>${item.title}</strong>
+              </div>
+              <span style="font-size:0.76rem; color:var(--text-muted);">${item.createdAt}</span>
+            </div>
+            <div class="metrics-row">
+              <span>${currentListKind === 'multiplier' ? 'Total Sudut Pandang' : 'Jumlah Konten'}: <strong>${item.total}</strong></span>
+              <span>Selesai: <strong>${item.done}/${item.total}</strong></span>
+              <span>Gagal: <strong>${item.failed}</strong></span>
+              <span class="code-id">${item.id}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const sentinel = document.getElementById('scroll-sentinel');
+      const sentinelText = document.getElementById('sentinel-text');
+      const loadBtn = document.getElementById('load-more-btn');
+      sentinel.classList.toggle('hidden', all.length === 0);
+
+      if (hasMore) {
+        sentinelText.textContent = `Menampilkan ${slice.length} dari ${all.length} kampanye. Gulir ke bawah untuk memuat 20 lagi.`;
+        loadBtn.classList.remove('hidden');
+        loadBtn.disabled = false;
+      } else {
+        sentinelText.textContent = `Semua ${all.length} kampanye sudah dimuat.`;
+        loadBtn.classList.add('hidden');
+      }
+    }
+
+    // IntersectionObserver inside scroll viewport to simulate automatic infinite scroll
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        loadNextPage();
+      }
+    }, {
+      root: document.getElementById('scroll-viewport'),
+      rootMargin: '120px'
+    });
+    observer.observe(document.getElementById('scroll-sentinel'));
+
+    renderDetailComparison();
+    renderCampaignList();
+  </script>
+</body>
+</html>

@@ -42,6 +42,9 @@ const MINIMAX_VOICES = [
 export default function OrganicPillarPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalCampaigns, setTotalCampaigns] = useState(0);
+  const [hasMoreCampaigns, setHasMoreCampaigns] = useState(false);
   const [creating, setCreating] = useState(false);
   const [submitStatus, setSubmitStatus] = useState('running');
   const [showForm, setShowForm] = useState(false);
@@ -81,6 +84,16 @@ export default function OrganicPillarPage() {
   const [brandProfiles, setBrandProfiles] = useState([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [filterBrandId, setFilterBrandId] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [campaignSearchQuery, setCampaignSearchQuery] = useState('');
+  const [debouncedCampaignSearch, setDebouncedCampaignSearch] = useState('');
+
+  const campaignSentinelRef = useRef(null);
+  const campaignsRef = useRef([]);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const filtersRef = useRef({ brandId: 'all', status: 'all', q: '' });
+  const productsLoadedRef = useRef(false);
 
   // Section 2: Aesthetics & Visual Settings
   const [narrativeMode, setNarrativeMode] = useState('Storytelling');
@@ -432,12 +445,19 @@ export default function OrganicPillarPage() {
     }
   }, [voiceProvider, targetLanguage]);
 
+  function ensureProductsLoaded() {
+    if (productsLoadedRef.current) return;
+    productsLoadedRef.current = true;
+    fetch('/api/product-agent')
+      .then(r => r.json())
+      .then(d => { if (d.success) setProducts(d.data || []); })
+      .catch(() => { productsLoadedRef.current = false; });
+  }
+
   useEffect(() => {
-    fetchCampaigns();
     fetchSchedulerStatus();
     pollLogs();
     fetch('/api/v2/brand-profiles').then(r => r.json()).then(d => { if (d.success) setBrandProfiles(d.data || []); }).catch(() => {});
-    fetch('/api/product-agent').then(r => r.json()).then(d => { if (d.success) setProducts(d.data || []); }).catch(() => {});
 
     // Fetch user details & presets
     fetch('/api/auth/me')
@@ -470,13 +490,58 @@ export default function OrganicPillarPage() {
       })
       .catch(() => {});
 
-    const interval = setInterval(fetchCampaigns, 10000);
-    logIntervalRef.current = setInterval(pollLogs, 3000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (loadingMoreRef.current) return;
+      fetchCampaigns(true, false);
+    }, 10000);
+    logIntervalRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pollLogs();
+    }, 3000);
     return () => {
       clearInterval(interval);
       clearInterval(logIntervalRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (showForm) {
+      ensureProductsLoaded();
+    }
+  }, [showForm]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCampaignSearch(campaignSearchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [campaignSearchQuery]);
+
+  useEffect(() => {
+    filtersRef.current = {
+      brandId: filterBrandId,
+      status: filterStatus,
+      q: debouncedCampaignSearch
+    };
+    fetchCampaigns(false, false);
+  }, [filterBrandId, filterStatus, debouncedCampaignSearch]);
+
+  useEffect(() => {
+    if (!hasMoreCampaigns) return;
+    const sentinel = campaignSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting) && !loadingMoreRef.current && !loading) {
+          fetchCampaigns(false, true);
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCampaigns, loading, campaigns.length]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -533,16 +598,53 @@ export default function OrganicPillarPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function fetchCampaigns() {
+  const PILLAR_PAGE_SIZE = 20;
+
+  async function fetchCampaigns(isPoll = false, append = false) {
+    if (append && loadingMoreRef.current) return;
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current;
+    if (append) {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+    } else if (!isPoll) {
+      setLoading(true);
+    }
+
     try {
-      const res = await fetch('/api/v2/pillar-campaigns');
+      const activeFilters = filtersRef.current;
+      const offset = append ? campaignsRef.current.length : 0;
+      const limit = isPoll ? Math.max(campaignsRef.current.length, PILLAR_PAGE_SIZE) : PILLAR_PAGE_SIZE;
+      const qs = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+        brandId: activeFilters.brandId || 'all',
+        status: activeFilters.status || 'all',
+        ...(activeFilters.q ? { q: activeFilters.q } : {})
+      });
+      const res = await fetch(`/api/v2/pillar-campaigns?${qs.toString()}`);
       const data = await res.json();
-      if (data.campaigns) setCampaigns(data.campaigns);
+      if (seq !== requestSeqRef.current) return;
+      if (data.campaigns) {
+        let nextCampaigns = data.campaigns;
+        if (append) {
+          const seen = new Set(campaignsRef.current.map(c => c.id));
+          nextCampaigns = [...campaignsRef.current, ...data.campaigns.filter(c => !seen.has(c.id))];
+        }
+        campaignsRef.current = nextCampaigns;
+        setCampaigns(nextCampaigns);
+        setTotalCampaigns(Number(data.pagination?.total ?? nextCampaigns.length));
+        setHasMoreCampaigns(Boolean(data.pagination?.hasMore));
+      }
       if (data.isSchedulerActive !== undefined) setIsSchedulerActive(data.isSchedulerActive);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (append) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      } else if (!isPoll) {
+        setLoading(false);
+      }
     }
   }
 
@@ -2482,10 +2584,51 @@ export default function OrganicPillarPage() {
             flexWrap: 'wrap',
             gap: 12
           }}>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>🎬 Daftar Kampanye OPC</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔍 FILTER BRAND:</span>
+            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+              🎬 Daftar Kampanye OPC ({campaigns.length}{totalCampaigns > campaigns.length ? ` / ${totalCampaigns}` : ''})
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+              <input
+                type="search"
+                aria-label="Cari kampanye OPC"
+                placeholder="Cari nama atau ID kampanye..."
+                value={campaignSearchQuery}
+                onChange={e => setCampaignSearchQuery(e.target.value)}
+                style={{
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '0.8rem',
+                  minWidth: '210px',
+                  flex: '1 1 210px',
+                  maxWidth: '300px'
+                }}
+              />
               <select
+                aria-label="Filter Status Kampanye OPC"
+                value={filterStatus}
+                onChange={e => setFilterStatus(e.target.value)}
+                style={{
+                  background: 'var(--surface-interactive)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                  fontWeight: 600
+                }}
+              >
+                <option value="all">Semua Status</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed (Ada Error)</option>
+                <option value="running">Running</option>
+                <option value="paused">Paused</option>
+              </select>
+              <select
+                aria-label="Filter Brand Kampanye OPC"
                 value={filterBrandId}
                 onChange={e => setFilterBrandId(e.target.value)}
                 style={{
@@ -2504,21 +2647,37 @@ export default function OrganicPillarPage() {
                   <option key={bp.id} value={bp.id}>{bp.brand_name}</option>
                 ))}
               </select>
+              {(filterBrandId !== 'all' || filterStatus !== 'all' || campaignSearchQuery) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setFilterBrandId('all');
+                    setFilterStatus('all');
+                    setCampaignSearchQuery('');
+                  }}
+                  style={{ fontSize: '0.75rem', padding: '6px 10px' }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
           </div>
 
           {loading ? (
             <div style={{ color: 'var(--text-muted)', padding: 32, textAlign: 'center' }}>Memuat riwayat kampanye...</div>
-          ) : campaigns.filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId).length === 0 ? (
+          ) : campaigns.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
               <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🌱</div>
-              <p style={{ color: 'var(--text-muted)' }}>Tidak ada kampanye yang cocok dengan filter brand ini.</p>
+              <p style={{ color: 'var(--text-muted)' }}>
+                {filterBrandId !== 'all' || filterStatus !== 'all' || debouncedCampaignSearch
+                  ? 'Tidak ada kampanye yang cocok dengan pencarian atau filter saat ini.'
+                  : 'Belum ada kampanye Pillar.'}
+              </p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {campaigns
-                .filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId)
-                .map(c => {
+              {campaigns.map(c => {
                   const isExpanded = expandedCampaignId === c.id;
                   let statusColor = 'var(--text-muted)';
                   let statusBg = 'var(--surface-interactive)';
@@ -2714,6 +2873,23 @@ export default function OrganicPillarPage() {
                     </div>
                   );
                 })}
+              <div ref={campaignSentinelRef} style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                {hasMoreCampaigns ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={loadingMore}
+                    onClick={() => fetchCampaigns(false, true)}
+                    style={{ padding: '8px 16px', fontSize: '0.8rem' }}
+                  >
+                    {loadingMore
+                      ? 'Memuat 20 kampanye berikutnya...'
+                      : `Muat 20 kampanye lagi (menampilkan ${campaigns.length} dari ${totalCampaigns})`}
+                  </button>
+                ) : (
+                  <span>Menampilkan seluruh {campaigns.length} kampanye.</span>
+                )}
+              </div>
             </div>
           )}
 

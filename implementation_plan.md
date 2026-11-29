@@ -1,84 +1,189 @@
-# Rencana Implementasi: Mode `shared_staggered` untuk Generasi Start Frame Berfoto Produk
+# Rencana Implementasi: Pembersihan Accordion Detail Kampanye & Infinite Scroll Multiplier / Pillar Campaign
 
-**Branch:** `fitur/shared-staggered-start-frame`
-**Basis Spesifikasi:** `/Users/sabeqmmursyid/cf-autopipeline/rencana-implementasi-shared-staggered-start-frame.md`
+**Branch:** `fitur/detail-clean-infinite-campaign`  
+**Basis Usulan:** [USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md](catatan-kerja/usulan/USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md)
 
 ## Execution Task List
 
-- [x] **Tahap 1 — Shared Settings Helper & Migrasi DB (`lib/product-ref-lane-settings.js`, `lib/db-pg.js`)**: Tambah helper validasi/normalisasi `webhook_product_ref_lane_mode` dan `webhook_product_ref_stagger_sec` serta tabel `glabs_image_lane_submit_gates`.
-- [x] **Tahap 2 — Submit Stagger Gate & Webhook `skipDelay` (`lib/glabs-image-lane-service.js`, `lib/webhook-client.js`)**: Tambah `reserveGlabsSubmitSlot` dan `waitAndReserveGlabsSubmitSlot` berbasis `pg_advisory_xact_lock`, serta opsi `skipDelay` pada `generateImage`.
-- [x] **Tahap 3 — Durable Start Frame Worker (`lib/start-frame-provider-adapter.js`, `lib/start-frame-worker.js`, `lib/pillar-start-frame-service.js`)**: Dukung mode `shared_staggered` pada adapter, penjadwalan `nextAllowedAt` + limit klaim 12 di worker, dan klaim sibling `provider_processing` paralel.
-- [x] **Tahap 4 — OPC Autopilot & Multiplier Runners (`lib/scheduler-processors.js`, `lib/t2i-staggered-runner.js`, `lib/re-multiplier-worker.js`, `app/api/v2/multiplier/[id]/regenerate-start-frames/route.js`)**: Tambah `executeStaggeredBatch` di OPC dan `runStaggeredT2iBatch` bersama di dua jalur Multiplier.
-- [x] **Tahap 5 — Settings API & UI (`app/api/settings/route.js`, `app/settings/page.js`)**: Expose & validasi `webhook_product_ref_lane_mode` + `webhook_product_ref_stagger_sec`, serta tambah kontrol UI di kartu G-Labs Webhook Settings.
-- [x] **Tahap 6 — Pengujian Otomatis & Build Lokal (`tests/glabs-image-lane-service.test.js`, `tests/start-frame-shared-staggered.test.js`)**: Tambah unit test, jalankan test dengan `PG_SEARCH_PATH=dev`, dan verifikasi `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`.
-- [x] **Tahap 7 — Git Push & Deploy ke Server Dev**: Commit & push branch `fitur/shared-staggered-start-frame`, lalu deploy ke Mac Mini Dev via `npm run deploy:dev:atomic` dan verifikasi UI/API/PM2.
+- [x] **Tahap 1 — Mockup HTML Interaktif (`public/mockup_detail_clean_infinite_campaign.html`)**: Buat mockup standalone dengan token semantik Light/Dark Mode untuk review pengguna (tampilan detail bersih tanpa 4 accordion + simulasi infinite scroll 20 item/muat) sebelum mengedit backend atau komponen React.
+- [x] **Tahap 2 — Hapus 4 Accordion Info Konfigurasi di Halaman Detail (`app/multiplier-lab/[id]/page.js`, `app/re-campaigns/[id]/page.js`, `app/pillar-campaigns/[id]/page.js`)**: Hapus 4 blok `<details>` read-only (`Basic Creative Strategy`, `Aesthetics & Visual Settings`, `Product Bridging Settings`, `Visual Identity`) pada ketiga halaman detail; pertahankan `Accordion E: Finishing Pass Override & Live Preview` di Pillar Campaign.
+- [x] **Tahap 3 — Query Ringkas & Paginasi API (`lib/db.js`, `app/api/v2/multiplier/route.js`, `app/api/v2/pillar-campaigns/route.js`)**: Tambah `listMultiplierCampaignSummaries` (agregasi SQL per batch tanpa N+1 `glabs_tasks` & tanpa scan disk) dan `listPillarCampaignsPaginated` + batch query `pillar_campaign_items` dengan parameter `limit`, `offset`, `brandId`, `status` (`all`/`completed`/`failed`/`running`/`paused`), dan `q` (pencarian nama/ID kampanye), sambil mempertahankan backward compatibility.
+- [x] **Tahap 4 — Infinite Scroll, Filter Status & Pencarian di Frontend (`app/components/campaign-forms/MultiplierConfigurationForm.js`, `app/pillar-campaigns/page.js`)**: Muat 20 kampanye per halaman dengan `IntersectionObserver` sentinel + tombol fallback *"Muat lebih banyak"*, tambah box pencarian kampanye (`q` debounced) & filter status (`Semua Status`, `Completed`, `Failed`, `Running`, `Paused`) + `brandId` yang dikirim ke server, serta tunda fetch `/api/product-agent` di Pillar Campaign sampai bridging dipakai.
+- [x] **Tahap 5 — Unit Test, Build Lokal & Deploy ke Server Dev**: Tambah/jalankan unit test paginasi & detail cleanup (`PG_SEARCH_PATH=dev`), jalankan `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, push branch `fitur/detail-clean-infinite-campaign`, lalu deploy ke Mac Mini Dev (`5020`).
 
 ---
 
 ## Ringkasan Perubahan (Before & After)
 
-### 1. `lib/db-pg.js`
-**Code Sebelum (Current/Before):**
-```sql
-CREATE INDEX IF NOT EXISTS glabs_image_lane_active_idx ON glabs_image_lane_leases (lane_key, status, lease_expires_at);
-CREATE INDEX IF NOT EXISTS glabs_image_lane_waiter_idx ON glabs_image_lane_leases (lane_key, status, requested_at);
-```
-**Code Sesudah (Proposed/After):**
-```sql
-CREATE INDEX IF NOT EXISTS glabs_image_lane_active_idx ON glabs_image_lane_leases (lane_key, status, lease_expires_at);
-CREATE INDEX IF NOT EXISTS glabs_image_lane_waiter_idx ON glabs_image_lane_leases (lane_key, status, requested_at);
+### 1. `app/multiplier-lab/[id]/page.js` (Hapus 4 Accordion Info Konfigurasi)
 
-CREATE TABLE IF NOT EXISTS glabs_image_lane_submit_gates (
-  lane_key TEXT PRIMARY KEY,
-  last_submit_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### 2. `lib/glabs-image-lane-service.js`
 **Code Sebelum (Current/Before):**
-Hanya memiliki `requestImageLane`, `tryAcquireImageLane`, `withGlabsImageLane`, dll. tanpa submit stagger gate.
+```jsx
+        {/* 4. Accordion Info Konfigurasi (Selaras Pillar Campaign, 1 Kolom Penuh) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28, width: '100%' }}>
+          {/* Accordion A: Info Konfigurasi Basic Creative Strategy */}
+          <details open ...>...</details>
+          {/* Accordion B: Info Konfigurasi Aesthetics & Visual Settings */}
+          <details ...>...</details>
+          {/* Accordion C: Info Konfigurasi Product Bridging Settings */}
+          <details ...>...</details>
+          {/* Accordion D: Info Konfigurasi Visual Identity */}
+          <details ...>...</details>
+        </div>
+
+        {/* CAMPAIGN ITEMS GENERATION DETAIL SECTION */}
+```
 
 **Code Sesudah (Proposed/After):**
-Menambahkan `reserveGlabsSubmitSlot(laneKey, staggerSeconds = 12)` dan `waitAndReserveGlabsSubmitSlot(laneKey, staggerSeconds = 12, { maxWaitMs = 180000 } = {})` dengan `pg_advisory_xact_lock(hashtext('submit:' || $1))`.
+```jsx
+        {/* CAMPAIGN ITEMS GENERATION DETAIL SECTION (Selaras Pillar Campaign) */}
+```
 
-### 3. `lib/webhook-client.js`
+---
+
+### 2. `app/re-campaigns/[id]/page.js` (Hapus 4 Accordion Info Konfigurasi)
+
+**Code Sebelum (Current/Before):**
+```jsx
+            {/* 4. Accordion Info Konfigurasi */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px', width: '100%' }}>
+              {/* Accordion 1: Info Konfigurasi Basic Creative Strategy */}
+              <details open ...>...</details>
+              {/* Accordion 2: Info Konfigurasi Aesthetics & Visual Settings */}
+              <details ...>...</details>
+              {/* Accordion 3: Info Konfigurasi Product Bridging Settings */}
+              <details ...>...</details>
+              {/* Accordion 4: Info Konfigurasi Visual Identity */}
+              <details ...>...</details>
+            </div>
+          </div>
+```
+
+**Code Sesudah (Proposed/After):**
+```jsx
+          </div>
+```
+
+---
+
+### 3. `app/pillar-campaigns/[id]/page.js` (Hapus Accordion A–D, Pertahankan Accordion E)
+
+**Code Sebelum (Current/Before):**
+```jsx
+          {/* 4. Accordion Info Konfigurasi */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px', marginBottom: '24px' }}>
+            {/* Accordion A: Info Konfigurasi Basic Creative Strategy */}
+            <details open ...>...</details>
+            {/* Accordion B: Info Konfigurasi Aesthetics & Visual Settings */}
+            <details ...>...</details>
+            {/* Accordion C: Info Konfigurasi Product Bridging Settings */}
+            <details ...>...</details>
+            {/* Accordion D: Info Konfigurasi Visual Identity */}
+            <details ...>...</details>
+
+            {/* Accordion E: Finishing Pass Override & Live Preview (F3-T2 + R19) */}
+            {(() => { ... })()}
+          </div>
+```
+
+**Code Sesudah (Proposed/After):**
+```jsx
+          {/* Finishing Pass Override & Live Preview (F3-T2 + R19) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px', marginBottom: '24px' }}>
+            {/* Accordion E: Finishing Pass Override & Live Preview (F3-T2 + R19) */}
+            {(() => { ... })()}
+          </div>
+```
+
+---
+
+### 4. `lib/db.js` & `app/api/v2/multiplier/route.js` (Query Summary Terpaginasi Multiplier)
+
 **Code Sebelum (Current/Before):**
 ```js
-export async function generateImage({ prompt, model, aspect_ratio, reference_images, expected_reference_sha256s, upscale, webhookOverride }) {
-  await applyRandomDelay('image');
+// app/api/v2/multiplier/route.js
+if (batchId) {
+  tasks = await getMultiplierTasksByBatchId(batchId);
+} else {
+  tasks = await getMultiplierTasks(); // semua baris + original_storyboard_json
+}
+// lalu loop for (const task of tasks):
+// 343x SELECT * FROM glabs_tasks WHERE campaign_id = ?
+// + 343x inspectMultiplierTaskArtifacts(task, glabsTasks) (fs.existsSync)
 ```
+
 **Code Sesudah (Proposed/After):**
 ```js
-export async function generateImage({ prompt, model, aspect_ratio, reference_images, expected_reference_sha256s, upscale, webhookOverride, skipDelay = false }) {
-  if (!skipDelay) {
-    await applyRandomDelay('image');
-  }
+// app/api/v2/multiplier/route.js
+if (searchParams.get('mode') === 'summary') {
+  const limit = Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 100);
+  const offset = Math.max(Number(searchParams.get('offset') || 0), 0);
+  const brandId = searchParams.get('brandId') || 'all';
+  const { campaigns, total, hasMore } = await listMultiplierCampaignSummaries({ limit, offset, brandId });
+  const isSchedulerActive = await getSetting('multiplier_scheduler_active') !== 'false';
+  return NextResponse.json({
+    success: true,
+    campaigns,
+    pagination: { total, limit, offset, hasMore },
+    isSchedulerActive
+  });
+}
 ```
 
-### 4. `lib/start-frame-provider-adapter.js`, `lib/start-frame-worker.js`, `lib/pillar-start-frame-service.js`
+---
+
+### 5. `lib/db.js` & `app/api/v2/pillar-campaigns/route.js` (Paginasi & Batch Stats Pillar)
+
 **Code Sebelum (Current/Before):**
-- `start-frame-provider-adapter.js`: `const laneMode = requiresExclusive ? 'exclusive' : 'shared';`
-- `start-frame-worker.js`: `releaseAssetForLaneRetry(asset, leaseId, seconds = 2)` dan loop klaim `index < 6`.
-- `pillar-start-frame-service.js`: `sibling.status IN ('processing', 'provider_processing')` untuk semua mode.
+```js
+// app/api/v2/pillar-campaigns/route.js
+const campaigns = await listPillarCampaigns(); // SELECT c.* semua baris
+const withStats = await Promise.all(campaigns.map(async c => {
+  const stats = await db.prepare(`SELECT COUNT(*) ... FROM pillar_campaign_items WHERE campaign_id = ?`).get(c.id);
+  return { ...c, stats };
+}));
+```
 
 **Code Sesudah (Proposed/After):**
-- `start-frame-provider-adapter.js`: Saat `requiresProductRef && productRefLaneMode === 'shared_staggered'`, memakai `laneMode = 'shared'`, memanggil `reserveGlabsSubmitSlot(laneKey, staggerSec)`, mengembalikan `waiting_lane` + `nextAllowedAt` jika cooldown belum lewat, dan memanggil `generateImage({ ...built.providerRequest, skipDelay: true })`.
-- `start-frame-worker.js`: `releaseAssetForLaneRetry` memakai `COALESCE($2::timestamptz, CURRENT_TIMESTAMP + ($3 * INTERVAL '1 second'))` dan batas klaim naik menjadi `12`.
-- `pillar-start-frame-service.js`: Saat `allowStaggeredProductRef === true`, sibling blocking hanya memeriksa status `'processing'`, memprioritaskan `'provider_processing'` saat klaim.
+```js
+// app/api/v2/pillar-campaigns/route.js
+const hasPaging = searchParams.has('limit') || searchParams.has('offset') || searchParams.has('brandId');
+const limit = hasPaging ? Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 100) : null;
+const offset = hasPaging ? Math.max(Number(searchParams.get('offset') || 0), 0) : 0;
+const brandId = searchParams.get('brandId') || 'all';
 
-### 5. `lib/scheduler-processors.js`, `lib/t2i-staggered-runner.js`, `lib/re-multiplier-worker.js`, `app/api/v2/multiplier/[id]/regenerate-start-frames/route.js`
+const { campaigns, total, hasMore } = await listPillarCampaignsPaginated({ limit, offset, brandId });
+const statsMap = await getPillarCampaignStatsMap(campaigns.map(c => c.id)); // 1 query ANY($1)
+const withStats = campaigns.map(c => ({ ...c, stats: statsMap[c.id] || emptyStats }));
+return NextResponse.json({
+  campaigns: withStats,
+  pagination: { total, limit: limit ?? withStats.length, offset, hasMore },
+  isSchedulerActive
+});
+```
+
+---
+
+### 6. `app/components/campaign-forms/MultiplierConfigurationForm.js` & `app/pillar-campaigns/page.js` (Infinite Scroll)
+
 **Code Sebelum (Current/Before):**
-- `scheduler-processors.js`: `isolatedReferenceClips` selalu menjalankan `executeSingleClipIsolated` satu per satu.
-- `re-multiplier-worker.js` & `regenerate-start-frames/route.js`: loop sekuensial `generateImage` -> poll -> download.
+```jsx
+// Muat semua data sekaligus & filter di client:
+const res = await fetch('/api/v2/multiplier');
+const filteredCampaigns = campaigns.filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId);
+{filteredCampaigns.map(c => <CampaignCard ... />)}
+```
 
 **Code Sesudah (Proposed/After):**
-- `scheduler-processors.js`: Menambahkan `executeStaggeredBatch` untuk `isolatedReferenceClips` ketika `webhook_product_ref_lane_mode === 'shared_staggered'` dan `t2iPattern !== 'sequential'`.
-- `lib/t2i-staggered-runner.js`: Helper bersama `runStaggeredT2iBatch` dipakai oleh kedua jalur Multiplier saat `webhook_t2i_pattern === 'threading'` dan `webhook_product_ref_lane_mode === 'shared_staggered'`.
-
-### 6. `app/api/settings/route.js` & `app/settings/page.js`
-**Code Sebelum (Current/Before):**
-Hanya mengembalikan/menyimpan `webhook_t2i_pattern`.
-
-**Code Sesudah (Proposed/After):**
-Menambahkan `webhook_product_ref_lane_mode` (`'exclusive' | 'shared_staggered'`) dan `webhook_product_ref_stagger_sec` (`5..60`, default `12`) di `GET`/`POST` `/api/settings` serta form controls di kartu *G-Labs Webhook Settings*.
+```jsx
+// Muat awal 20 kampanye (mode=summary / limit=20&offset=0&brandId=...)
+// Saat IntersectionObserver pada sentinelRef terlihat & hasMore && !loadingMore:
+// fetch halaman berikutnya (offset = campaigns.length) lalu gabungkan tanpa duplikat ID.
+// Polling berkala menyegarkan loadedCount kampanye teratas hanya saat tab aktif.
+<div ref={sentinelRef} />
+{hasMore && (
+  <button type="button" onClick={loadMoreCampaigns} disabled={loadingMore}>
+    {loadingMore ? 'Memuat kampanye berikutnya...' : 'Muat 20 kampanye lagi'}
+  </button>
+)}
+```

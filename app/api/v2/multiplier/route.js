@@ -6,6 +6,7 @@ import {
   getMultiplierTasks, 
   getMultiplierTasksByBatchId,
   getMultiplierTaskById,
+  listMultiplierCampaignSummaries,
   createMultiplierTask,
   getSetting,
   setSetting,
@@ -51,6 +52,23 @@ import { withTenantContext } from '@/lib/auth';
 export const GET = withTenantContext(async (request) => {
   try {
     const { searchParams } = new URL(request.url);
+    const mode = searchParams.get('mode');
+    if (mode === 'summary') {
+      const limit = Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 200);
+      const offset = Math.max(Number(searchParams.get('offset') || 0), 0);
+      const brandId = searchParams.get('brandId') || 'all';
+      const status = searchParams.get('status') || 'all';
+      const q = searchParams.get('q') || '';
+      const { campaigns, total, hasMore } = await listMultiplierCampaignSummaries({ limit, offset, brandId, status, q });
+      const isSchedulerActive = await getSetting('multiplier_scheduler_active') !== 'false';
+      return NextResponse.json({
+        success: true,
+        campaigns,
+        pagination: { total, limit, offset, hasMore },
+        isSchedulerActive
+      });
+    }
+
     const batchId = searchParams.get('batchId');
     let tasks = [];
     if (batchId) {
