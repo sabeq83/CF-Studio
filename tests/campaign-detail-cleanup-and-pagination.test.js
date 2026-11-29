@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 
-test('Detail pages remove the 4 obsolete configuration accordions while keeping Pillar Finishing Pass Override', () => {
+test('Detail pages remove obsolete configuration and Pillar Finishing Pass Override accordions', () => {
   const removedTitles = [
     'Info Konfigurasi Basic Creative Strategy',
     'Info Konfigurasi Aesthetics & Visual Settings',
@@ -31,8 +31,8 @@ test('Detail pages remove the 4 obsolete configuration accordions while keeping 
   const pillarSrc = fs.readFileSync(path.join(ROOT, 'app/pillar-campaigns/[id]/page.js'), 'utf8');
   assert.equal(
     pillarSrc.includes('Finishing Pass Override &amp; Live Preview'),
-    true,
-    'app/pillar-campaigns/[id]/page.js must keep Finishing Pass Override & Live Preview'
+    false,
+    'app/pillar-campaigns/[id]/page.js should also remove Finishing Pass Override & Live Preview'
   );
 });
 
