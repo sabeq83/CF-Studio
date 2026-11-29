@@ -29,7 +29,7 @@ Pabrik konten otomatis. Dari satu masukan (produk, topik, resep, atau blueprint)
 ## Terhubung dengan
 - Butuh data dari: Brand Profile Manager, Preset Manager, Visual Identity, Product Database, Recipe Library, Deconstruct Lab (blueprint).
 - Hasilnya dipakai oleh: ContentFlow Hub dan penjadwal publish (akun Repliz).
-- Perintah MCP: `cf_run_auto_pipeline`, `cf_create_product_video`, `cf_create_editorial_video`, `cf_create_recipe_video`, `cf_create_multiplier_video`, `cf_create_recipe_labs_post`, `cf_create_threads_series`, `cf_get_pipeline_queue`, `cf_cancel_pipeline_job`, `cf_get_job_status`, dan keluarga jadwal `cf_list/create/update/delete_schedule`, `cf_toggle_schedule_pause`, `cf_trigger_schedule_now`.
+- Perintah MCP: `cf_run_auto_pipeline`, `cf_create_product_video`, `cf_create_editorial_video`, `cf_create_recipe_video`, `cf_create_multiplier_video`, `cf_create_recipe_labs_post`, `cf_create_threads_series`, `cf_get_pipeline_queue`, `cf_cancel_pipeline_job`, `cf_retry_pipeline_job`, `cf_get_job_status`, dan keluarga jadwal `cf_list/create/update/delete_schedule`, `cf_toggle_schedule_pause`, `cf_trigger_schedule_now`.
 
 ## Lokasi (untuk agent)
 - Halaman: `app/auto-pipeline/page.js` (± 9.200 baris — **jangan dibaca utuh**, cari dengan kata kunci), `app/auto-pipeline/ThreadsSeriesForm.js`

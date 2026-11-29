@@ -1573,6 +1573,123 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
   );
 
   register(
+    'cf_retry_pipeline_job',
+    'Retry or smart-resume a failed (or stuck in-progress when force=true) non-multiplier pipeline job (product_campaign, editorial_campaign, recipe_campaign, custom_storyboard, cst_*, opc_*, ocj_*/opj_*, or Auto Pipeline queue UUID). Rejects mul_* (use cf_retry_multiplier_task) and pub_* (use cf_retry_publishing_job). Defaults to mode="smart_resume" so completed visual clips are preserved, and never bypasses creative_review or VO compliance blocks (vo_claim_blocked / vo_quality_blocked).',
+    {
+      target_id: z.string().trim().min(1).max(128),
+      mode: z.enum(['smart_resume', 'restart_all']).default('smart_resume'),
+      force: z.boolean().default(false),
+      stage: z.enum(['generate', 'start_frames', 'tts', 'tts_remux', 'visuals', 'ffmpeg', 'social']).optional(),
+      item_id: z.union([z.number().int().positive(), z.string().trim().min(1)]).optional()
+    },
+    false,
+    async ({ target_id, mode, force, stage, item_id }) => {
+      if (target_id.startsWith('mul_')) {
+        return {
+          success: false,
+          status: 400,
+          error_code: 'USE_MULTIPLIER_RETRY_TOOL',
+          error: 'Task Multiplier (mul_*) harus di-retry menggunakan tool cf_retry_multiplier_task.'
+        };
+      }
+      if (target_id.startsWith('pub_')) {
+        return {
+          success: false,
+          status: 400,
+          error_code: 'USE_PUBLISHING_RETRY_TOOL',
+          error: 'Publishing job (pub_*) harus di-retry menggunakan tool cf_retry_publishing_job.'
+        };
+      }
+
+      const retryBody = {
+        mode,
+        force,
+        ...(stage ? { stage } : {}),
+        ...(item_id !== undefined ? { item_id } : {})
+      };
+
+      const isPillarTarget = id => id.startsWith('cst_') || id.startsWith('opc_') || /^\d+$/.test(id);
+
+      if (isPillarTarget(target_id)) {
+        const res = await request(`/api/v2/pillar-campaigns/${encodeURIComponent(target_id)}/retry`, {
+          body: retryBody
+        });
+        return res?.success ? { ...res, target_id } : res;
+      }
+
+      if (target_id.startsWith('ocj_') || target_id.startsWith('opj_')) {
+        const jobRes = await request(`/api/operator/v1/content-jobs/${encodeURIComponent(target_id)}`);
+        if (!jobRes?.success) return jobRes;
+        const childCampaignId = jobRes.job?.campaign_id || jobRes.campaign_id || null;
+        if (childCampaignId && isPillarTarget(String(childCampaignId))) {
+          const delegatedRes = await request(
+            `/api/v2/pillar-campaigns/${encodeURIComponent(String(childCampaignId))}/retry`,
+            { body: retryBody }
+          );
+          return delegatedRes?.success ? { ...delegatedRes, target_id } : delegatedRes;
+        }
+        return request(`/api/operator/v1/content-jobs/${encodeURIComponent(target_id)}/retry`, {
+          body: retryBody
+        });
+      }
+
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target_id)) {
+        const qRes = await request('/api/v2/recipes/autonomous-pipeline/queue', {
+          body: { action: 'retry', job_id: target_id, force }
+        });
+        if (!qRes?.success) return qRes;
+
+        if (qRes.delegated_campaign_id) {
+          const delegatedId = String(qRes.delegated_campaign_id);
+          if (qRes.pipeline_type === 'multiplier_campaign' || delegatedId.startsWith('mul_')) {
+            return {
+              success: false,
+              status: 400,
+              error_code: 'USE_MULTIPLIER_RETRY_TOOL',
+              delegated_campaign_id: delegatedId,
+              pipeline_type: qRes.pipeline_type,
+              error: `Queue job ${target_id} sudah membuat task Multiplier ${delegatedId}. Gunakan cf_retry_multiplier_task agar tidak menduplikasi campaign.`
+            };
+          }
+          const delegatedRes = await request(
+            `/api/v2/pillar-campaigns/${encodeURIComponent(delegatedId)}/retry`,
+            { body: retryBody }
+          );
+          if (!delegatedRes?.success) return delegatedRes;
+          return {
+            ...delegatedRes,
+            target_id,
+            queue_job_id: target_id,
+            delegated_from_queue: true,
+            pipeline_type: delegatedRes.pipeline_type || qRes.pipeline_type
+          };
+        }
+
+        return {
+          success: true,
+          target_id,
+          pipeline_type: qRes.pipeline_type || qRes.job?.pipeline_type || 'auto_pipeline',
+          campaign_id: null,
+          item_id: null,
+          resumed_stage: 'queued',
+          mode,
+          forced: Boolean(force),
+          affected: 1,
+          ...(qRes.job ? { job: qRes.job } : {}),
+          message: qRes.message || `Queue job ${target_id} berhasil dimasukkan kembali ke antrean Auto Pipeline.`
+        };
+      }
+
+      return {
+        success: false,
+        status: 400,
+        error_code: 'UNSUPPORTED_TARGET_ID',
+        error: `Format target_id "${target_id}" tidak valid. Gunakan UUID queue job, cst_*, opc_*, ocj_*/opj_*, atau campaign_id numerik.`
+      };
+    }
+  );
+
+  register(
     'cf_toggle_schedule_pause',
     'Pause or resume an active Auto Pipeline schedule.',
     {

@@ -7,6 +7,7 @@ import {
   IN_PROGRESS_STUCK_STATUSES,
   resolveMultiplierStageRetryTarget,
 } from '../lib/multiplier-artifacts.js';
+import { resolvePillarItemSmartResumeStep } from '../lib/pillar-retry-helper.js';
 import { getContentAutomationNotificationRuntime } from '../lib/content-automation-notification-worker.js';
 
 function loadGetContentAutomationRuntimeWithState(state) {
@@ -75,5 +76,61 @@ test('runtime getters strip circular Timeout/interval objects so JSON.stringify 
     assert.doesNotThrow(() => JSON.stringify(notifRuntime));
   } finally {
     prevNotif.interval = null;
+  }
+});
+
+test('resolvePillarItemSmartResumeStep maps non-multiplier stages and blocks non-technical review/compliance states', () => {
+  const ffmpegResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    tts_status: 'completed',
+    visual_status: 'completed',
+    visual_clip_paths: '["/temp/clip1.mp4"]',
+    ffmpeg_status: 'failed'
+  });
+  assert.equal(ffmpegResume.ok, true);
+  assert.equal(ffmpegResume.step, 'ffmpeg');
+
+  const ttsRemuxResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    visual_status: 'completed',
+    visual_clip_paths: '["/temp/clip1.mp4"]',
+    tts_status: 'failed'
+  });
+  assert.equal(ttsRemuxResume.ok, true);
+  assert.equal(ttsRemuxResume.step, 'tts_remux');
+
+  // Empty visual_clip_paths must not falsely choose tts_remux
+  const ttsFallback = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    visual_status: 'completed',
+    visual_clip_paths: '[]',
+    tts_status: 'failed'
+  });
+  assert.equal(ttsFallback.ok, true);
+  assert.equal(ttsFallback.step, 'tts');
+
+  const startFrameResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    start_frame_status: 'failed',
+    result_json: '{"storyboard":[]}'
+  });
+  assert.equal(startFrameResume.ok, true);
+  assert.equal(startFrameResume.step, 'start_frames');
+
+  const generateResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'failed'
+  });
+  assert.equal(generateResume.ok, true);
+  assert.equal(generateResume.step, 'generate');
+
+  for (const blockedItem of [
+    { review_state: 'vo_claim_blocked', tts_status: 'paused_compliance' },
+    { review_state: 'vo_quality_blocked', workflow_status: 'waiting_approval' },
+    { workflow_status: 'creative_review', generation_status: 'completed' },
+    { review_state: 'pending_review', generation_status: 'completed' }
+  ]) {
+    const blocked = resolvePillarItemSmartResumeStep(blockedItem, { execution_mode: 'creative_review' });
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.statusCode, 409);
   }
 });

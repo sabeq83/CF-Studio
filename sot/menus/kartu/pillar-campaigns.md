@@ -14,7 +14,7 @@ Mesin kampanye konten strategis berbasis pilar editorial. Mengambil baris dari C
 
 ## Terhubung dengan
 - Butuh data dari: Content Planner, Brand Profile, Visual Identity, Preset.
-- Perintah MCP: tidak ada perintah MCP khusus Pillar Campaign.
+- Perintah MCP: `cf_get_storyboard_status`, `cf_approve_storyboard`, `cf_cancel_storyboard`, `cf_retry_pipeline_job` (smart-resume item gagal/macet tanpa membuang klip visual yang sudah selesai; terblokir pada `vo_claim_blocked`, `vo_quality_blocked`, dan `creative_review`).
 
 ## Lokasi (untuk agent)
 - Halaman: `app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`
