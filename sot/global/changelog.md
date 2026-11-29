@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.71.1 — Hotfix Infinite Loop Remotion & PG BIGINT Flags (29/11/2026)
+- Simpan path relatif /rendered/ di jalur Remotion & gunakan resolvePublicAssetPath di scheduler dan FFmpeg
+- Gunakan isDbFlagOn/isDbFlagOff untuk flag BIGINT PostgreSQL (enable_glabs, enable_ffmpeg, enable_tts, enable_social_post)
+- Tambahkan await yang terlewat, batasi preset brand_explainer_remotion ke brand_editorial, dan symlink public/rendered di atomic deploy
+
 ## V2.71.0 — Pembersihan Detail Kampanye & Infinite Scroll Multiplier / Pillar (29/11/2026)
 - Hapus 4 accordion Info Konfigurasi pada halaman detail Multiplier, RE Campaign, dan Pillar Campaign (serta panel Finishing Pass Override di Pillar)
 - Tambah paginasi server 20 kampanye per muat dengan mode summary agregasi SQL untuk Multiplier dan batch stats untuk Pillar
