@@ -231,8 +231,8 @@ export default function ProductResearchPage() {
     }
   }, [brandId]);
 
-  const loadBatches = useCallback(async (selectId = null) => {
-    setLoadingBatches(true);
+  const loadBatches = useCallback(async (selectId = null, { silent = false } = {}) => {
+    if (!silent) setLoadingBatches(true);
     setPageError('');
     try {
       const res = await fetch('/api/research/batches?limit=30');
@@ -247,17 +247,17 @@ export default function ProductResearchPage() {
     } catch (err) {
       setPageError(err.message);
     } finally {
-      setLoadingBatches(false);
+      if (!silent) setLoadingBatches(false);
     }
   }, [activeBatchId]);
 
-  const loadBatchDetail = useCallback(async (batchId) => {
+  const loadBatchDetail = useCallback(async (batchId, { silent = false } = {}) => {
     if (!batchId) {
       setActiveBatch(null);
       setItems([]);
       return;
     }
-    setLoadingDetail(true);
+    if (!silent) setLoadingDetail(true);
     setPageError('');
     try {
       const res = await fetch(`/api/research/batches/${encodeURIComponent(batchId)}`);
@@ -269,24 +269,50 @@ export default function ProductResearchPage() {
       const fetchedItems = json.items || [];
       setItems(fetchedItems);
 
-      const nextDrafts = {};
-      const nextNotes = {};
-      for (const it of fetchedItems) {
-        if (it.copy_draft) {
-          nextDrafts[it.id] = {
-            nama_final: it.copy_draft.nama_final || '',
-            usp: it.copy_draft.usp || '',
-            deskripsi_final: it.copy_draft.deskripsi_final || ''
-          };
+      setDraftEdits((prev) => {
+        const next = silent ? { ...prev } : {};
+        for (const it of fetchedItems) {
+          if (it.copy_draft && (!silent || !next[it.id])) {
+            next[it.id] = {
+              nama_final: it.copy_draft.nama_final || '',
+              usp: it.copy_draft.usp || '',
+              deskripsi_final: it.copy_draft.deskripsi_final || ''
+            };
+          }
         }
-        nextNotes[it.id] = it.studio_prompt_note || '';
-      }
-      setDraftEdits(nextDrafts);
-      setNoteEdits(nextNotes);
+        return next;
+      });
+      setNoteEdits((prev) => {
+        const next = silent ? { ...prev } : {};
+        for (const it of fetchedItems) {
+          if (!silent || next[it.id] === undefined) {
+            next[it.id] = it.studio_prompt_note || '';
+          }
+        }
+        return next;
+      });
     } catch (err) {
       setPageError(err.message);
     } finally {
-      setLoadingDetail(false);
+      if (!silent) setLoadingDetail(false);
+    }
+  }, []);
+
+  const applyUpdatedItem = useCallback((updatedItem) => {
+    if (!updatedItem?.id) return;
+    setItems(prev => prev.map(it => (it.id === updatedItem.id ? updatedItem : it)));
+    if (updatedItem.studio_prompt_note !== undefined) {
+      setNoteEdits(prev => ({ ...prev, [updatedItem.id]: updatedItem.studio_prompt_note || '' }));
+    }
+    if (updatedItem.copy_draft) {
+      setDraftEdits(prev => ({
+        ...prev,
+        [updatedItem.id]: {
+          nama_final: updatedItem.copy_draft.nama_final || '',
+          usp: updatedItem.copy_draft.usp || '',
+          deskripsi_final: updatedItem.copy_draft.deskripsi_final || ''
+        }
+      }));
     }
   }, []);
 
@@ -309,7 +335,7 @@ export default function ProductResearchPage() {
 
     const timer = setInterval(() => {
       if (extRunning && extensionId) pollExtensionState();
-      if (activeBatchId) loadBatchDetail(activeBatchId);
+      if (activeBatchId) loadBatchDetail(activeBatchId, { silent: true });
     }, 3500);
     return () => clearInterval(timer);
   }, [extJob, activeBatch, activeBatchId, extensionId, pollExtensionState, loadBatchDetail]);
@@ -433,7 +459,11 @@ export default function ProductResearchPage() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal mengunggah foto.');
       notify('Foto pengganti berhasil diunggah.');
-      await loadBatchDetail(activeBatchId);
+      if (json.item) {
+        applyUpdatedItem(json.item);
+      } else {
+        await loadBatchDetail(activeBatchId, { silent: true });
+      }
     } catch (err) {
       notify(err.message);
     } finally {
@@ -452,7 +482,11 @@ export default function ProductResearchPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal memperbarui pengaturan foto.');
-      await loadBatchDetail(activeBatchId);
+      if (json.item) {
+        applyUpdatedItem(json.item);
+      } else {
+        await loadBatchDetail(activeBatchId, { silent: true });
+      }
     } catch (err) {
       notify(err.message);
     } finally {
@@ -472,7 +506,11 @@ export default function ProductResearchPage() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal menyimpan perubahan item.');
       notify('Perubahan item tersimpan.');
-      await loadBatchDetail(activeBatchId);
+      if (json.item) {
+        applyUpdatedItem(json.item);
+      } else {
+        await loadBatchDetail(activeBatchId, { silent: true });
+      }
     } catch (err) {
       notify(err.message);
     } finally {
@@ -492,8 +530,8 @@ export default function ProductResearchPage() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal mengirim antrean ke G-Labs / Studio.');
       notify('Antrean Studio dijalankan.');
-      await loadBatches(activeBatchId);
-      await loadBatchDetail(activeBatchId);
+      await loadBatches(activeBatchId, { silent: Boolean(activeBatch) });
+      await loadBatchDetail(activeBatchId, { silent: Boolean(activeBatch) });
     } catch (err) {
       notify(err.message);
     } finally {
@@ -530,8 +568,8 @@ export default function ProductResearchPage() {
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal regenerate Studio.');
       setRegenModalItem(null);
       notify('Regenerate Studio dikirim.');
-      await loadBatches(activeBatchId);
-      await loadBatchDetail(activeBatchId);
+      await loadBatches(activeBatchId, { silent: Boolean(activeBatch) });
+      await loadBatchDetail(activeBatchId, { silent: Boolean(activeBatch) });
     } catch (err) {
       notify(err.message);
     } finally {
@@ -553,8 +591,8 @@ export default function ProductResearchPage() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal publish ke katalog.');
       notify(`Berhasil menyimpan ${json.published?.length || 0} produk ke katalog.`);
-      await loadBatches(activeBatchId);
-      await loadBatchDetail(activeBatchId);
+      await loadBatches(activeBatchId, { silent: Boolean(activeBatch) });
+      await loadBatchDetail(activeBatchId, { silent: Boolean(activeBatch) });
     } catch (err) {
       notify(err.message);
     } finally {
@@ -1107,7 +1145,7 @@ export default function ProductResearchPage() {
                   <h3 id="reviewHeading" className={styles.sectionTitle}>4. Layar Review Batch</h3>
                   <p className={styles.sectionDesc}>Pilih batch untuk meninjau Pre-Studio Gate atau Review Akhir sebelum masuk katalog.</p>
                 </div>
-                <button type="button" className={styles.btn} onClick={() => { loadBatches(); if (activeBatchId) loadBatchDetail(activeBatchId); }}>
+                <button type="button" className={styles.btn} onClick={() => { loadBatches(null, { silent: Boolean(activeBatch) }); if (activeBatchId) loadBatchDetail(activeBatchId, { silent: Boolean(activeBatch) }); }}>
                   Muat Ulang
                 </button>
               </div>
@@ -1144,7 +1182,7 @@ export default function ProductResearchPage() {
                 </div>
               )}
 
-              {!pageError && (loadingBatches || loadingDetail) && (
+              {!pageError && (loadingBatches || loadingDetail) && (!activeBatch || activeBatch.id !== activeBatchId) && (
                 <div className={styles.statePanel} aria-live="polite">
                   <h3>Memuat batch riset</h3>
                   <p>Mengambil status item dan hasil foto dari server CF Studio...</p>
@@ -1158,7 +1196,7 @@ export default function ProductResearchPage() {
                 </div>
               )}
 
-              {!pageError && !loadingDetail && activeBatch && activeBatch.status === 'processing_studio' && (
+              {!pageError && activeBatch && activeBatch.id === activeBatchId && activeBatch.status === 'processing_studio' && (
                 <div className={styles.statePanel}>
                   <h3>Antrean G-Labs / Studio sedang berjalan</h3>
                   <p>Sistem sedang memproses foto katalog putih dan memeriksa status G-Labs secara berkala.</p>
@@ -1166,7 +1204,7 @@ export default function ProductResearchPage() {
               )}
 
               {/* Pre-Studio Gate (Manual Review) */}
-              {!pageError && !loadingDetail && activeBatch && activeBatch.status === 'awaiting_pre_studio' && (
+              {!pageError && activeBatch && activeBatch.id === activeBatchId && activeBatch.status === 'awaiting_pre_studio' && (
                 <>
                   <div className={styles.reviewToolbar}>
                     <div>
@@ -1353,7 +1391,7 @@ export default function ProductResearchPage() {
               )}
 
               {/* Final Review (Ready for Review / Published) */}
-              {!pageError && !loadingDetail && activeBatch && ['ready_for_review', 'published'].includes(activeBatch.status) && (
+              {!pageError && activeBatch && activeBatch.id === activeBatchId && ['ready_for_review', 'published'].includes(activeBatch.status) && (
                 <>
                   <div className={styles.reviewToolbar}>
                     <div>
