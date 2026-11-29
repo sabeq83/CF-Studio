@@ -9,6 +9,14 @@ export function middleware(req) {
     return NextResponse.next();
   }
 
+  // Allow CORS preflight and batchToken-authenticated Extension v2 bridge endpoints to reach route-level auth + CORS headers
+  if (
+    pathname.startsWith('/api/research/batches/') &&
+    (req.method === 'OPTIONS' || /\/api\/research\/batches\/[^/]+\/(items|scrape-complete)$/.test(pathname))
+  ) {
+    return NextResponse.next();
+  }
+
   // Allow Authorization Bearer token requests (handled by route-level auth / withTenantContext)
   const authHeader = req.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {

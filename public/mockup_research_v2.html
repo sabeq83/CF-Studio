@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup Product Research v2 Bridge | CF Studio</title>
+  <style>
+    /* ==========================================================================
+       MAKNA Flow Semantic Design Tokens (from app/theme.css)
+       ========================================================================== */
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --radius: 12px;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sidebar-w: 260px;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --canvas: #080c14;
+      --sidebar: #0c121e;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --surface-subtle: #0d1522;
+      --input-bg: #0c1422;
+      --overlay-subtle: rgba(0, 0, 0, 0.24);
+      --overlay-backdrop: rgba(2, 6, 14, 0.78);
+
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --text-disabled: #66758a;
+
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --border-color: #26354a;
+
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+
+      --link: #67e8f9;
+      --link-hover: #a5f3fc;
+
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --status-neutral: #a78bfa;
+      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --shadow-modal: 0 26px 80px rgba(0, 0, 0, 0.52);
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --sidebar: #ffffff;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --surface-subtle: #f7f9fc;
+      --input-bg: #ffffff;
+      --overlay-subtle: rgba(30, 41, 59, 0.08);
+      --overlay-backdrop: rgba(15, 23, 42, 0.54);
+
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5a6a80;
+      --text-disabled: #8794a6;
+
+      --border-subtle: #d8e0ea;
+      --border-strong: #9fb0c5;
+      --border-color: #d8e0ea;
+
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+
+      --link: #075ea8;
+      --link-hover: #064b86;
+
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --status-neutral: #6548bd;
+      --status-neutral-soft: #f0ecfb;
+
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 12px 34px rgba(31, 45, 61, 0.09);
+      --shadow-modal: 0 26px 80px rgba(31, 45, 61, 0.22);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Base interactive affordance layer (R-32, R-39) */
+    button:not(:disabled),
+    a[href],
+    select:not(:disabled),
+    summary,
+    label[for],
+    input[type='checkbox']:not(:disabled),
+    input[type='radio']:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    [role='tab']:not([aria-disabled='true']) {
+      cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled='true'] {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ==========================================================================
+       App Shell Layout (Sidebar + Main Workspace)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100dvh;
+      width: 100%;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      z-index: 40;
+    }
+
+    .sidebar-brand {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 10px 12px 4px;
+      text-transform: uppercase;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+
+    .nav-link:hover {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    .nav-link.is-active {
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-weight: 700;
+      border-color: var(--border-strong);
+    }
+
+    .nav-marker {
+      width: 6px;
+      height: 18px;
+      border-radius: 3px;
+      background: transparent;
+      flex-shrink: 0;
+    }
+
+    .nav-link.is-active .nav-marker {
+      background: var(--action-primary);
+    }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .mobile-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      z-index: 35;
+    }
+
+    .mobile-backdrop.is-open {
+      display: block;
+    }
+
+    .main-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top utility bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .menu-trigger {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .page-title-block h1 {
+      margin: 0;
+      font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .page-title-block p {
+      margin: 2px 0 0;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mockup-banner {
+      background: var(--status-info-soft);
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 10px 28px;
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .main-content {
+      padding: 32px 32px 56px;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ==========================================================================
+       Buttons, Inputs, Badges & Cards
+       ========================================================================== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 24px;
+    }
+
+    .card-elevated {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-head p {
+      margin: 3px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      text-decoration: none;
+      transition: background var(--transition), border-color var(--transition);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+      font-weight: 700;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .btn-warning {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+
+    .btn-danger {
+      background: var(--status-danger-soft);
+      border-color: var(--status-danger);
+      color: var(--status-danger);
+    }
+
+    .btn-sm {
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 0.82rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label,
+    .field-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input,
+    .select,
+    .textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .textarea {
+      min-height: 92px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+    }
+
+    .badge-success {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .badge-warning {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+
+    .badge-danger {
+      background: var(--status-danger-soft);
+      border-color: var(--status-danger);
+      color: var(--status-danger);
+    }
+
+    .badge-info {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       Section 1: Extension Bridge Header
+       ========================================================================== */
+    .bridge-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .bridge-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .bridge-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .bridge-guide {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .bridge-guide ol {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+
+    .bridge-guide li + li {
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       Main Single-Column Vertical Workspace (Create Batch -> Live Monitor)
+       ========================================================================== */
+    .workspace-top-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .form-grid-2,
+    .form-grid-3,
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .mode-option {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      transition: border-color var(--transition), background var(--transition);
+    }
+
+    .mode-option.is-selected {
+      border-color: var(--action-primary);
+      background: var(--surface-interactive);
+    }
+
+    .mode-option input[type='radio'] {
+      margin-top: 3px;
+      width: 18px;
+      height: 18px;
+      accent-color: var(--action-primary);
+      flex-shrink: 0;
+    }
+
+    .mode-option strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--text-primary);
+    }
+
+    .mode-option span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .segmented-tabs {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      padding: 3px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .seg-tab {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-xs);
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .seg-tab.is-active {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    .csv-dropzone {
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-top: 4px;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+
+    .check-label input[type='checkbox'] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--action-primary);
+    }
+
+    /* ==========================================================================
+       Live Monitor & Captcha Alert
+       ========================================================================== */
+    .attention-box {
+      border: 1px solid var(--status-warning);
+      background: var(--status-warning-soft);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .attention-box h3 {
+      margin: 0 0 4px;
+      font-size: 0.94rem;
+      color: var(--status-warning);
+    }
+
+    .attention-box p {
+      margin: 0 0 12px;
+      font-size: 0.84rem;
+      color: var(--text-primary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-interactive);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      margin: 10px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--action-primary);
+      transition: width var(--transition);
+    }
+
+    .monitor-stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .stat-cell {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xs);
+      padding: 8px 10px;
+    }
+
+    .stat-cell span {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .stat-cell strong {
+      font-size: 1rem;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    .monitor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .log-list {
+      margin-top: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      max-height: 170px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* ==========================================================================
+       Section 4: Batch Switcher & Review Workspace
+       ========================================================================== */
+    .batch-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .batch-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .batch-tab {
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .batch-tab.is-active {
+      border-color: var(--action-primary);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    .review-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 16px 20px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+    }
+
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .item-card.is-excluded {
+      opacity: 0.62;
+    }
+
+    .photo-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .photo-stage {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 240px));
+      gap: 12px;
+    }
+
+    .photo-stage.single {
+      grid-template-columns: minmax(0, 260px);
+    }
+
+    .photo-box {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .photo-box-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-xs);
+      overflow: hidden;
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .gallery-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .gallery-thumb {
+      width: 58px;
+      height: 58px;
+      padding: 2px;
+      border-radius: var(--radius-xs);
+      border: 2px solid var(--border-subtle);
+      background: #ffffff;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .gallery-thumb.is-selected {
+      border-color: var(--action-primary);
+    }
+
+    .gallery-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+
+    .gallery-score-tag {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(8, 12, 20, 0.85);
+      color: #f4f7fb;
+    }
+
+    .item-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .item-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .item-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .item-meta {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-link {
+      color: var(--link);
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    .warning-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--status-warning);
+      background: var(--status-warning-soft);
+      font-size: 0.82rem;
+      color: var(--text-primary);
+    }
+
+    .danger-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--status-danger);
+      background: var(--status-danger-soft);
+      font-size: 0.82rem;
+      color: var(--text-primary);
+    }
+
+    .state-panel {
+      padding: 36px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .state-panel h3 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--text-primary);
+    }
+
+    .state-panel p {
+      margin: 0;
+      max-width: 520px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .char-counter {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .char-counter.is-invalid {
+      color: var(--status-danger);
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       Modal & Toast
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.is-open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-modal);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 1.04rem;
+    }
+
+    .toast-bar {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      max-width: 420px;
+      background: var(--surface-raised);
+      border: 1px solid var(--action-primary);
+      color: var(--text-primary);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-modal);
+      z-index: 70;
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .toast-bar.is-open {
+      display: block;
+    }
+
+    /* ==========================================================================
+       Responsive Breakpoints (R-03: 3 states across phone, tablet, desktop)
+       ========================================================================== */
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+        transition: transform var(--transition);
+      }
+
+      .sidebar.is-open {
+        transform: translateX(0);
+      }
+
+      .menu-trigger {
+        display: inline-flex;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar,
+      .mockup-banner {
+        padding: 12px 16px;
+      }
+
+      .main-content {
+        padding: 16px 16px 48px;
+        gap: 16px;
+      }
+
+      .photo-stage {
+        grid-template-columns: 1fr;
+      }
+
+      .monitor-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside id="appSidebar" class="sidebar" aria-label="Navigasi utama">
+      <div class="sidebar-brand">
+        <div>
+          <p class="brand-title">CF STUDIO</p>
+          <p class="brand-sub">MAKNA Flow</p>
+        </div>
+        <button id="closeSidebarBtn" class="btn btn-sm menu-trigger" type="button" aria-label="Tutup menu navigasi">Tutup</button>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">PLANNING</div>
+        <a class="nav-link" href="#dashboard" onclick="event.preventDefault(); notify('Navigasi ke Dashboard');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-link" href="#radar" onclick="event.preventDefault(); notify('Navigasi ke Radar Produk');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Radar Produk</span>
+        </a>
+        <a class="nav-link is-active" href="#research" aria-current="page">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Product Research</span>
+        </a>
+        <a class="nav-link" href="#products" onclick="event.preventDefault(); notify('Navigasi ke Product Database');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Product Database</span>
+        </a>
+        <a class="nav-link" href="#brands" onclick="event.preventDefault(); notify('Navigasi ke Brand Profile Manager');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Brand Profile Manager</span>
+        </a>
+        <div class="nav-group-label">WORKFLOW</div>
+        <a class="nav-link" href="#auto-pipeline" onclick="event.preventDefault(); notify('Navigasi ke Auto Pipeline');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>Auto Pipeline</span>
+        </a>
+        <a class="nav-link" href="#re-campaigns" onclick="event.preventDefault(); notify('Navigasi ke RE Campaign');">
+          <span class="nav-marker" aria-hidden="true"></span>
+          <span>RE Campaign</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        Mockup Interaktif: Product Research v2 Bridge
+      </div>
+    </aside>
+
+    <div id="mobileBackdrop" class="mobile-backdrop" aria-hidden="true"></div>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="menu-trigger" type="button" aria-expanded="false" aria-controls="appSidebar">
+            Menu
+          </button>
+          <div class="page-title-block">
+            <h1>Product Research</h1>
+            <p>Orkestrasi batch riset Tokopedia dan Shopee lewat bridge ekstensi Chrome v2</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="themeToggleBtn" class="btn btn-sm" type="button" aria-pressed="false">
+            Mode Terang
+          </button>
+        </div>
+      </header>
+
+      <div class="mockup-banner" role="region" aria-label="Kontrol simulasi mockup">
+        <span><strong>Mode Mockup HTML:</strong> semua data produk, status job, upload foto, dan validator di bawah berjalan secara lokal untuk review UI.</span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <label for="viewStateSelect" class="field-label" style="margin:0;">Simulasi State Review:</label>
+          <select id="viewStateSelect" class="select" style="width:auto; min-height:38px; padding:4px 10px;">
+            <option value="normal">Normal (Data Aktif)</option>
+            <option value="empty">Empty State (Belum Ada Batch)</option>
+            <option value="loading">Loading State</option>
+            <option value="error">Error State</option>
+          </select>
+        </div>
+      </div>
+
+      <main class="main-content" id="mainContent">
+        <!-- 1. Header Koneksi Ekstensi (CF_Extension_v2) -->
+        <section class="card" aria-labelledby="bridgeHeading">
+          <div class="section-head" style="margin-bottom: 12px;">
+            <div>
+              <h2 id="bridgeHeading">1. Koneksi Ekstensi CF_Extension_v2</h2>
+              <p>Browser Chrome bertindak sebagai worker scraping memakai sesi login Tokopedia dan Shopee milik Anda.</p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span id="extStatusBadge" class="badge badge-success">
+                <span class="status-dot" aria-hidden="true"></span>
+                Terhubung v2.0.0
+              </span>
+              <button id="toggleGuideBtn" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="bridgeGuideBox">
+                Panduan Load Unpacked
+              </button>
+            </div>
+          </div>
+
+          <div class="bridge-controls">
+            <div class="field">
+              <label for="extensionIdInput">Extension ID Chrome</label>
+              <input id="extensionIdInput" class="input mono" type="text" value="cfextv2demoidabcdefghijklmnop" placeholder="Tempel Extension ID dari chrome://extensions" />
+            </div>
+            <div class="bridge-actions">
+              <button id="pingExtensionBtn" class="btn btn-primary" type="button">
+                Uji Koneksi (Ping)
+              </button>
+              <button id="simulateDisconnectBtn" class="btn" type="button">
+                Simulasikan Putus Koneksi
+              </button>
+            </div>
+          </div>
+
+          <div id="bridgeGuideBox" class="bridge-guide" hidden>
+            <strong>Cara menghubungkan CF_Extension_v2 di Chrome:</strong>
+            <ol>
+              <li>Buka halaman <span class="mono">chrome://extensions</span> lalu aktifkan Developer mode.</li>
+              <li>Pilih Load unpacked dan arahkan ke folder <span class="mono">CF_Extension_v2/extension</span>.</li>
+              <li>Salin ID ekstensi yang muncul lalu tempel ke kolom Extension ID Chrome di atas.</li>
+              <li>Jika memakai domain CF Studio kustom di luar localhost, tambahkan origin domain tersebut pada pengaturan Bridge di panel ekstensi.</li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- 2 & 3: Form Buat Batch + Monitor Progres Live -->
+        <div class="workspace-top-grid">
+          <!-- 2. Form Buat Batch -->
+          <section class="card" aria-labelledby="createBatchHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="createBatchHeading">2. Buat Batch Riset</h2>
+                <p>Pilih tenant, brand tujuan, mode eksekusi, dan unggah file CSV.</p>
+              </div>
+              <span class="badge">Copy AI: Gemini Key Pool Tenant</span>
+            </div>
+
+            <form id="createBatchForm" novalidate style="display:flex; flex-direction:column; gap:16px;">
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="tenantSelect">Tenant Aktif</label>
+                  <select id="tenantSelect" class="select">
+                    <option value="tenant_makna">MAKNA Culinary Lab</option>
+                    <option value="tenant_herbal">Herbal Nusantara</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="brandSelect">Brand Tujuan (Opsional)</label>
+                  <select id="brandSelect" class="select">
+                    <option value="brand_nutribake">NutriBake Kitchen</option>
+                    <option value="brand_dapur_sehat">Dapur Sehat Nusantara</option>
+                    <option value="">- Tanpa brand (katalog umum saja)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="field-label" style="margin-bottom:8px;">Mode Eksekusi</div>
+                <div class="mode-selector" role="radiogroup" aria-label="Mode Eksekusi Batch">
+                  <label class="mode-option is-selected" for="execManual">
+                    <input id="execManual" type="radio" name="execution_mode" value="manual_review" checked />
+                    <div>
+                      <strong>Manual Review (Pre-Studio)</strong>
+                      <span>Berhenti sebelum G-Labs untuk cek, ganti galeri, atau upload foto pengganti dulu.</span>
+                    </div>
+                  </label>
+                  <label class="mode-option" for="execAuto">
+                    <input id="execAuto" type="radio" name="execution_mode" value="full_auto" />
+                    <div>
+                      <strong>Full Automatic</strong>
+                      <span>Setelah scrape dan copy AI selesai, item valid langsung masuk antrean G-Labs.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <div class="field-label" style="margin-bottom:8px;">Mode Sumber</div>
+                <div class="segmented-tabs" role="tablist" aria-label="Mode Sumber Batch">
+                  <button id="srcModeKeywordsBtn" class="seg-tab is-active" type="button" role="tab" aria-selected="true" data-mode="keywords">
+                    Kata kunci (cari otomatis)
+                  </button>
+                  <button id="srcModeUrlsBtn" class="seg-tab" type="button" role="tab" aria-selected="false" data-mode="urls">
+                    Daftar URL marketplace
+                  </button>
+                </div>
+              </div>
+
+              <div class="csv-dropzone">
+                <div>
+                  <strong style="font-size:0.88rem; display:block;">Unggah File CSV</strong>
+                  <span id="csvStatusText" style="font-size:0.8rem; color:var(--text-secondary);">
+                    Contoh termuat: 3 baris (air fryer digital, timbangan kopi digital, chopper mini).
+                  </span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <label class="btn btn-sm" for="csvFileInput">Pilih CSV</label>
+                  <input id="csvFileInput" class="sr-only" type="file" accept=".csv,text/csv" />
+                  <button id="loadSampleCsvBtn" class="btn btn-sm" type="button">Muat Contoh CSV</button>
+                </div>
+              </div>
+
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="mainColSelect" id="mainColLabel">Kolom Kata Kunci</label>
+                  <select id="mainColSelect" class="select">
+                    <option value="kata_kunci">kata_kunci</option>
+                    <option value="url_produk">url_produk</option>
+                    <option value="nama_produk">nama_produk</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="labelColSelect">Kolom Label (Opsional)</label>
+                  <select id="labelColSelect" class="select">
+                    <option value="kategori">kategori</option>
+                    <option value="">- Tidak ada</option>
+                    <option value="catatan">catatan</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="marketplaceSelect">Marketplace</label>
+                  <select id="marketplaceSelect" class="select">
+                    <option value="auto">Auto (Shopee &amp; Tokopedia)</option>
+                    <option value="shopee">Shopee</option>
+                    <option value="tokopedia">Tokopedia</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="limitInput">Limit per Kata Kunci</label>
+                  <input id="limitInput" class="input" type="number" min="1" max="20" value="3" />
+                </div>
+                <div class="field">
+                  <label for="delayInput">Jeda Antar Halaman (detik)</label>
+                  <input id="delayInput" class="input" type="number" min="1" max="30" value="4" />
+                </div>
+                <div class="field">
+                  <label for="shopeeSortSelect">Urutan Shopee</label>
+                  <select id="shopeeSortSelect" class="select">
+                    <option value="sales">Terlaris (sales)</option>
+                    <option value="relevancy">Terkait (relevancy)</option>
+                    <option value="price_asc">Harga Termurah</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-3">
+                <div class="field">
+                  <label for="sellerTypeSelect">Tipe Penjual Shopee</label>
+                  <select id="sellerTypeSelect" class="select">
+                    <option value="all">Semua Penjual</option>
+                    <option value="mall">Shopee Mall</option>
+                    <option value="star_plus">Star+ &amp; Mall</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="tag1Input">Tag 1 Affiliate</label>
+                  <input id="tag1Input" class="input" type="text" value="NutriBake" placeholder="Contoh: NutriBake" />
+                </div>
+                <div class="field">
+                  <label for="batchNameInput">Nama Batch (Opsional)</label>
+                  <input id="batchNameInput" class="input" type="text" placeholder="Contoh: Riset Dapur Nov" />
+                </div>
+              </div>
+
+              <div class="checkbox-row">
+                <label class="check-label" for="shopeeExtraCommCheck">
+                  <input id="shopeeExtraCommCheck" type="checkbox" checked />
+                  <span>Komisi XTRA Shopee</span>
+                </label>
+                <label class="check-label" for="shopeeAffiliateCheck">
+                  <input id="shopeeAffiliateCheck" type="checkbox" checked />
+                  <span>Buat link affiliate otomatis</span>
+                </label>
+                <label class="check-label" for="aiCopyCheck">
+                  <input id="aiCopyCheck" type="checkbox" checked />
+                  <span>Pemilih AI &amp; Copywriter Gemini</span>
+                </label>
+              </div>
+
+              <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+                <button id="startScrapeBtn" class="btn btn-primary" type="submit">
+                  Mulai Scrape ke Ekstensi
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 3. Monitor Progres Live & Penanganan Captcha -->
+          <section class="card" aria-labelledby="monitorHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="monitorHeading">3. Monitor Progres Live</h2>
+                <p id="monitorBatchLabel">Batch aktif: #bch_shopee_capt_02 (Mode Manual Review)</p>
+              </div>
+              <span id="jobStatusBadge" class="badge badge-warning">
+                <span class="status-dot" aria-hidden="true"></span>
+                Perlu Perhatian (Captcha)
+              </span>
+            </div>
+
+            <div id="attentionBanner" class="attention-box" role="alert">
+              <h3 id="attentionTitle">Captcha Shopee terdeteksi di tab kerja</h3>
+              <p id="attentionDetail">
+                Selesaikan verifikasi puzzle di tab Shopee Chrome, lalu klik Lanjutkan agar worker melanjutkan antrean.
+              </p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="focusTabBtn" class="btn btn-warning btn-sm" type="button">Buka Tab Kerja</button>
+                <button id="resumeJobBtn" class="btn btn-primary btn-sm" type="button">Lanjutkan</button>
+              </div>
+            </div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:0.84rem; color:var(--text-secondary);">
+                <span id="progressPhaseLabel">Fase: Membaca PDP Shopee (2 dari 3 item)</span>
+                <span id="progressPercentLabel" class="mono">67%</span>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67" id="progressBarTrack">
+                <div id="progressBarFill" class="progress-fill" style="width:67%;"></div>
+              </div>
+            </div>
+
+            <div class="monitor-stats">
+              <div class="stat-cell"><span>Total</span><strong id="statTotal">3</strong></div>
+              <div class="stat-cell"><span>Selesai</span><strong id="statComplete">2</strong></div>
+              <div class="stat-cell"><span>Parsial</span><strong id="statPartial">0</strong></div>
+              <div class="stat-cell"><span>Gagal</span><strong id="statFailed">0</strong></div>
+              <div class="stat-cell"><span>Pending Sync</span><strong id="statPendingSync">0</strong></div>
+            </div>
+
+            <div class="monitor-actions">
+              <button id="pauseJobBtn" class="btn btn-sm" type="button">Jeda</button>
+              <button id="retryPageBtn" class="btn btn-sm" type="button">Ulangi Halaman</button>
+              <button id="skipItemBtn" class="btn btn-sm" type="button">Lewati</button>
+              <button id="retrySyncBtn" class="btn btn-sm" type="button">Sinkron Ulang</button>
+              <button id="completeScrapeSimBtn" class="btn btn-sm" type="button">Simulasikan Scrape Selesai</button>
+            </div>
+
+            <div class="log-list" id="monitorLogList" aria-label="Log aktivitas worker">
+              <div>[20:42:10] Ekstensi memulai batch #bch_shopee_capt_02 (3 target)</div>
+              <div>[20:42:18] Item 1/3 tersimpan ke CF Studio (photoScore: 81)</div>
+              <div>[20:42:29] Item 2/3 tersimpan ke CF Studio (photoScore: 44)</div>
+              <div>[20:42:35] PERHATIAN: Shopee meminta verifikasi captcha pada item 3/3</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 4. Layar Review (Pre-Studio Gate & Review Akhir) -->
+        <section aria-labelledby="reviewSectionHeading" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="batch-strip">
+            <div>
+              <h2 id="reviewSectionHeading" style="margin:0; font-size:1.08rem;">4. Layar Review Batch</h2>
+              <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-secondary);">
+                Pilih batch untuk meninjau Pre-Studio Gate (Manual Review) atau Review Akhir sebelum masuk katalog.
+              </p>
+            </div>
+            <div class="batch-tabs" id="batchTabsContainer" role="tablist" aria-label="Daftar Batch Riset"></div>
+          </div>
+
+          <div id="reviewWorkspaceContainer"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Regenerate Studio Modal (for Review Akhir) -->
+  <div id="regenModalOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="regenModalTitle" data-modal-overlay="true">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="regenModalTitle">Ganti Foto Sumber dan Regenerate Studio</h3>
+        <button id="closeRegenModalBtn" class="btn btn-sm" type="button" aria-label="Tutup dialog regenerate">Tutup</button>
+      </div>
+      <p id="regenProductLabel" style="margin:0; font-size:0.88rem; color:var(--text-secondary);"></p>
+      <div>
+        <div class="field-label" style="margin-bottom:8px;">Pilih dari Galeri Scrape</div>
+        <div id="regenGalleryStrip" class="gallery-strip"></div>
+      </div>
+      <div class="field">
+        <label for="regenUploadInput">Atau Upload Foto Baru dari Komputer</label>
+        <input id="regenUploadInput" class="input" type="file" accept="image/jpeg,image/png,image/webp" />
+      </div>
+      <div class="field">
+        <label for="regenNoteInput">Catatan Seleksi untuk G-Labs (Opsional)</label>
+        <input id="regenNoteInput" class="input" type="text" placeholder="Contoh: pertahankan botol utama, hapus stiker promo kuning" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+        <button id="cancelRegenBtn" class="btn" type="button">Batal</button>
+        <button id="confirmRegenBtn" class="btn btn-primary" type="button">Jalankan Ulang Studio</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBar" class="toast-bar" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // Inline SVG Preview Generator (deterministic, fast, zero external assets)
+      // =========================================================================
+      function makeProductSvg(title, bgHex, accentHex, shapeType, badgeText) {
+        let shape = '';
+        if (shapeType === 'airfryer') {
+          shape = `
+            <rect x="75" y="45" width="150" height="190" rx="28" fill="${accentHex}" />
+            <rect x="92" y="65" width="116" height="36" rx="8" fill="#152033" />
+            <circle cx="150" cy="83" r="10" fill="#2dd4bf" />
+            <rect x="92" y="135" width="116" height="82" rx="14" fill="#e6edf5" opacity="0.22" />
+            <rect x="132" y="155" width="36" height="12" rx="6" fill="#f4f7fb" />
+          `;
+        } else if (shapeType === 'bottle') {
+          shape = `
+            <rect x="122" y="34" width="56" height="30" rx="6" fill="#152033" />
+            <rect x="100" y="62" width="100" height="186" rx="22" fill="${accentHex}" />
+            <rect x="112" y="102" width="76" height="84" rx="8" fill="#ffffff" opacity="0.9" />
+            <rect x="124" y="122" width="52" height="10" rx="4" fill="#152033" />
+            <rect x="124" y="142" width="38" height="8" rx="4" fill="#66758a" />
+          `;
+        } else if (shapeType === 'scale') {
+          shape = `
+            <rect x="52" y="90" width="196" height="130" rx="18" fill="${accentHex}" />
+            <rect x="68" y="106" width="164" height="72" rx="10" fill="#152033" />
+            <rect x="100" y="188" width="100" height="22" rx="6" fill="#087f73" />
+            <text x="150" y="199" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="monospace" font-size="12" font-weight="700">0.0 g</text>
+          `;
+        } else {
+          shape = `
+            <polygon points="90,48 210,48 228,238 72,238" fill="${accentHex}" />
+            <rect x="104" y="96" width="92" height="86" rx="10" fill="#ffffff" opacity="0.92" />
+            <rect x="118" y="120" width="64" height="10" rx="4" fill="#152033" />
+            <rect x="118" y="140" width="44" height="8" rx="4" fill="#66758a" />
+          `;
+        }
+        const badge = badgeText
+          ? `<rect x="18" y="18" width="128" height="28" rx="6" fill="#b4233d" />
+             <text x="82" y="32" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="sans-serif" font-size="11" font-weight="700">${badgeText}</text>`
+          : '';
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+            <rect width="300" height="300" fill="${bgHex}" />
+            ${shape}
+            ${badge}
+            <text x="150" y="276" text-anchor="middle" fill="#40506a" font-family="sans-serif" font-size="12" font-weight="600">${title}</text>
+          </svg>
+        `;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
+      }
+
+      const IMG = {
+        airfryer_raw: makeProductSvg('Foto Asli #1', '#eef3f8', '#2c3e55', 'airfryer', 'PROMO 11.11'),
+        airfryer_gal2: makeProductSvg('Galeri #2 (Bersih)', '#f8fafc', '#3b516e', 'airfryer', ''),
+        airfryer_gal3: makeProductSvg('Galeri #3 (Samping)', '#edf2f7', '#4a6485', 'airfryer', ''),
+        airfryer_studio: makeProductSvg('Hasil Studio G-Labs', '#ffffff', '#2c3e55', 'airfryer', ''),
+
+        scale_collage: makeProductSvg('Kolase #1 (Skor 41)', '#fce8ec', '#334155', 'scale', 'DISKON 50%'),
+        scale_clean: makeProductSvg('Galeri #2 (Skor 78)', '#f8fafc', '#1e293b', 'scale', ''),
+        scale_box: makeProductSvg('Galeri #3 (Kemasan)', '#edf2f7', '#475569', 'scale', ''),
+        scale_studio: makeProductSvg('Hasil Studio G-Labs', '#ffffff', '#1e293b', 'scale', ''),
+
+        oil_raw: makeProductSvg('Foto Asli Bersih (Skor 84)', '#ffffff', '#b7791f', 'bottle', ''),
+        oil_gal2: makeProductSvg('Galeri #2 (Meja Dapur)', '#f3ece1', '#975a16', 'bottle', ''),
+
+        matcha_raw: makeProductSvg('Foto Asli Pouch', '#ecf5ef', '#2f855a', 'pouch', 'BEST SELLER'),
+        matcha_gal2: makeProductSvg('Galeri #2 Kemasan', '#f7fafc', '#276749', 'pouch', ''),
+        matcha_studio: makeProductSvg('Hasil Studio G-Labs', '#ffffff', '#2f855a', 'pouch', '')
+      };
+
+      // =========================================================================
+      // Mock Batches State
+      // =========================================================================
+      const state = {
+        extConnected: true,
+        viewState: 'normal', // normal | empty | loading | error
+        activeBatchId: 'batch_pre_studio',
+        jobState: {
+          batchId: 'bch_shopee_capt_02',
+          status: 'attention',
+          attentionReason: 'Captcha Shopee terdeteksi di tab kerja',
+          phase: 'Membaca PDP Shopee (2 dari 3 item)',
+          percent: 67,
+          counts: { total: 3, complete: 2, partial: 0, failed: 0, pending_sync: 0 },
+          logs: [
+            '[20:42:10] Ekstensi memulai batch #bch_shopee_capt_02 (3 target)',
+            '[20:42:18] Item 1/3 tersimpan ke CF Studio (photoScore: 81)',
+            '[20:42:29] Item 2/3 tersimpan ke CF Studio (photoScore: 44)',
+            '[20:42:35] PERHATIAN: Shopee meminta verifikasi captcha pada item 3/3'
+          ]
+        },
+        batches: [
+          {
+            id: 'batch_pre_studio',
+            label: 'Batch #101: Pre-Studio Gate',
+            execution_mode: 'manual_review',
+            status: 'awaiting_pre_studio',
+            brand_name: 'NutriBake Kitchen',
+            marketplace: 'Shopee & Tokopedia',
+            created_at: '29 Nov 2026, 20:30',
+            items: [
+              {
+                id: 'item_1',
+                included: true,
+                marketplace: 'shopee',
+                keyword_label: 'air fryer digital',
+                source_url: 'https://shopee.co.id/product/101/8821',
+                affiliate_link: 'https://s.shopee.co.id/AFF101',
+                duplicate_product_id: null,
+                studio_mode: 'clean',
+                studio_prompt_note: '',
+                selected_photo_source: 'scrape',
+                selected_photo_index: 0,
+                raw_photo_url: IMG.airfryer_raw,
+                uploaded_photo_url: null,
+                clean_photo_url: null,
+                gallery_urls: [IMG.airfryer_raw, IMG.airfryer_gal2, IMG.airfryer_gal3],
+                gallery_scores: [64, 79, 71],
+                copy_warnings: [],
+                copy_draft: {
+                  nama_final: 'Air Fryer Digital Low Watt 4 Liter',
+                  deskripsi_final: 'Air fryer berkapasitas 4 liter dengan layar sentuh digital dan pengaturan suhu 80 hingga 200 derajat Celsius. Cocok untuk menggoreng tanpa minyak berlebih, dilengkapi keranjang anti lengket yang mudah dilepas.',
+                  usp: '- Kapasitas 4 liter cukup untuk porsi keluarga\n- Kontrol suhu digital 80 sampai 200 C\n- Keranjang anti lengket mudah dibersihkan'
+                }
+              },
+              {
+                id: 'item_2',
+                included: true,
+                marketplace: 'tokopedia',
+                keyword_label: 'timbangan kopi digital',
+                source_url: 'https://tokopedia.com/alatkopi/timbangan-timer-01',
+                affiliate_link: '',
+                duplicate_product_id: null,
+                studio_mode: 'clean',
+                studio_prompt_note: 'Ambil unit timbangan hitam saja, hapus badge diskon',
+                selected_photo_source: 'scrape',
+                selected_photo_index: 0,
+                raw_photo_url: IMG.scale_collage,
+                uploaded_photo_url: null,
+                clean_photo_url: null,
+                gallery_urls: [IMG.scale_collage, IMG.scale_clean, IMG.scale_box],
+                gallery_scores: [41, 78, 62],
+                copy_warnings: ['Kandidat foto awal memiliki skor 41 (diduga ada teks promo). Disarankan pilih Galeri #2 atau upload foto bersih.'],
+                copy_draft: {
+                  nama_final: 'Timbangan Kopi Digital Timer 0.1g',
+                  deskripsi_final: 'Timbangan kopi presisi 0.1 gram dengan fitur timer seduh terintegrasi dan alas silikon tahan panas. Menggunakan pengisian daya USB-C untuk pemakaian harian.',
+                  usp: '- Presisi 0.1 gram dengan timer seduh\n- Alas silikon tahan panas bisa dilepas\n- Baterai isi ulang USB Type-C'
+                }
+              },
+              {
+                id: 'item_3',
+                included: true,
+                marketplace: 'shopee',
+                keyword_label: 'minyak goreng kelapa',
+                source_url: 'https://shopee.co.id/product/309/7741',
+                affiliate_link: 'https://s.shopee.co.id/AFF309',
+                duplicate_product_id: 'pe_existing_309',
+                studio_mode: 'use_original',
+                studio_prompt_note: '',
+                selected_photo_source: 'scrape',
+                selected_photo_index: 0,
+                raw_photo_url: IMG.oil_raw,
+                uploaded_photo_url: null,
+                clean_photo_url: null,
+                gallery_urls: [IMG.oil_raw, IMG.oil_gal2],
+                gallery_scores: [84, 58],
+                copy_warnings: [],
+                copy_draft: {
+                  nama_final: 'Minyak Kelapa Memasak Botol 1 Liter',
+                  deskripsi_final: 'Minyak kelapa untuk menumis dan menggoreng dengan titik asap tinggi dan aroma netral. Dikemas dalam botol 1 liter bersegel ulir.',
+                  usp: '- Titik asap tinggi untuk menumis dan goreng\n- Aroma netral tidak mengubah rasa masakan\n- Kemasan botol 1 liter praktis'
+                }
+              }
+            ]
+          },
+          {
+            id: 'batch_processing',
+            label: 'Batch #102: Antrean G-Labs',
+            execution_mode: 'full_auto',
+            status: 'processing_studio',
+            brand_name: 'NutriBake Kitchen',
+            marketplace: 'Shopee',
+            created_at: '29 Nov 2026, 20:15',
+            items: [
+              {
+                id: 'proc_1',
+                included: true,
+                marketplace: 'shopee',
+                keyword_label: 'matcha bubuk kemasan',
+                source_url: 'https://shopee.co.id/product/441/9901',
+                affiliate_link: 'https://s.shopee.co.id/AFF441',
+                duplicate_product_id: null,
+                studio_mode: 'clean',
+                studio_status: 'processing',
+                raw_photo_url: IMG.matcha_raw,
+                clean_photo_url: null,
+                gallery_urls: [IMG.matcha_raw, IMG.matcha_gal2],
+                gallery_scores: [60, 74],
+                copy_warnings: [],
+                copy_draft: {
+                  nama_final: 'Bubuk Matcha Murni Kemasan Pouch 100g',
+                  deskripsi_final: 'Bubuk teh hijau matcha untuk minuman latte dan campuran kue, dikemas dalam standing pouch kedap cahaya ukuran 100 gram.',
+                  usp: '- Cocok untuk minuman dan campuran kue\n- Kemasan pouch 100 gram kedap cahaya'
+                }
+              }
+            ]
+          },
+          {
+            id: 'batch_final_review',
+            label: 'Batch #100: Review Akhir',
+            execution_mode: 'full_auto',
+            status: 'ready_for_review',
+            brand_name: 'NutriBake Kitchen',
+            marketplace: 'Shopee & Tokopedia',
+            created_at: '29 Nov 2026, 19:50',
+            items: [
+              {
+                id: 'fin_1',
+                included: true,
+                marketplace: 'shopee',
+                keyword_label: 'air fryer digital',
+                source_url: 'https://shopee.co.id/product/101/8821',
+                affiliate_link: 'https://s.shopee.co.id/AFF101',
+                duplicate_product_id: null,
+                studio_mode: 'clean',
+                selected_photo_source: 'scrape',
+                selected_photo_index: 0,
+                raw_photo_url: IMG.airfryer_raw,
+                uploaded_photo_url: null,
+                clean_photo_url: IMG.airfryer_studio,
+                gallery_urls: [IMG.airfryer_raw, IMG.airfryer_gal2, IMG.airfryer_gal3],
+                gallery_scores: [64, 79, 71],
+                copy_warnings: [],
+                copy_draft: {
+                  nama_final: 'Air Fryer Digital Low Watt 4 Liter',
+                  deskripsi_final: 'Air fryer berkapasitas 4 liter dengan layar sentuh digital dan kontrol suhu 80 sampai 200 derajat Celsius. Dilengkapi keranjang anti lengket yang mudah dilepas dan dicuci setelah memasak.',
+                  usp: '- Kapasitas 4 liter untuk porsi keluarga\n- Kontrol suhu digital 80 sampai 200 C\n- Keranjang anti lengket mudah dilepas'
+                }
+              },
+              {
+                id: 'fin_2',
+                included: true,
+                marketplace: 'tokopedia',
+                keyword_label: 'matcha bubuk kemasan',
+                source_url: 'https://tokopedia.com/tehkita/matcha-pouch-100g',
+                affiliate_link: '',
+                duplicate_product_id: null,
+                studio_mode: 'clean',
+                selected_photo_source: 'scrape',
+                selected_photo_index: 1,
+                raw_photo_url: IMG.matcha_raw,
+                uploaded_photo_url: null,
+                clean_photo_url: IMG.matcha_studio,
+                gallery_urls: [IMG.matcha_raw, IMG.matcha_gal2],
+                gallery_scores: [60, 74],
+                copy_warnings: [
+                  'Kata sensitif "organik" ada di listing asli; pastikan hanya berupa keterangan penjual.'
+                ],
+                copy_draft: {
+                  nama_final: 'Bubuk Matcha Kemasan Pouch 100g',
+                  deskripsi_final: 'Bubuk teh hijau matcha kemasan standing pouch 100 gram untuk campuran minuman hangat, es latte, dan adonan kue. Penjual mencantumkan keterangan organik pada listing asli.',
+                  usp: '- Kemasan pouch 100 g dengan klip rapat\n- Halus dan mudah larut untuk minuman atau kue'
+                }
+              }
+            ]
+          }
+        ]
+      };
+
+      // =========================================================================
+      // Copywriter Mechanical Validator (mirrors copywriter.js)
+      // =========================================================================
+      const PROMO_NAMA_RE = /[\[\]【】{}]|\b(cod|promo|diskon|sale|flash|gratis|termurah|murah|best ?seller|terlaris|ready( stock)?|ori(ginal)?|100 ?%|bisa cod|big deals?|grebek|spesial|special|exclusive|hampers|bonus|garansi)\b/i;
+      const KONTAK_RE = /\b(wa|whatsapp|hubungi|chat (?:kami|admin))\b|\b08\d{8,}|https?:\/\//i;
+
+      function validateCopyDraft(draft) {
+        const errors = [];
+        const nama = String(draft.nama_final || '').trim();
+        const desc = String(draft.deskripsi_final || '').trim();
+        const usp = String(draft.usp || '').trim();
+
+        if (nama.length < 8 || nama.length > 70) {
+          errors.push(`nama_final ${nama.length} karakter (wajib 8 sampai 70).`);
+        }
+        if (nama && nama === nama.toUpperCase() && /[A-Z]/.test(nama)) {
+          errors.push('nama_final tidak boleh huruf kapital semua.');
+        }
+        const promoHit = nama.match(PROMO_NAMA_RE);
+        if (promoHit) {
+          errors.push(`nama_final memuat kata promosi: "${promoHit[0]}".`);
+        }
+        if (desc.length < 80 || desc.length > 900) {
+          errors.push(`deskripsi_final ${desc.length} karakter (wajib 80 sampai 900).`);
+        }
+        if (KONTAK_RE.test(desc)) {
+          errors.push('deskripsi_final memuat kontak atau tautan toko.');
+        }
+        const lines = usp.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (lines.length < 1 || lines.length > 5) {
+          errors.push('usp harus 1 sampai 5 baris.');
+        }
+        if (lines.some(l => !l.startsWith('- '))) {
+          errors.push('tiap baris usp wajib diawali "- ".');
+        }
+        if (lines.some(l => l.replace(/^-\s*/, '').split(/\s+/).filter(Boolean).length > 14)) {
+          errors.push('usp maksimal 14 kata per baris.');
+        }
+        return errors;
+      }
+
+      // =========================================================================
+      // Helpers & Notifications
+      // =========================================================================
+      let toastTimer = null;
+      function notify(msg) {
+        const bar = document.getElementById('toastBar');
+        bar.textContent = msg;
+        bar.classList.add('is-open');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => bar.classList.remove('is-open'), 3400);
+      }
+      window.notify = notify;
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getActiveSourcePhoto(item) {
+        if (item.uploaded_photo_url) return item.uploaded_photo_url;
+        if (item.selected_photo_source === 'gallery' && item.gallery_urls[item.selected_photo_index]) {
+          return item.gallery_urls[item.selected_photo_index];
+        }
+        return item.raw_photo_url;
+      }
+
+      function statusBadgeHtml(status) {
+        if (status === 'awaiting_pre_studio') {
+          return '<span class="badge badge-warning">Menunggu Pre-Studio</span>';
+        }
+        if (status === 'processing_studio') {
+          return '<span class="badge badge-info">Proses G-Labs / Studio</span>';
+        }
+        if (status === 'ready_for_review') {
+          return '<span class="badge badge-success">Siap Review Akhir</span>';
+        }
+        if (status === 'published') {
+          return '<span class="badge badge-success">Masuk Katalog</span>';
+        }
+        return '<span class="badge">Scraping</span>';
+      }
+
+      // =========================================================================
+      // Theme & Mobile Navigation
+      // =========================================================================
+      const themeBtn = document.getElementById('themeToggleBtn');
+      themeBtn.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        themeBtn.textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+        themeBtn.setAttribute('aria-pressed', next === 'light' ? 'true' : 'false');
+      });
+
+      const sidebar = document.getElementById('appSidebar');
+      const backdrop = document.getElementById('mobileBackdrop');
+      const openSidebarBtn = document.getElementById('openSidebarBtn');
+      const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+
+      function setSidebarOpen(open) {
+        sidebar.classList.toggle('is-open', open);
+        backdrop.classList.toggle('is-open', open);
+        openSidebarBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          closeSidebarBtn.focus();
+        } else {
+          openSidebarBtn.focus();
+        }
+      }
+
+      openSidebarBtn.addEventListener('click', () => setSidebarOpen(true));
+      closeSidebarBtn.addEventListener('click', () => setSidebarOpen(false));
+      backdrop.addEventListener('click', () => setSidebarOpen(false));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (document.getElementById('regenModalOverlay').classList.contains('is-open')) {
+            closeRegenModal();
+          } else if (sidebar.classList.contains('is-open')) {
+            setSidebarOpen(false);
+          }
+        }
+      });
+
+      // =========================================================================
+      // Section 1: Extension Bridge Controls
+      // =========================================================================
+      const extStatusBadge = document.getElementById('extStatusBadge');
+      const simulateDisconnectBtn = document.getElementById('simulateDisconnectBtn');
+      const toggleGuideBtn = document.getElementById('toggleGuideBtn');
+      const bridgeGuideBox = document.getElementById('bridgeGuideBox');
+
+      function renderExtStatus() {
+        if (state.extConnected) {
+          extStatusBadge.className = 'badge badge-success';
+          extStatusBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Terhubung v2.0.0';
+          simulateDisconnectBtn.textContent = 'Simulasikan Putus Koneksi';
+        } else {
+          extStatusBadge.className = 'badge badge-danger';
+          extStatusBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Tidak Terhubung';
+          simulateDisconnectBtn.textContent = 'Simulasikan Terhubung';
+        }
+      }
+
+      document.getElementById('pingExtensionBtn').addEventListener('click', () => {
+        const extId = document.getElementById('extensionIdInput').value.trim();
+        if (!extId) {
+          state.extConnected = false;
+          renderExtStatus();
+          notify('Extension ID kosong. Tempel ID dari chrome://extensions.');
+          return;
+        }
+        state.extConnected = true;
+        renderExtStatus();
+        notify(`Ping berhasil ke ${extId} (v2.0.0).`);
+      });
+
+      simulateDisconnectBtn.addEventListener('click', () => {
+        state.extConnected = !state.extConnected;
+        renderExtStatus();
+        notify(state.extConnected ? 'Ekstensi kembali terhubung.' : 'Simulasi: ekstensi tidak terhubung.');
+      });
+
+      toggleGuideBtn.addEventListener('click', () => {
+        const nextHidden = !bridgeGuideBox.hidden;
+        bridgeGuideBox.hidden = nextHidden;
+        toggleGuideBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+      });
+
+      // =========================================================================
+      // Section 2: Create Batch Form
+      // =========================================================================
+      const execRadios = document.querySelectorAll('input[name="execution_mode"]');
+      execRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+          document.querySelectorAll('.mode-option').forEach((opt) => opt.classList.remove('is-selected'));
+          radio.closest('.mode-option').classList.add('is-selected');
+        });
+      });
+
+      const srcTabKeywords = document.getElementById('srcModeKeywordsBtn');
+      const srcTabUrls = document.getElementById('srcModeUrlsBtn');
+      const mainColLabel = document.getElementById('mainColLabel');
+      const mainColSelect = document.getElementById('mainColSelect');
+      let currentSourceMode = 'keywords';
+
+      function setSourceMode(mode) {
+        currentSourceMode = mode;
+        const isKw = mode === 'keywords';
+        srcTabKeywords.classList.toggle('is-active', isKw);
+        srcTabKeywords.setAttribute('aria-selected', isKw ? 'true' : 'false');
+        srcTabUrls.classList.toggle('is-active', !isKw);
+        srcTabUrls.setAttribute('aria-selected', !isKw ? 'true' : 'false');
+        mainColLabel.textContent = isKw ? 'Kolom Kata Kunci' : 'Kolom URL Marketplace';
+        if (isKw && mainColSelect.value === 'url_produk') mainColSelect.value = 'kata_kunci';
+        if (!isKw && mainColSelect.value === 'kata_kunci') mainColSelect.value = 'url_produk';
+      }
+
+      srcTabKeywords.addEventListener('click', () => setSourceMode('keywords'));
+      srcTabUrls.addEventListener('click', () => setSourceMode('urls'));
+
+      document.getElementById('csvFileInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '');
+          const lines = text.split(/\r?\n/).filter(Boolean);
+          const headers = (lines[0] || '').split(/[,;]/).map(h => h.trim().replace(/^"|"$/g, '')).filter(Boolean);
+          if (headers.length) {
+            mainColSelect.innerHTML = headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
+            const labelSel = document.getElementById('labelColSelect');
+            labelSel.innerHTML = `<option value="">- Tidak ada</option>` + headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
+          }
+          document.getElementById('csvStatusText').textContent = `File "${file.name}" terbaca (${Math.max(0, lines.length - 1)} baris data).`;
+          notify(`CSV "${file.name}" berhasil diparsing.`);
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('loadSampleCsvBtn').addEventListener('click', () => {
+        document.getElementById('csvStatusText').textContent = 'Contoh termuat: 3 baris (air fryer digital, timbangan kopi digital, chopper mini).';
+        notify('Contoh CSV dimuat.');
+      });
+
+      document.getElementById('createBatchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!state.extConnected) {
+          notify('Ekstensi belum terhubung. Uji koneksi ekstensi terlebih dahulu.');
+          return;
+        }
+        const execMode = document.querySelector('input[name="execution_mode"]:checked')?.value || 'manual_review';
+        const brandSelect = document.getElementById('brandSelect');
+        const brandLabel = brandSelect.options[brandSelect.selectedIndex]?.text || 'Global';
+        const newId = 'bch_' + Date.now().toString().slice(-4);
+
+        state.jobState = {
+          batchId: newId,
+          status: 'running',
+          attentionReason: '',
+          phase: `Memulai ${currentSourceMode === 'keywords' ? 'pencarian kata kunci' : 'daftar URL'} (${execMode})`,
+          percent: 15,
+          counts: { total: 3, complete: 0, partial: 0, failed: 0, pending_sync: 0 },
+          logs: [
+            `[Baru] Batch ${newId} dikirim ke ekstensi (${execMode}, Brand: ${brandLabel})`,
+            `[Baru] Membuka tab kerja marketplace...`
+          ]
+        };
+        renderMonitor();
+        notify(`Batch ${newId} dimulai melalui bridge ekstensi.`);
+      });
+
+      // =========================================================================
+      // Section 3: Monitor Progres Live
+      // =========================================================================
+      function renderMonitor() {
+        const j = state.jobState;
+        document.getElementById('monitorBatchLabel').textContent = `Batch aktif: #${j.batchId}`;
+
+        const badge = document.getElementById('jobStatusBadge');
+        const attBox = document.getElementById('attentionBanner');
+        if (j.status === 'attention') {
+          badge.className = 'badge badge-warning';
+          badge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Perlu Perhatian (Captcha)';
+          attBox.hidden = false;
+          document.getElementById('attentionTitle').textContent = j.attentionReason || 'Captcha terdeteksi';
+        } else if (j.status === 'paused') {
+          badge.className = 'badge';
+          badge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Dijeda';
+          attBox.hidden = true;
+        } else if (j.status === 'done') {
+          badge.className = 'badge badge-success';
+          badge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Scrape Selesai';
+          attBox.hidden = true;
+        } else {
+          badge.className = 'badge badge-info';
+          badge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Berjalan';
+          attBox.hidden = true;
+        }
+
+        document.getElementById('progressPhaseLabel').textContent = `Fase: ${j.phase}`;
+        document.getElementById('progressPercentLabel').textContent = `${j.percent}%`;
+        document.getElementById('progressBarFill').style.width = `${j.percent}%`;
+        document.getElementById('progressBarTrack').setAttribute('aria-valuenow', String(j.percent));
+
+        document.getElementById('statTotal').textContent = j.counts.total;
+        document.getElementById('statComplete').textContent = j.counts.complete;
+        document.getElementById('statPartial').textContent = j.counts.partial;
+        document.getElementById('statFailed').textContent = j.counts.failed;
+        document.getElementById('statPendingSync').textContent = j.counts.pending_sync;
+
+        const logList = document.getElementById('monitorLogList');
+        logList.innerHTML = j.logs.map(l => `<div>${escapeHtml(l)}</div>`).join('');
+        logList.scrollTop = logList.scrollHeight;
+      }
+
+      document.getElementById('focusTabBtn').addEventListener('click', () => {
+        notify('Perintah focusTab dikirim: tab kerja Chrome dibuka ke depan.');
+      });
+
+      document.getElementById('resumeJobBtn').addEventListener('click', () => {
+        state.jobState.status = 'running';
+        state.jobState.phase = 'Melanjutkan item 3 dari 3';
+        state.jobState.percent = 88;
+        state.jobState.logs.push('[Aksi] User klik Lanjutkan setelah menyelesaikan captcha.');
+        renderMonitor();
+        notify('Worker dilanjutkan.');
+      });
+
+      document.getElementById('pauseJobBtn').addEventListener('click', () => {
+        state.jobState.status = 'paused';
+        state.jobState.logs.push('[Aksi] Worker dijeda oleh user.');
+        renderMonitor();
+        notify('Worker dijeda.');
+      });
+
+      document.getElementById('retryPageBtn').addEventListener('click', () => {
+        state.jobState.status = 'running';
+        state.jobState.logs.push('[Aksi] Mengulangi pembacaan halaman saat ini.');
+        renderMonitor();
+        notify('Mengulangi halaman aktif.');
+      });
+
+      document.getElementById('skipItemBtn').addEventListener('click', () => {
+        state.jobState.counts.failed += 1;
+        state.jobState.logs.push('[Aksi] Item aktif dilewati.');
+        renderMonitor();
+        notify('Item aktif dilewati.');
+      });
+
+      document.getElementById('retrySyncBtn').addEventListener('click', () => {
+        state.jobState.counts.pending_sync = 0;
+        state.jobState.logs.push('[Aksi] Sinkron ulang item tertunda ke CF Studio selesai.');
+        renderMonitor();
+        notify('Sinkron ulang selesai.');
+      });
+
+      document.getElementById('completeScrapeSimBtn').addEventListener('click', () => {
+        const execMode = document.querySelector('input[name="execution_mode"]:checked')?.value || 'manual_review';
+        state.jobState.status = 'done';
+        state.jobState.percent = 100;
+        state.jobState.counts.complete = state.jobState.counts.total;
+        state.jobState.phase = execMode === 'manual_review'
+          ? 'Selesai scrape -> batch berhenti di Pre-Studio Gate'
+          : 'Selesai scrape -> otomatis masuk antrean G-Labs';
+        state.jobState.logs.push(`[Selesai] POST /scrape-complete (${execMode})`);
+        state.activeBatchId = execMode === 'manual_review' ? 'batch_pre_studio' : 'batch_processing';
+        renderMonitor();
+        renderBatchTabs();
+        renderReviewWorkspace();
+        notify(execMode === 'manual_review'
+          ? 'Scrape selesai. Batch masuk gerbang Manual Review (Pre-Studio).'
+          : 'Scrape selesai. Batch langsung masuk antrean G-Labs.');
+      });
+
+      // =========================================================================
+      // Section 4: Review Workspace (Pre-Studio Gate & Final Review)
+      // =========================================================================
+      function renderBatchTabs() {
+        const container = document.getElementById('batchTabsContainer');
+        container.innerHTML = state.batches.map((b) => {
+          const active = b.id === state.activeBatchId;
+          return `
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${active ? 'true' : 'false'}"
+              class="batch-tab ${active ? 'is-active' : ''}"
+              data-batch-id="${b.id}">
+              <span>${escapeHtml(b.label)}</span>
+              ${statusBadgeHtml(b.status)}
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.batch-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeBatchId = btn.dataset.batchId;
+            renderBatchTabs();
+            renderReviewWorkspace();
+          });
+        });
+      }
+
+      function renderReviewWorkspace() {
+        const container = document.getElementById('reviewWorkspaceContainer');
+        if (state.viewState === 'empty') {
+          container.innerHTML = `
+            <div class="state-panel">
+              <h3>Belum ada batch riset pada workspace ini</h3>
+              <p>Unggah file CSV di panel Buat Batch Riset lalu klik Mulai Scrape untuk memulai pengumpulan produk dari Tokopedia atau Shopee.</p>
+              <button class="btn btn-primary" type="button" id="resetViewStateBtn">Muat Batch Demo</button>
+            </div>
+          `;
+          document.getElementById('resetViewStateBtn').addEventListener('click', () => {
+            document.getElementById('viewStateSelect').value = 'normal';
+            state.viewState = 'normal';
+            renderReviewWorkspace();
+          });
+          return;
+        }
+        if (state.viewState === 'loading') {
+          container.innerHTML = `
+            <div class="state-panel" aria-live="polite">
+              <h3>Memuat data batch dan hasil foto studio</h3>
+              <p>Sedang mengambil status terbaru item dari database CF Studio...</p>
+            </div>
+          `;
+          return;
+        }
+        if (state.viewState === 'error') {
+          container.innerHTML = `
+            <div class="state-panel" role="alert">
+              <h3>Gagal memuat daftar item batch</h3>
+              <p>Koneksi ke server CF Studio terputus atau token batch kedaluwarsa. Periksa sesi login lalu coba muat ulang.</p>
+              <button class="btn btn-primary" type="button" id="retryLoadBtn">Muat Ulang</button>
+            </div>
+          `;
+          document.getElementById('retryLoadBtn').addEventListener('click', () => {
+            document.getElementById('viewStateSelect').value = 'normal';
+            state.viewState = 'normal';
+            renderReviewWorkspace();
+          });
+          return;
+        }
+
+        const batch = state.batches.find(b => b.id === state.activeBatchId);
+        if (!batch) return;
+
+        if (batch.status === 'processing_studio') {
+          container.innerHTML = `
+            <div class="review-toolbar">
+              <div>
+                <strong>${escapeHtml(batch.label)}</strong>
+                <div style="font-size:0.84rem; color:var(--text-secondary);">
+                  Brand: ${escapeHtml(batch.brand_name)} · Mode: Full Automatic · Status: Memproses foto G-Labs (1 item antrean)
+                </div>
+              </div>
+              <button id="simFinishStudioBtn" class="btn btn-primary" type="button">
+                Simulasikan G-Labs Selesai (Buka Review Akhir)
+              </button>
+            </div>
+            <div class="state-panel" style="margin-top:16px;">
+              <h3>Antrean G-Labs / Studio sedang berjalan</h3>
+              <p>Produk dengan mode pembersihan latar putih sedang dikirim ke worker G-Labs. Anda dapat memantau atau mensimulasikan selesai lewat tombol di kanan atas.</p>
+            </div>
+          `;
+          document.getElementById('simFinishStudioBtn').addEventListener('click', () => {
+            state.activeBatchId = 'batch_final_review';
+            renderBatchTabs();
+            renderReviewWorkspace();
+            notify('G-Labs selesai. Batch berpindah ke Review Akhir.');
+          });
+          return;
+        }
+
+        if (batch.status === 'awaiting_pre_studio') {
+          renderPreStudioGate(container, batch);
+          return;
+        }
+
+        renderFinalReview(container, batch);
+      }
+
+      // -----------------------------------------------------------------------
+      // 4A. Pre-Studio Gate (Manual Review)
+      // -----------------------------------------------------------------------
+      function renderPreStudioGate(container, batch) {
+        const includedItems = batch.items.filter(it => it.included);
+        const cleanCount = includedItems.filter(it => it.studio_mode === 'clean').length;
+        const originalCount = includedItems.filter(it => it.studio_mode === 'use_original').length;
+
+        container.innerHTML = `
+          <div class="review-toolbar">
+            <div>
+              <strong style="font-size:0.98rem;">Gerbang Pre-Studio (Manual Review)</strong>
+              <div style="font-size:0.84rem; color:var(--text-secondary); margin-top:2px;">
+                ${includedItems.length} item dipilih: <strong>${cleanCount} akan diproses G-Labs</strong>, ${originalCount} memakai foto asli tanpa kredit G-Labs.
+              </div>
+            </div>
+            <button id="startStudioBtn" class="btn btn-primary" type="button" ${includedItems.length === 0 ? 'disabled' : ''}>
+              Proses G-Labs / Studio (${cleanCount} produk)
+            </button>
+          </div>
+          <div class="items-list" id="preStudioList" style="margin-top:16px;"></div>
+        `;
+
+        const list = document.getElementById('preStudioList');
+        list.innerHTML = batch.items.map((item) => {
+          const activeSrc = getActiveSourcePhoto(item);
+          const sourceBadge = item.uploaded_photo_url
+            ? 'Upload Manual'
+            : (item.selected_photo_source === 'gallery' ? `Galeri #${item.selected_photo_index + 1}` : 'Hasil Scrape');
+
+          return `
+            <article class="item-card ${item.included ? '' : 'is-excluded'}" data-item-id="${item.id}">
+              <div class="photo-column">
+                <div class="photo-stage single">
+                  <div class="photo-box">
+                    <div class="photo-box-label">
+                      <span>Foto Sumber Aktif</span>
+                      <span class="mono">${escapeHtml(sourceBadge)}</span>
+                    </div>
+                    <div class="photo-frame">
+                      <img src="${activeSrc}" width="300" height="300" alt="Preview foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="field-label" style="margin-bottom:6px;">Pilih dari Galeri Hasil Scrape</div>
+                  <div class="gallery-strip">
+                    ${item.gallery_urls.map((url, idx) => {
+                      const isSel = !item.uploaded_photo_url && item.selected_photo_index === idx;
+                      const score = item.gallery_scores[idx] ?? '-';
+                      return `
+                        <button
+                          type="button"
+                          class="gallery-thumb ${isSel ? 'is-selected' : ''}"
+                          data-action="pick-gallery"
+                          data-item="${item.id}"
+                          data-idx="${idx}"
+                          aria-label="Pilih foto galeri ${idx + 1} skor ${score}">
+                          <img src="${url}" width="58" height="58" alt="" />
+                          <span class="gallery-score-tag">${score}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <label class="btn btn-sm" for="upload_${item.id}">Upload / Replace Foto</label>
+                  <input id="upload_${item.id}" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-action="upload-raw" data-item="${item.id}" />
+                  ${item.uploaded_photo_url ? `<button class="btn btn-sm" type="button" data-action="clear-upload" data-item="${item.id}">Reset ke Scrape</button>` : ''}
+                </div>
+              </div>
+
+              <div class="item-body">
+                <div class="item-header">
+                  <div>
+                    <h3 class="item-title">${escapeHtml(item.copy_draft.nama_final)}</h3>
+                    <div class="item-meta">
+                      <span class="badge">${escapeHtml(item.marketplace.toUpperCase())}</span>
+                      <span>Kata kunci: ${escapeHtml(item.keyword_label)}</span>
+                      <a class="meta-link" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">Buka listing asli</a>
+                    </div>
+                  </div>
+                  <label class="check-label" for="inc_${item.id}">
+                    <input id="inc_${item.id}" type="checkbox" ${item.included ? 'checked' : ''} data-action="toggle-include" data-item="${item.id}" />
+                    <span>Ikutkan item</span>
+                  </label>
+                </div>
+
+                ${item.duplicate_product_id ? `
+                  <div class="warning-banner" role="note">
+                    <strong>Duplikat Katalog terdeteksi:</strong> URL ini sudah ada di katalog (<span class="mono">${escapeHtml(item.duplicate_product_id)}</span>). Anda bisa buang centang item ini atau tetap proses sebagai entri baru.
+                  </div>
+                ` : ''}
+
+                ${item.copy_warnings.map(w => `<div class="warning-banner">${escapeHtml(w)}</div>`).join('')}
+
+                <div class="form-grid-2">
+                  <label class="check-label" for="orig_${item.id}" style="background:var(--surface-raised); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:0 12px;">
+                    <input id="orig_${item.id}" type="checkbox" ${item.studio_mode === 'use_original' ? 'checked' : ''} data-action="toggle-original" data-item="${item.id}" />
+                    <span>Pakai Foto Asli (Lewati G-Labs)</span>
+                  </label>
+                  <div class="field">
+                    <label for="note_${item.id}">Catatan Seleksi G-Labs (Opsional)</label>
+                    <input id="note_${item.id}" class="input" type="text" value="${escapeHtml(item.studio_prompt_note)}" placeholder="Contoh: pertahankan botol utama, hapus stiker" data-action="edit-note" data-item="${item.id}" />
+                  </div>
+                </div>
+
+                <div style="font-size:0.84rem; color:var(--text-secondary); background:var(--surface-raised); padding:10px 12px; border-radius:var(--radius-xs); border:1px solid var(--border-subtle);">
+                  <strong>Draft Copy Gemini:</strong> ${escapeHtml(item.copy_draft.deskripsi_final)}
+                  ${item.affiliate_link ? `<div style="margin-top:6px;">Link Affiliate: <span class="mono">${escapeHtml(item.affiliate_link)}</span></div>` : ''}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        // Wire Pre-Studio event listeners
+        list.querySelectorAll('[data-action="pick-gallery"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = batch.items.find(i => i.id === btn.dataset.item);
+            if (!item) return;
+            item.uploaded_photo_url = null;
+            item.selected_photo_source = 'gallery';
+            item.selected_photo_index = Number(btn.dataset.idx);
+            renderReviewWorkspace();
+            notify(`Foto sumber diganti ke Galeri #${item.selected_photo_index + 1}.`);
+          });
+        });
+
+        list.querySelectorAll('[data-action="upload-raw"]').forEach((input) => {
+          input.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            const item = batch.items.find(i => i.id === input.dataset.item);
+            if (!file || !item) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              item.uploaded_photo_url = String(reader.result);
+              item.selected_photo_source = 'upload';
+              renderReviewWorkspace();
+              notify(`Foto pengganti "${file.name}" diunggah untuk ${item.copy_draft.nama_final}.`);
+            };
+            reader.readAsDataURL(file);
+          });
+        });
+
+        list.querySelectorAll('[data-action="clear-upload"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = batch.items.find(i => i.id === btn.dataset.item);
+            if (!item) return;
+            item.uploaded_photo_url = null;
+            item.selected_photo_source = 'scrape';
+            item.selected_photo_index = 0;
+            renderReviewWorkspace();
+            notify('Foto dikembalikan ke hasil scrape.');
+          });
+        });
+
+        list.querySelectorAll('[data-action="toggle-include"]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const item = batch.items.find(i => i.id === chk.dataset.item);
+            if (!item) return;
+            item.included = chk.checked;
+            renderReviewWorkspace();
+          });
+        });
+
+        list.querySelectorAll('[data-action="toggle-original"]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const item = batch.items.find(i => i.id === chk.dataset.item);
+            if (!item) return;
+            item.studio_mode = chk.checked ? 'use_original' : 'clean';
+            renderReviewWorkspace();
+          });
+        });
+
+        list.querySelectorAll('[data-action="edit-note"]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const item = batch.items.find(i => i.id === inp.dataset.item);
+            if (item) item.studio_prompt_note = inp.value;
+          });
+        });
+
+        document.getElementById('startStudioBtn').addEventListener('click', () => {
+          const finalBatch = state.batches.find(b => b.id === 'batch_final_review');
+          if (finalBatch) {
+            state.activeBatchId = 'batch_final_review';
+            renderBatchTabs();
+            renderReviewWorkspace();
+            notify(`${cleanCount} produk selesai diproses Studio (simulasi) dan siap direview.`);
+          }
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 4B. Final Review (Review Akhir sebelum Katalog)
+      // -----------------------------------------------------------------------
+      function renderFinalReview(container, batch) {
+        const includedItems = batch.items.filter(it => it.included);
+        const invalidCount = includedItems.filter(it => validateCopyDraft(it.copy_draft).length > 0).length;
+        const isPublished = batch.status === 'published';
+
+        container.innerHTML = `
+          <div class="review-toolbar">
+            <div>
+              <strong style="font-size:0.98rem;">Review Akhir sebelum Masuk Katalog</strong>
+              <div style="font-size:0.84rem; color:var(--text-secondary); margin-top:2px;">
+                Brand tujuan: <strong>${escapeHtml(batch.brand_name)}</strong> · ${includedItems.length} item disetujui${invalidCount ? ` · ${invalidCount} item perlu perbaikan copy` : ''}.
+              </div>
+            </div>
+            <button id="publishCatalogBtn" class="btn btn-primary" type="button" ${isPublished || includedItems.length === 0 || invalidCount > 0 ? 'disabled' : ''}>
+              ${isPublished ? 'Sudah Masuk Katalog' : `Setujui & Masuk Katalog (${includedItems.length})`}
+            </button>
+          </div>
+          <div class="items-list" id="finalReviewList" style="margin-top:16px;"></div>
+        `;
+
+        const list = document.getElementById('finalReviewList');
+        list.innerHTML = batch.items.map((item) => {
+          const activeSource = getActiveSourcePhoto(item);
+          const studioPhoto = item.studio_mode === 'use_original' ? activeSource : (item.clean_photo_url || activeSource);
+          const errors = validateCopyDraft(item.copy_draft);
+
+          return `
+            <article class="item-card ${item.included ? '' : 'is-excluded'}" data-item-id="${item.id}">
+              <div class="photo-column">
+                <div class="photo-stage">
+                  <div class="photo-box">
+                    <div class="photo-box-label">
+                      <span>Foto Studio</span>
+                      <span class="badge ${item.studio_mode === 'use_original' ? '' : 'badge-success'}" style="padding:1px 6px; font-size:0.7rem;">
+                        ${item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
+                      </span>
+                    </div>
+                    <div class="photo-frame">
+                      <img src="${studioPhoto}" width="240" height="240" alt="Hasil foto studio ${escapeHtml(item.copy_draft.nama_final)}" />
+                    </div>
+                  </div>
+                  <div class="photo-box">
+                    <div class="photo-box-label">
+                      <span>Foto Sumber</span>
+                    </div>
+                    <div class="photo-frame">
+                      <img src="${activeSource}" width="240" height="240" alt="Foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="field-label" style="margin-bottom:6px;">Galeri Cadangan</div>
+                  <div class="gallery-strip">
+                    ${item.gallery_urls.map((url, idx) => `
+                      <button
+                        type="button"
+                        class="gallery-thumb ${item.selected_photo_index === idx ? 'is-selected' : ''}"
+                        data-action="open-regen-idx"
+                        data-item="${item.id}"
+                        data-idx="${idx}"
+                        aria-label="Gunakan galeri ${idx + 1} untuk regenerate studio">
+                        <img src="${url}" width="58" height="58" alt="" />
+                        <span class="gallery-score-tag">${item.gallery_scores[idx] ?? '-'}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <button class="btn btn-sm" type="button" data-action="open-regen" data-item="${item.id}">
+                  Ganti Foto &amp; Regenerate Studio
+                </button>
+              </div>
+
+              <div class="item-body">
+                <div class="item-header">
+                  <div>
+                    <div class="item-meta" style="margin-top:0;">
+                      <span class="badge">${escapeHtml(item.marketplace.toUpperCase())}</span>
+                      <span>Kata kunci: ${escapeHtml(item.keyword_label)}</span>
+                      ${item.affiliate_link
+                        ? `<span class="badge badge-info">Affiliate: ${escapeHtml(item.affiliate_link)}</span>`
+                        : `<span class="badge">Tanpa Link Affiliate</span>`}
+                    </div>
+                  </div>
+                  <label class="check-label" for="fin_inc_${item.id}">
+                    <input id="fin_inc_${item.id}" type="checkbox" ${item.included ? 'checked' : ''} data-action="toggle-fin-include" data-item="${item.id}" />
+                    <span>Publish item</span>
+                  </label>
+                </div>
+
+                ${item.copy_warnings.map(w => `<div class="warning-banner">${escapeHtml(w)}</div>`).join('')}
+                ${errors.length ? `<div class="danger-banner" role="alert"><strong>Validasi Copy:</strong> ${escapeHtml(errors.join(' '))}</div>` : ''}
+
+                <div class="field">
+                  <div style="display:flex; justify-content:space-between; gap:8px;">
+                    <label for="nama_${item.id}">Nama Final (8-70 karakter)</label>
+                    <span class="char-counter ${item.copy_draft.nama_final.length < 8 || item.copy_draft.nama_final.length > 70 ? 'is-invalid' : ''}">
+                      ${item.copy_draft.nama_final.length}/70
+                    </span>
+                  </div>
+                  <input id="nama_${item.id}" class="input" type="text" value="${escapeHtml(item.copy_draft.nama_final)}" data-action="edit-copy" data-field="nama_final" data-item="${item.id}" />
+                </div>
+
+                <div class="field">
+                  <label for="usp_${item.id}">USP (1-5 baris diawali "- ", maks 14 kata/baris)</label>
+                  <textarea id="usp_${item.id}" class="textarea" data-action="edit-copy" data-field="usp" data-item="${item.id}">${escapeHtml(item.copy_draft.usp)}</textarea>
+                </div>
+
+                <div class="field">
+                  <div style="display:flex; justify-content:space-between; gap:8px;">
+                    <label for="desc_${item.id}">Deskripsi Final (80-900 karakter)</label>
+                    <span class="char-counter ${item.copy_draft.deskripsi_final.length < 80 || item.copy_draft.deskripsi_final.length > 900 ? 'is-invalid' : ''}">
+                      ${item.copy_draft.deskripsi_final.length}/900
+                    </span>
+                  </div>
+                  <textarea id="desc_${item.id}" class="textarea" data-action="edit-copy" data-field="deskripsi_final" data-item="${item.id}">${escapeHtml(item.copy_draft.deskripsi_final)}</textarea>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        // Wire Final Review controls
+        list.querySelectorAll('[data-action="toggle-fin-include"]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const item = batch.items.find(i => i.id === chk.dataset.item);
+            if (!item) return;
+            item.included = chk.checked;
+            renderReviewWorkspace();
+          });
+        });
+
+        list.querySelectorAll('[data-action="edit-copy"]').forEach((el) => {
+          el.addEventListener('change', () => {
+            const item = batch.items.find(i => i.id === el.dataset.item);
+            if (!item) return;
+            item.copy_draft[el.dataset.field] = el.value;
+            renderReviewWorkspace();
+          });
+        });
+
+        list.querySelectorAll('[data-action="open-regen"]').forEach((btn) => {
+          btn.addEventListener('click', () => openRegenModal(batch, btn.dataset.item, null, btn));
+        });
+
+        list.querySelectorAll('[data-action="open-regen-idx"]').forEach((btn) => {
+          btn.addEventListener('click', () => openRegenModal(batch, btn.dataset.item, Number(btn.dataset.idx), btn));
+        });
+
+        document.getElementById('publishCatalogBtn').addEventListener('click', () => {
+          batch.status = 'published';
+          renderBatchTabs();
+          renderReviewWorkspace();
+          notify(`Berhasil menerbitkan ${includedItems.length} produk ke katalog (usp_approved=true) & brand ${batch.brand_name}.`);
+        });
+      }
+
+      // =========================================================================
+      // Regenerate Studio Modal
+      // =========================================================================
+      let regenContext = { batch: null, item: null, selectedIdx: 0, uploadedDataUrl: null, triggerEl: null };
+      const regenOverlay = document.getElementById('regenModalOverlay');
+
+      function openRegenModal(batch, itemId, presetIdx, triggerEl) {
+        const item = batch.items.find(i => i.id === itemId);
+        if (!item) return;
+        regenContext = {
+          batch,
+          item,
+          selectedIdx: presetIdx !== null ? presetIdx : (item.selected_photo_index || 0),
+          uploadedDataUrl: null,
+          triggerEl
+        };
+        document.getElementById('regenProductLabel').textContent = item.copy_draft.nama_final;
+        document.getElementById('regenUploadInput').value = '';
+        document.getElementById('regenNoteInput').value = item.studio_prompt_note || '';
+        renderRegenGallery();
+        regenOverlay.classList.add('is-open');
+        document.getElementById('closeRegenModalBtn').focus();
+      }
+
+      function renderRegenGallery() {
+        const strip = document.getElementById('regenGalleryStrip');
+        const { item, selectedIdx, uploadedDataUrl } = regenContext;
+        strip.innerHTML = item.gallery_urls.map((url, idx) => `
+          <button
+            type="button"
+            class="gallery-thumb ${!uploadedDataUrl && selectedIdx === idx ? 'is-selected' : ''}"
+            data-regen-idx="${idx}"
+            aria-label="Pilih galeri ${idx + 1}">
+            <img src="${url}" width="58" height="58" alt="" />
+          </button>
+        `).join('');
+        strip.querySelectorAll('[data-regen-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            regenContext.selectedIdx = Number(btn.dataset.regenIdx);
+            regenContext.uploadedDataUrl = null;
+            renderRegenGallery();
+          });
+        });
+      }
+
+      function closeRegenModal() {
+        regenOverlay.classList.remove('is-open');
+        if (regenContext.triggerEl) regenContext.triggerEl.focus();
+      }
+
+      document.getElementById('closeRegenModalBtn').addEventListener('click', closeRegenModal);
+      document.getElementById('cancelRegenBtn').addEventListener('click', closeRegenModal);
+
+      document.getElementById('regenUploadInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          regenContext.uploadedDataUrl = String(reader.result);
+          renderRegenGallery();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('confirmRegenBtn').addEventListener('click', () => {
+        const { item, selectedIdx, uploadedDataUrl } = regenContext;
+        if (!item) return;
+        if (uploadedDataUrl) {
+          item.uploaded_photo_url = uploadedDataUrl;
+          item.selected_photo_source = 'upload';
+          item.clean_photo_url = uploadedDataUrl;
+        } else {
+          item.uploaded_photo_url = null;
+          item.selected_photo_source = 'gallery';
+          item.selected_photo_index = selectedIdx;
+          item.clean_photo_url = item.gallery_urls[selectedIdx] || item.raw_photo_url;
+        }
+        item.studio_mode = 'clean';
+        item.studio_prompt_note = document.getElementById('regenNoteInput').value.trim();
+        closeRegenModal();
+        renderReviewWorkspace();
+        notify(`Regenerate Studio selesai untuk ${item.copy_draft.nama_final}.`);
+      });
+
+      // View state simulation switch
+      document.getElementById('viewStateSelect').addEventListener('change', (e) => {
+        state.viewState = e.target.value;
+        renderReviewWorkspace();
+      });
+
+      // Initial render
+      renderExtStatus();
+      renderMonitor();
+      renderBatchTabs();
+      renderReviewWorkspace();
+    })();
+  </script>
+</body>
+</html>
