@@ -27,6 +27,7 @@ test('discovery of all CF Studio tools across 7 studio pillars and legacy aliase
 
   const toolNames = new Set(tools.map(x => x.name));
   assert.ok(toolNames.has('cf_cancel_storyboard'));
+  assert.ok(toolNames.has('cf_retry_pipeline_job'));
   // 6 Auto Pipeline dedicated tools
   assert.ok(toolNames.has('cf_create_product_video'));
   assert.ok(toolNames.has('cf_create_editorial_video'));
@@ -1213,4 +1214,31 @@ test('cf_add_product: usp_approved mengunci USP via raw_response.usp_source=manu
   assert.equal(missingUsp.isError, true);
   assert.equal(missingUsp.structuredContent.error_code, 'USP_REQUIRED');
   assert.equal(calls.length, 0);
+});
+
+test('cf_retry_pipeline_job is registered as non-readOnly and delegates queue/pillar retries cleanly', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    if (path === '/api/v2/recipes/autonomous-pipeline/queue') {
+      return { success: true, action: 'requeued', pipeline_type: 'recipe_campaign', job: { id: opts.body.job_id, status: 'queued' } };
+    }
+    return { success: true, campaign_id: 'cst_1', resumed_stage: 'ffmpeg' };
+  });
+
+  const tools = (await client.listTools()).tools;
+  const retryTool = tools.find(x => x.name === 'cf_retry_pipeline_job');
+  assert.ok(retryTool);
+  assert.equal(retryTool.annotations?.readOnlyHint, false);
+
+  const uuid = '12345678-1234-1234-1234-1234567890ab';
+  const res = await client.callTool({
+    name: 'cf_retry_pipeline_job',
+    arguments: { target_id: uuid, force: true }
+  });
+  assert.equal(res.isError, undefined);
+  assert.equal(res.structuredContent.resumed_stage, 'queued');
+  assert.equal(res.structuredContent.forced, true);
+  assert.equal(calls[0].path, '/api/v2/recipes/autonomous-pipeline/queue');
+  assert.deepEqual(calls[0].opts.body, { action: 'retry', job_id: uuid, force: true });
 });

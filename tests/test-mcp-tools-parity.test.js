@@ -81,6 +81,7 @@ test('2. MCP server exposes new cf_* parity tools without unnecessary makna_* du
       'cf_preview_multiplier_angles',
       'cf_get_pipeline_queue',
       'cf_cancel_pipeline_job',
+      'cf_retry_pipeline_job',
       'cf_get_storyboard_status',
       'cf_approve_storyboard',
       'cf_publish_storyboard',
@@ -629,6 +630,151 @@ test('6. Brand Telegram notification MCP tools parity calls', async () => {
     });
     assert.equal(calls.at(-1).path, '/api/v2/brand-profiles/bp_nutribake/notification-settings/test');
     assert.equal(calls.at(-1).opts.method, 'POST');
+  } finally {
+    await close();
+  }
+});
+
+test('8. cf_retry_pipeline_job routes cst_*/opc_*, ocj_*/opj_*, UUID queue, rejects mul_*/pub_*, and propagates 409', async () => {
+  const queueIdWithCampaign = '11111111-2222-3333-4444-555555555555';
+  const queueIdPendingProcessing = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const queueIdMultiplier = '99999999-8888-7777-6666-555555555555';
+
+  const { client, calls, close } = await setupTestMcpClient(async (path, opts) => {
+    if (path === '/api/v2/pillar-campaigns/cst_998b5ec58fdf/retry') {
+      return {
+        success: true,
+        campaign_id: 'cst_998b5ec58fdf',
+        pipeline_type: 'editorial_campaign',
+        item_id: 2072,
+        resumed_stage: 'ffmpeg',
+        mode: opts.body.mode || 'smart_resume',
+        forced: Boolean(opts.body.force),
+        affected: 1,
+        message: 'Resumed from FFMPEG'
+      };
+    }
+    if (path === '/api/v2/pillar-campaigns/opc_child_77/retry') {
+      return {
+        success: true,
+        campaign_id: 'opc_child_77',
+        pipeline_type: 'product_campaign',
+        item_id: 301,
+        resumed_stage: 'tts_remux',
+        mode: 'smart_resume',
+        forced: false,
+        affected: 1
+      };
+    }
+    if (path === '/api/operator/v1/content-jobs/ocj_with_camp') {
+      return { success: true, job: { id: 'ocj_with_camp', status: 'failed', campaign_id: 'opc_child_77' } };
+    }
+    if (path === '/api/operator/v1/content-jobs/opj_planner_fail') {
+      return { success: true, job: { id: 'opj_planner_fail', status: 'failed', campaign_id: null } };
+    }
+    if (path === '/api/operator/v1/content-jobs/opj_planner_fail/retry') {
+      return {
+        success: true,
+        target_id: 'opj_planner_fail',
+        pipeline_type: 'operator_content_job',
+        campaign_id: null,
+        resumed_stage: 'planner',
+        affected: 1
+      };
+    }
+    if (path === '/api/v2/recipes/autonomous-pipeline/queue') {
+      if (opts.body.job_id === queueIdWithCampaign) {
+        return {
+          success: true,
+          action: 'delegate_campaign',
+          pipeline_type: 'editorial_campaign',
+          delegated_campaign_id: 'cst_998b5ec58fdf'
+        };
+      }
+      if (opts.body.job_id === queueIdMultiplier) {
+        return {
+          success: true,
+          action: 'delegate_campaign',
+          pipeline_type: 'multiplier_campaign',
+          delegated_campaign_id: 'mul_261129_abc123'
+        };
+      }
+      if (opts.body.job_id === queueIdPendingProcessing && !opts.body.force) {
+        return {
+          success: false,
+          status: 409,
+          error: 'Job sedang berstatus processing. Gunakan force=true.'
+        };
+      }
+    }
+    return { success: true };
+  });
+
+  try {
+    // 1. Reject mul_* and pub_* before contacting backend
+    const mulErr = await client.callTool({ name: 'cf_retry_pipeline_job', arguments: { target_id: 'mul_261125_abc' } });
+    assert.equal(mulErr.isError, true);
+    assert.equal(mulErr.structuredContent.error_code, 'USE_MULTIPLIER_RETRY_TOOL');
+
+    const pubErr = await client.callTool({ name: 'cf_retry_pipeline_job', arguments: { target_id: 'pub_12345' } });
+    assert.equal(pubErr.isError, true);
+    assert.equal(pubErr.structuredContent.error_code, 'USE_PUBLISHING_RETRY_TOOL');
+    assert.equal(calls.length, 0);
+
+    // 2. cst_* -> /api/v2/pillar-campaigns/cst_998b5ec58fdf/retry
+    const cstRes = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: 'cst_998b5ec58fdf' }
+    });
+    assert.equal(cstRes.isError, undefined);
+    assert.equal(cstRes.structuredContent.resumed_stage, 'ffmpeg');
+    assert.equal(calls.at(-1).path, '/api/v2/pillar-campaigns/cst_998b5ec58fdf/retry');
+    assert.equal(calls.at(-1).opts.body.mode, 'smart_resume');
+
+    // 3. ocj_* with child campaign_id -> delegates to pillar retry
+    const ocjRes = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: 'ocj_with_camp' }
+    });
+    assert.equal(ocjRes.isError, undefined);
+    assert.equal(ocjRes.structuredContent.target_id, 'ocj_with_camp');
+    assert.equal(ocjRes.structuredContent.campaign_id, 'opc_child_77');
+    assert.equal(ocjRes.structuredContent.resumed_stage, 'tts_remux');
+
+    // 4. opj_* without child campaign -> calls operator retry endpoint
+    const opjRes = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: 'opj_planner_fail' }
+    });
+    assert.equal(opjRes.isError, undefined);
+    assert.equal(opjRes.structuredContent.resumed_stage, 'planner');
+    assert.equal(calls.at(-1).path, '/api/operator/v1/content-jobs/opj_planner_fail/retry');
+
+    // 5. UUID queue with delegated_campaign_id -> 1x MCP call chains queue retry + pillar retry
+    const qDelegated = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: queueIdWithCampaign }
+    });
+    assert.equal(qDelegated.isError, undefined);
+    assert.equal(qDelegated.structuredContent.delegated_from_queue, true);
+    assert.equal(qDelegated.structuredContent.campaign_id, 'cst_998b5ec58fdf');
+    assert.equal(qDelegated.structuredContent.resumed_stage, 'ffmpeg');
+
+    // 6. UUID queue pointing to mul_* -> rejected cleanly with USE_MULTIPLIER_RETRY_TOOL
+    const qMulErr = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: queueIdMultiplier }
+    });
+    assert.equal(qMulErr.isError, true);
+    assert.equal(qMulErr.structuredContent.error_code, 'USE_MULTIPLIER_RETRY_TOOL');
+
+    // 7. force: false on processing job -> clean 409 propagation
+    const stuck409 = await client.callTool({
+      name: 'cf_retry_pipeline_job',
+      arguments: { target_id: queueIdPendingProcessing, force: false }
+    });
+    assert.equal(stuck409.isError, true);
+    assert.equal(stuck409.structuredContent.status, 409);
   } finally {
     await close();
   }

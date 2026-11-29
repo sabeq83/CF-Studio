@@ -37,7 +37,7 @@ HTTP endpoint: `/mcp`, authenticated using either `Authorization: Bearer <CF_STU
 
 ---
 
-## 3. Registered Tools Catalog (62 Tools across 7 Studio Pillars)
+## 3. Registered Tools Catalog (63 Tools across 7 Studio Pillars)
 
 ### A. Discovery, Identity & Status
 - `cf_whoami`: Read configured CF Studio operator identity, tenant, and scopes. (Legacy alias: `makna_whoami`)
@@ -53,6 +53,7 @@ HTTP endpoint: `/mcp`, authenticated using either `Authorization: Bearer <CF_STU
 - `cf_create_recipe_labs_post`: 🖼️ Recipe Labs Social Post: Facebook recipe article + 3-6 AI composite grid images (1:1, 3:4, or 9:16 layout) across 4 commercial photography environments.
 - `cf_submit_custom_storyboard`: 🎬 Submit a pre-crafted custom storyboard from Claude, ChatGPT, or external AI directly into the physical rendering queue (TTS, Veo video, FFmpeg assembly).
 - `cf_run_auto_pipeline`: ⚡ Universal master runner supporting all 6 pipeline types dynamically.
+- `cf_get_pipeline_queue` / `cf_cancel_pipeline_job` / `cf_retry_pipeline_job`: Inspect, cancel, or smart-resume failed/stuck non-multiplier pipeline jobs (`product_campaign`, `editorial_campaign`, `recipe_campaign`, `custom_storyboard`, `cst_*`, `opc_*`, `ocj_*/opj_*`, and FIFO queue UUIDs) without duplicating campaigns or bypassing compliance/review gates.
 - `cf_create_campaign` / `makna_create_campaign`: Strategic product campaign creation via Operator API v1.
 
 ### C. Authoritative Recipe Importer & Curated Library
