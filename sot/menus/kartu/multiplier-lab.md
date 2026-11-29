@@ -1,6 +1,6 @@
 # Kartu Menu: Multiplier Labs
 
-Terakhir dicek: 29 November 2026 · Versi aplikasi: v2.71.0
+Terakhir dicek: 29 November 2026 · Versi aplikasi: v2.72.0
 Alamat: `/multiplier-lab` (form) dan `/multiplier-lab/<id>` (detail hasil) · Kelompok: WORKFLOW · Kunci izin menu: `multiplier_lab`
 
 ## Fungsi
@@ -46,6 +46,7 @@ Pembuka viral tanpa sebut produk → jembatan ke produk → bukti/hasil → ajak
 12. **Faceless Framing Guard (`forearms_and_hands` & `planner_driven`):** `buildMultiplierPhase2Prompt` memetakan `forearms_and_hands`, `crop_below_neck`, dan `first_person` ke sudut *angled-down chest-down tabletop close-up* (bukan `eye-level medium shot`), serta `buildMultiplierStartFrameRequest` dan I2V `handleVisualGeneration` menyematkan *positive framing/camera lock* yang kebal `sanitizeImagePrompt`/`sanitizeI2vPrompt` untuk klip live-action faceless ber-subjek tangan (dikecualikan untuk 3D CGI, still-life `zero hands`, `environment_object_only`, dan `stylized_3d`).
 13. **Mode `visual_only_placement` & `vo_product_mention` (`full` | `cta_only` | `none`):** Produk dapat dikunci secara visual di seluruh klip (`bridge_at_clip: 1`, `bridge_duration_clips: 0`, lengkap dengan `reference_images` T2I dan `PRODUCT TRUTH`), sementara narasi VO dan auto-repair tetap non-komersial (`none`: bebas merek/produk/CTA; `cta_only`: pointer netral di klip penutup) dengan tautan affiliate penuh pada `social_media_package`. Didukung di form Multiplier (`Accordion 3`), Preset Manager, API v2, Auto Pipeline/Pairing, dan MCP `cf_create_multiplier_video`.
 14. **Infinite Scroll, Pencarian & Detail Bersih (v2.71.0):** Daftar kampanye Multiplier memakai `GET /api/v2/multiplier?mode=summary` dengan paginasi 20 batch per muat (`IntersectionObserver` + tombol fallback), box pencarian nama/ID kampanye (`q`), filter status (`all`/`completed`/`failed`/`running`/`paused`), dan filter brand di server (tanpa N+1 `glabs_tasks` dan scan disk). Halaman detail (`app/multiplier-lab/[id]/page.js`) tidak lagi menampilkan 4 accordion *Info Konfigurasi* karena konfigurasi telah dipusatkan di Preset.
+15. **Tampilan Waktu WIB (`GMT+7`, v2.72.0):** Parser OID `1114` di `lib/db-pg.js` dan helper `lib/date-wib.js` (`formatWibDateTime`) memastikan `created_at` di daftar, halaman detail, dan ekspor Markdown Multiplier ditampilkan dalam zona waktu `Asia/Jakarta` (WIB), bukan GMT+0.
 
 ## Belum ada / batasan
 - Blueprint harus sudah dibedah di Deconstruct Lab; menu ini tidak membedah video sendiri.

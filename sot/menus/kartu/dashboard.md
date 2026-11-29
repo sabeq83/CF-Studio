@@ -1,6 +1,6 @@
 # Kartu Menu: Dashboard
 
-Terakhir dicek: 29 November 2026 · Versi aplikasi: branch `fitur/dashboard-production-stats-wib`
+Terakhir dicek: 29 November 2026 · Versi aplikasi: v2.72.0
 Alamat: `/dashboard` · Kelompok: SYSTEM · Kunci izin menu: (semua pengguna)
 
 ## Fungsi

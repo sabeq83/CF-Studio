@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.72.0 — Dashboard Statistik Produksi & Perbaikan Tanggal WIB (29/11/2026)
+- Ganti halaman /dashboard menjadi Statistik Produksi terpadu lintas engine (Pillar, Multiplier, Auto Pipeline, Recipe Labs, RE Campaign) berbasis waktu WIB
+- Tambah API GET /api/v2/dashboard/production-stats (JSON & export CSV) terisolasi tenant dan RBAC brand dengan penyamaran label Mesin Render Visual
+- Tambah parser PostgreSQL OID 1114 di lib/db-pg.js & helper lib/date-wib.js agar timestamp naive Etc/UTC tidak bergeser -7 jam
+- Perbarui tampilan tanggal ke WIB (GMT+7) pada Pillar, Multiplier, Recipe Labs, dan RE Campaign serta perbarui kartu menu dashboard, pillar-campaigns, dan multiplier-lab
+
 ## V2.71.1 — Hotfix Infinite Loop Remotion & PG BIGINT Flags (29/11/2026)
 - Simpan path relatif /rendered/ di jalur Remotion & gunakan resolvePublicAssetPath di scheduler dan FFmpeg
 - Gunakan isDbFlagOn/isDbFlagOff untuk flag BIGINT PostgreSQL (enable_glabs, enable_ffmpeg, enable_tts, enable_social_post)
