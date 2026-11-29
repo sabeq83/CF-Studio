@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup: Dashboard Statistik Produksi &amp; Perbaikan WIB | CF Studio</title>
+  <!--
+    Design Read: Internal operations & production control dashboard for MAKNA Flow content operators,
+    using CF Studio's semantic slate-teal visual language, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+    Purpose notes (R-31):
+    - Palette: Derived 100% from app/theme.css semantic tokens (slate surfaces + single teal primary accent --action-primary, status colors strictly for semantic states).
+    - Typography: Inter sans for operational scannability + JetBrains Mono only for campaign IDs and timestamps (tabular-nums).
+    - Layout (RHYTHM 2): Filter toolbar -> weighted KPI row -> 2:1 asymmetric trend chart + bottleneck breakdown -> tabbed Brand/Engine matrix -> actionable attention table -> timezone verification preview.
+    - Motion (MOTION 1): Hover/focus transitions only; zero loops, zero pulsing indicators, honors prefers-reduced-motion.
+  -->
+  <style>
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --radius: 12px;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --sidebar-w: 256px;
+      --top-nav-h: 52px;
+      --bottom-nav-h: 56px;
+      --canvas: #080c14;
+      --sidebar: #0c121e;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-subtle: rgba(0, 0, 0, 0.24);
+      --overlay-backdrop: rgba(2, 6, 14, 0.76);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --text-disabled: #66758a;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --link: #67e8f9;
+      --link-hover: #a5f3fc;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --status-neutral: #a78bfa;
+      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
+      --shadow-modal: 0 26px 80px rgba(0, 0, 0, 0.52);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --sidebar: #ffffff;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --overlay-subtle: rgba(30, 41, 59, 0.08);
+      --overlay-backdrop: rgba(15, 23, 42, 0.54);
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5a697d;
+      --text-disabled: #8794a6;
+      --border-subtle: #d8e0ea;
+      --border-strong: #aebccd;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --link: #075ea8;
+      --link-hover: #064b86;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #8f5600;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --status-neutral: #5b3fb3;
+      --status-neutral-soft: #f0ecfb;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 8px 24px rgba(31, 45, 61, 0.08);
+      --shadow-modal: 0 26px 80px rgba(31, 45, 61, 0.22);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a, button, summary, select, input, label[for] {
+      cursor: pointer;
+    }
+    button:disabled, select:disabled, input:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    :focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-ring) 76%, transparent);
+      outline-offset: 2px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .brand-logo-box {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .nav-group-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 12px 10px 6px;
+    }
+
+    .nav-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: left;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+    }
+
+    .nav-link.is-active {
+      background: var(--surface-interactive);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      font-weight: 700;
+      box-shadow: inset 3px 0 0 var(--action-primary);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .theme-toggle {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+    .theme-toggle:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    /* Mobile Header & Bottom Nav */
+    .mobile-topbar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: var(--top-nav-h);
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      height: var(--bottom-nav-h);
+      background: var(--sidebar);
+      border-top: 1px solid var(--border-subtle);
+      padding: 4px 8px env(safe-area-inset-bottom, 0px);
+      justify-content: space-around;
+      align-items: center;
+    }
+
+    .mobile-bottom-btn {
+      min-height: 44px;
+      min-width: 64px;
+      padding: 6px 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .mobile-bottom-btn.is-active {
+      color: var(--action-primary);
+      font-weight: 700;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      padding: 24px 28px 40px;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+
+    /* Simulation Notice Banner (R-38) */
+    .preview-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .preview-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--radius-xs);
+      background: var(--status-info-soft);
+      color: var(--status-info);
+      border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
+      font-weight: 700;
+      font-size: 0.72rem;
+      margin-right: 8px;
+    }
+
+    .state-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .state-btn {
+      min-height: 34px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .state-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .state-btn[aria-pressed="true"] {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+      font-weight: 700;
+    }
+
+    /* Page Header */
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); }
+
+    .btn-compact {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+    }
+
+    /* Filter Toolbar */
+    .filter-bar {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .field-control {
+      min-height: 44px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.86rem;
+    }
+
+    .filter-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* KPI Row (Weighted Hierarchy - R-14) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr 1.25fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .kpi-card.is-primary {
+      background: var(--surface-raised);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-card.is-alert {
+      border-color: color-mix(in srgb, var(--status-danger) 55%, var(--border-subtle));
+      background: color-mix(in srgb, var(--status-danger-soft) 35%, var(--surface));
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: clamp(1.45rem, 2.4vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+    .kpi-value.is-success { color: var(--status-success); }
+    .kpi-value.is-danger { color: var(--status-danger); }
+    .kpi-value.is-info { color: var(--status-info); }
+
+    .kpi-foot {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Middle Asymmetric Split (Chart + Bottleneck) */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: stretch;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      min-width: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .panel-sub {
+      margin: 3px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      min-height: 36px;
+      padding: 5px 11px;
+      border-radius: var(--radius-xs);
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    /* Daily Stacked Bar Chart */
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .chart-wrap {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 6px;
+      align-items: end;
+      height: 210px;
+      padding-top: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .chart-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .chart-bar-btn {
+      width: 100%;
+      max-width: 28px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 2px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 2px;
+      background: transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .chart-bar-btn:hover,
+    .chart-bar-btn[aria-pressed="true"] {
+      background: var(--surface-interactive);
+      border-color: var(--border-strong);
+    }
+
+    .bar-seg { width: 100%; border-radius: 2px; min-height: 2px; }
+    .seg-success { background: var(--status-success); }
+    .seg-info { background: var(--status-info); }
+    .seg-danger { background: var(--status-danger); }
+    .seg-neutral { background: var(--status-neutral); }
+    .seg-warning { background: var(--status-warning); }
+
+    .chart-date {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      padding-bottom: 4px;
+    }
+
+    .chart-inspector {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Bottleneck List */
+    .stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stage-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+
+    .progress-track {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--surface-interactive);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+    }
+
+    .render-health-box {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .render-health-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+    }
+
+    /* Tables & Tabs */
+    .section-gap { margin-bottom: 20px; }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      min-width: 680px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-hover); }
+
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tag-danger { background: var(--status-danger-soft); color: var(--status-danger); }
+    .tag-warning { background: var(--status-warning-soft); color: var(--status-warning); }
+    .tag-info { background: var(--status-info-soft); color: var(--status-info); }
+    .tag-success { background: var(--status-success-soft); color: var(--status-success); }
+
+    /* Timezone Fix Preview Strip */
+    .tz-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .tz-card {
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tz-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* UI States (Empty / Loading / Error) */
+    .state-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 36px 24px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .state-panel h2 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+    .state-panel p {
+      margin: 0 auto 16px;
+      max-width: 520px;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--overlay-backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.is-open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-modal);
+      padding: 20px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: var(--overlay-backdrop);
+      display: none;
+    }
+    .drawer-backdrop.is-open { display: block; }
+
+    .mobile-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(84vw, 300px);
+      z-index: 46;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px 14px;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .mobile-drawer.is-open { display: flex; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-card);
+      font-size: 0.82rem;
+      display: none;
+    }
+    .toast.is-visible { display: block; }
+
+    /* Breakpoint 1: Tablet & Small Laptop (<= 1120px) */
+    @media (max-width: 1120px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Breakpoint 2: Tablet Narrow / Drawer Switch (<= 1024px) */
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .mobile-topbar { display: flex; }
+      .main-content { padding: 18px 18px 40px; }
+      .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Breakpoint 3: Mobile Phone (<= 640px) */
+    @media (max-width: 640px) {
+      .main-content {
+        padding: 14px 14px 84px;
+      }
+      .mobile-bottom-nav { display: flex; }
+      .toast { bottom: 72px; right: 14px; left: 14px; }
+      .filter-bar { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi-card.is-primary { grid-column: 1 / -1; }
+      .tz-compare-grid { grid-template-columns: 1fr; }
+      .chart-wrap { gap: 4px; height: 170px; }
+      .chart-date { font-size: 0.62rem; }
+      .header-actions { width: 100%; }
+      .header-actions .btn { flex: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Navigasi utama">
+      <div>
+        <div class="brand-mark">
+          <div class="brand-logo-box" aria-hidden="true">CF</div>
+          <div>
+            <span class="brand-title">CF Studio</span>
+            <span class="brand-sub">MAKNA Flow Workspace</span>
+          </div>
+        </div>
+
+        <ul class="nav-list">
+          <li><a href="#kpi-section" class="nav-link is-active" aria-current="page">Dashboard Produksi</a></li>
+        </ul>
+
+        <div class="nav-group-label">Workflow</div>
+        <ul class="nav-list">
+          <li><a href="#trend-section" class="nav-link" data-mock-nav="Auto Pipeline">Auto Pipeline</a></li>
+          <li><a href="#timezone-preview" class="nav-link" data-mock-nav="Pillar">Pillar</a></li>
+          <li><a href="#timezone-preview" class="nav-link" data-mock-nav="Multiplier">Multiplier</a></li>
+          <li><a href="#matrix-section" class="nav-link" data-mock-nav="RE Campaign">RE Campaign</a></li>
+          <li><a href="#matrix-section" class="nav-link" data-mock-nav="Recipe Labs">Recipe Labs</a></li>
+        </ul>
+
+        <div class="nav-group-label">Publishing</div>
+        <ul class="nav-list">
+          <li><a href="#attention-section" class="nav-link" data-mock-nav="ContentFlow Hub">ContentFlow Hub</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" class="theme-toggle" id="themeToggleDesktop" aria-label="Ganti tema terang atau gelap">
+          <span id="themeLabelDesktop">Tema: Dark Mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+      <!-- Mobile & Tablet Top Bar -->
+      <header class="mobile-topbar">
+        <button type="button" class="btn btn-secondary btn-compact" id="openDrawerBtn" aria-expanded="false" aria-controls="mobileDrawer" style="min-height:44px;">
+          Menu
+        </button>
+        <span style="font-weight:800; font-size:0.95rem;">Dashboard Produksi</span>
+        <button type="button" class="btn btn-secondary btn-compact" id="themeToggleMobile" style="min-height:44px;" aria-label="Ganti tema">
+          Tema
+        </button>
+      </header>
+
+      <main class="main-content" id="mainContent">
+        <div class="container">
+          <!-- Prototype State Bar -->
+          <div class="preview-banner" role="region" aria-label="Kontrol pratinjau mockup">
+            <div>
+              <span class="preview-badge">DATA SIMULASI PREVIEW</span>
+              Mockup interaktif pengganti halaman <code>/dashboard</code>. Gunakan tombol status di kanan untuk menguji seluruh kondisi UI.
+            </div>
+            <div class="state-switcher" role="group" aria-label="Simulasi kondisi halaman">
+              <button type="button" class="state-btn" data-ui-state="normal" aria-pressed="true">Normal</button>
+              <button type="button" class="state-btn" data-ui-state="loading" aria-pressed="false">Memuat</button>
+              <button type="button" class="state-btn" data-ui-state="empty" aria-pressed="false">Kosong</button>
+              <button type="button" class="state-btn" data-ui-state="error" aria-pressed="false">Gagal</button>
+            </div>
+          </div>
+
+          <!-- Header -->
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Statistik Produksi Konten</h1>
+              <p class="page-subtitle">Pantau hasil produksi harian (WIB), tingkat keberhasilan per engine, dan item gagal atau tertahan yang perlu tindakan.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-secondary" id="refreshBtn">Muat Ulang Data</button>
+              <button type="button" class="btn btn-primary" id="exportCsvBtn">Export CSV (WIB)</button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <form class="filter-bar" id="filterForm" aria-label="Filter statistik produksi">
+            <div class="field-group">
+              <label class="field-label" for="rangeSelect">Rentang Waktu (WIB)</label>
+              <select id="rangeSelect" class="field-control">
+                <option value="today">Hari Ini (00:00 - sekarang WIB)</option>
+                <option value="7d">7 Hari Terakhir</option>
+                <option value="14d" selected>14 Hari Terakhir</option>
+                <option value="30d">30 Hari Terakhir</option>
+                <option value="this_month">Bulan Ini</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="brandSelect">Brand Profile</label>
+              <select id="brandSelect" class="field-control">
+                <option value="all">Semua Brand</option>
+                <option value="nutribake">NutriBake</option>
+                <option value="dapurbotani">Dapur Botani</option>
+                <option value="siasatsehat">Siasat Sehat</option>
+                <option value="ptgim">Solusi Thermal ID</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="engineSelect">Jalur Produksi (Engine)</label>
+              <select id="engineSelect" class="field-control">
+                <option value="all">Semua Engine</option>
+                <option value="pillar">Pillar</option>
+                <option value="multiplier">Multiplier</option>
+                <option value="autopipeline">Auto Pipeline</option>
+                <option value="recipe">Recipe Labs</option>
+                <option value="re">RE Campaign</option>
+              </select>
+            </div>
+            <div class="filter-meta">
+              <span>Zona Waktu Aktif</span>
+              <strong class="mono" style="color:var(--text-primary);">Asia/Jakarta (WIB)</strong>
+            </div>
+          </form>
+
+          <!-- Dynamic Non-Normal States (Loading / Empty / Error) -->
+          <div id="stateContainer" hidden></div>
+
+          <!-- Normal Dashboard Content -->
+          <div id="dashboardBody">
+            <!-- 1. KPI Row -->
+            <section id="kpi-section" aria-label="Ringkasan KPI produksi">
+              <div class="kpi-grid">
+                <article class="kpi-card is-primary">
+                  <span class="kpi-label">Selesai &amp; Tingkat Keberhasilan</span>
+                  <div class="kpi-value is-success tabular" id="kpiSuccess">296 / 338 (87,6%)</div>
+                  <div class="kpi-foot">
+                    <span>[SIMULASI] Periode terpilih</span>
+                  </div>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Total Produksi Dimulai</span>
+                  <div class="kpi-value tabular" id="kpiTotal">338</div>
+                  <div class="kpi-foot"><span>Seluruh item &amp; task aktif</span></div>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Proses &amp; Menunggu Review</span>
+                  <div class="kpi-value is-info tabular" id="kpiActive">27</div>
+                  <div class="kpi-foot" id="kpiActiveFoot"><span>15 proses, 12 review</span></div>
+                </article>
+                <article class="kpi-card is-alert">
+                  <span class="kpi-label">Gagal &amp; Macet (&ge; 60 menit)</span>
+                  <div class="kpi-value is-danger tabular" id="kpiFailed">15</div>
+                  <div class="kpi-foot" id="kpiFailedFoot"><span>12 gagal, 3 macet &ge; 60m</span></div>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Durasi Rata-rata &amp; Sync</span>
+                  <div class="kpi-value tabular" id="kpiSync">8m 14d</div>
+                  <div class="kpi-foot" id="kpiSyncFoot"><span>92,6% masuk ContentFlow</span></div>
+                </article>
+              </div>
+            </section>
+
+            <!-- 2. Daily Trend Chart + Bottleneck Diagnostics -->
+            <section id="trend-section" class="split-grid" aria-label="Tren produksi harian dan diagnosa kendala">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 class="panel-title">Volume Produksi Harian (WIB): Selesai, Proses, dan Gagal</h2>
+                    <p class="panel-sub">Klik salah satu batang tanggal untuk melihat rincian produksi pada hari tersebut (00:00 - 23:59 WIB).</p>
+                  </div>
+                  <div class="segmented" role="group" aria-label="Mode tampilan grafik">
+                    <button type="button" class="seg-btn" data-chart-mode="status" aria-pressed="true">Per Status</button>
+                    <button type="button" class="seg-btn" data-chart-mode="engine" aria-pressed="false">Per Engine</button>
+                  </div>
+                </div>
+
+                <div class="chart-legend" id="chartLegend"></div>
+                <div class="chart-wrap" id="chartBars" role="region" aria-label="Grafik batang produksi harian"></div>
+                <div class="chart-inspector" id="chartInspector">
+                  <span>Pilih tanggal pada grafik untuk inspeksi detail.</span>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 class="panel-title">Tahap Paling Sering Gagal &amp; Mesin Render Visual</h2>
+                    <p class="panel-sub">Mengidentifikasi tahap bottleneck sebelum antrean menumpuk.</p>
+                  </div>
+                </div>
+
+                <div class="stage-list" id="bottleneckList"></div>
+
+                <div class="render-health-box">
+                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; font-weight:700;">
+                    <span>Throughput Mesin Render Visual</span>
+                    <span class="status-tag tag-success tabular" id="renderHealthRate">91,8% Sukses</span>
+                  </div>
+                  <div class="render-health-stats">
+                    <div><span style="color:var(--text-muted); display:block;">Completed</span><strong class="tabular" id="renderHealthDone">1.420</strong></div>
+                    <div><span style="color:var(--text-muted); display:block;">Failed</span><strong class="tabular" style="color:var(--status-danger);" id="renderHealthFail">108</strong></div>
+                    <div><span style="color:var(--text-muted); display:block;">Processing</span><strong class="tabular" style="color:var(--status-info);" id="renderHealthProc">18</strong></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 3. Brand Matrix & Engine Breakdown -->
+            <section id="matrix-section" class="panel section-gap" aria-label="Matriks performa brand dan engine">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title" id="matrixTitle">Perbandingan Output Produksi per Brand</h2>
+                  <p class="panel-sub">Memantau rasio keberhasilan produksi hingga ketersediaan stok dan status tayang di ContentFlow.</p>
+                </div>
+                <div class="segmented" role="group" aria-label="Pilih tab matriks">
+                  <button type="button" class="seg-btn" data-matrix-tab="brand" aria-pressed="true">Per Brand</button>
+                  <button type="button" class="seg-btn" data-matrix-tab="engine" aria-pressed="false">Per Engine</button>
+                </div>
+              </div>
+
+              <div class="table-scroll">
+                <table id="matrixTable">
+                  <thead id="matrixThead"></thead>
+                  <tbody id="matrixTbody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 4. Actionable Attention Queue -->
+            <section id="attention-section" class="panel section-gap" aria-label="Daftar item gagal dan tertahan">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Item Gagal, Macet (&ge; 60 Menit), dan Menunggu Review</h2>
+                  <p class="panel-sub">Seluruh waktu sudah disesuaikan ke WIB (GMT+7). Klik Tinjau untuk melihat detail cepat.</p>
+                </div>
+              </div>
+
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Waktu (WIB)</th>
+                      <th>ID / Batch</th>
+                      <th>Brand</th>
+                      <th>Engine</th>
+                      <th>Status / Tahap</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="attentionTbody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 5. Timezone Fix Preview (Pillar & Multiplier GMT+0 -> WIB) -->
+            <section id="timezone-preview" class="panel" aria-label="Pratinjau perbaikan tanggal WIB pada Pillar dan Multiplier">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Pratinjau Perbaikan Tanggal WIB (GMT+7) di Pillar &amp; Multiplier</h2>
+                  <p class="panel-sub">Menunjukkan perbandingan tampilan tanggal sebelum dan sesudah perbaikan pembacaan timestamp database + helper WIB.</p>
+                </div>
+              </div>
+
+              <div class="tz-compare-grid">
+                <div class="tz-card">
+                  <strong style="font-size:0.9rem;">Pillar: <code class="mono">cst_e77a2d458f81</code></strong>
+                  <div class="tz-row">
+                    <span style="color:var(--text-muted);">Sebelum (bug GMT+0)</span>
+                    <span class="mono status-tag tag-danger">29/11/2026, 09.20.45</span>
+                  </div>
+                  <div class="tz-row">
+                    <span style="color:var(--text-muted);">Sesudah (WIB / GMT+7)</span>
+                    <span class="mono status-tag tag-success">29/11/2026, 16.20.45 WIB</span>
+                  </div>
+                </div>
+                <div class="tz-card">
+                  <strong style="font-size:0.9rem;">Multiplier: <code class="mono">mul_261129_9t443l</code></strong>
+                  <div class="tz-row">
+                    <span style="color:var(--text-muted);">Sebelum (bug GMT+0)</span>
+                    <span class="mono status-tag tag-danger">29/11/2026, 08.50.15</span>
+                  </div>
+                  <div class="tz-row">
+                    <span style="color:var(--text-muted);">Sesudah (WIB / GMT+7)</span>
+                    <span class="mono status-tag tag-success">29/11/2026, 15.50.15 WIB</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="mobile-bottom-nav" aria-label="Navigasi cepat mobile">
+    <a href="#kpi-section" class="mobile-bottom-btn is-active">Dashboard</a>
+    <a href="#trend-section" class="mobile-bottom-btn">Tren</a>
+    <a href="#attention-section" class="mobile-bottom-btn">Kendala</a>
+    <button type="button" class="mobile-bottom-btn" id="openDrawerBottomBtn">Menu</button>
+  </nav>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="mobile-drawer" id="mobileDrawer" role="dialog" aria-modal="true" aria-label="Menu navigasi mobile">
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--border-subtle); margin-bottom:12px;">
+        <strong>Navigasi CF Studio</strong>
+        <button type="button" class="btn btn-secondary btn-compact" id="closeDrawerBtn" aria-label="Tutup menu">Tutup</button>
+      </div>
+      <ul class="nav-list">
+        <li><a href="#kpi-section" class="nav-link is-active" data-drawer-close>Dashboard Produksi</a></li>
+        <li><a href="#trend-section" class="nav-link" data-drawer-close>Tren &amp; Bottleneck</a></li>
+        <li><a href="#matrix-section" class="nav-link" data-drawer-close>Matriks Brand &amp; Engine</a></li>
+        <li><a href="#attention-section" class="nav-link" data-drawer-close>Item Perlu Tindakan</a></li>
+        <li><a href="#timezone-preview" class="nav-link" data-drawer-close>Pratinjau Fix WIB</a></li>
+      </ul>
+    </div>
+    <button type="button" class="theme-toggle" id="themeToggleDrawer">Ganti Tema</button>
+  </aside>
+
+  <!-- Detail Modal for Attention Item -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modalTitle" style="margin:0; font-size:1.05rem;">Detail Item Produksi</h2>
+        <button type="button" class="btn btn-secondary btn-compact" id="closeModalBtn" aria-label="Tutup dialog">Tutup</button>
+      </div>
+      <div id="modalBody" style="font-size:0.86rem; color:var(--text-secondary); display:flex; flex-direction:column; gap:10px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button type="button" class="btn btn-secondary btn-compact" id="modalDismissBtn">Kembali</button>
+        <button type="button" class="btn btn-primary btn-compact" id="modalOpenTargetBtn">Buka Halaman Terkait (Preview)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const SAMPLE_DAYS = [
+        { date: '16/11', pillar: 14, multiplier: 8, recipe: 4, re: 2, done: 24, active: 1, fail: 3 },
+        { date: '17/11', pillar: 12, multiplier: 10, recipe: 3, re: 1, done: 23, active: 2, fail: 1 },
+        { date: '18/11', pillar: 10, multiplier: 6, recipe: 2, re: 0, done: 14, active: 1, fail: 3 },
+        { date: '19/11', pillar: 15, multiplier: 9, recipe: 4, re: 1, done: 26, active: 2, fail: 1 },
+        { date: '20/11', pillar: 16, multiplier: 12, recipe: 3, re: 2, done: 30, active: 1, fail: 2 },
+        { date: '21/11', pillar: 11, multiplier: 8, recipe: 2, re: 1, done: 20, active: 1, fail: 1 },
+        { date: '22/11', pillar: 9, multiplier: 7, recipe: 3, re: 0, done: 17, active: 1, fail: 1 },
+        { date: '23/11', pillar: 13, multiplier: 11, recipe: 4, re: 1, done: 26, active: 2, fail: 1 },
+        { date: '24/11', pillar: 14, multiplier: 12, recipe: 3, re: 1, done: 27, active: 2, fail: 1 },
+        { date: '25/11', pillar: 12, multiplier: 10, recipe: 4, re: 2, done: 23, active: 2, fail: 3 },
+        { date: '26/11', pillar: 11, multiplier: 9, recipe: 5, re: 1, done: 23, active: 2, fail: 1 },
+        { date: '27/11', pillar: 10, multiplier: 8, recipe: 3, re: 1, done: 19, active: 2, fail: 1 },
+        { date: '28/11', pillar: 9, multiplier: 7, recipe: 4, re: 0, done: 17, active: 2, fail: 1 },
+        { date: '29/11', pillar: 8, multiplier: 6, recipe: 2, re: 0, done: 7, active: 6, fail: 3 }
+      ];
+
+      const BRAND_ROWS = [
+        { brand: 'NutriBake', total: 148, done: 132, review: 6, fail: 5, cfSynced: 126, published: 109 },
+        { brand: 'Dapur Botani', total: 86, done: 75, review: 3, fail: 4, cfSynced: 71, published: 63 },
+        { brand: 'Siasat Sehat', total: 64, done: 55, review: 2, fail: 4, cfSynced: 49, published: 42 },
+        { brand: 'Solusi Thermal ID', total: 40, done: 34, review: 1, fail: 2, cfSynced: 28, published: 21 }
+      ];
+
+      const ENGINE_ROWS = [
+        { engine: 'Pillar', total: 164, done: 149, active: 9, fail: 6, avgDur: '7m 40d' },
+        { engine: 'Multiplier', total: 115, done: 96, active: 13, fail: 6, avgDur: '9m 15d' },
+        { engine: 'Recipe Labs', total: 46, done: 41, active: 3, fail: 2, avgDur: '2m 30d' },
+        { engine: 'RE Campaign', total: 13, done: 10, active: 2, fail: 1, avgDur: '8m 05d' }
+      ];
+
+      const BOTTLENECKS = [
+        { label: 'Multiplier: render video (visuals)', count: 6, pct: 40, color: 'var(--status-danger)' },
+        { label: 'Multiplier: ffmpeg_muxing', count: 4, pct: 27, color: 'var(--status-warning)' },
+        { label: 'Pillar: start_frame_status (T2I)', count: 3, pct: 20, color: 'var(--status-info)' },
+        { label: 'Pillar: tts_status (VO Audio)', count: 2, pct: 13, color: 'var(--status-neutral)' }
+      ];
+
+      const ATTENTION_ITEMS = [
+        {
+          timeWib: '29/11/2026, 15.50 WIB',
+          id: 'mul_261129_9t443l',
+          brand: 'NutriBake',
+          engine: 'Multiplier',
+          status: 'waiting_approval',
+          tagClass: 'tag-warning',
+          detail: 'Menunggu approval naskah & start frame sebelum lanjut render video.',
+          targetUrl: '/multiplier-lab/mul_261129_9t443l'
+        },
+        {
+          timeWib: '29/11/2026, 14.12 WIB',
+          id: 'cst_e77a2d458f81 (#2481)',
+          brand: 'Dapur Botani',
+          engine: 'Pillar',
+          status: 'processing (78m)',
+          tagClass: 'tag-info',
+          detail: 'Berjalan di tahap visual_status selama 78 menit (melewati ambang 60 menit).',
+          targetUrl: '/pillar-campaigns/cst_e77a2d458f81'
+        },
+        {
+          timeWib: '29/11/2026, 11.35 WIB',
+          id: 'mul_261129_4ab19c',
+          brand: 'Siasat Sehat',
+          engine: 'Multiplier',
+          status: 'failed (ffmpeg_muxing)',
+          tagClass: 'tag-danger',
+          detail: 'Gagal saat muxing audio VO. Bisa di-resume langsung di tahap ffmpeg.',
+          targetUrl: '/multiplier-lab/mul_261129_4ab19c'
+        },
+        {
+          timeWib: '28/11/2026, 21.18 WIB',
+          id: 'cst_6c11379ff5a0 (#2469)',
+          brand: 'Solusi Thermal ID',
+          engine: 'Pillar',
+          status: 'failed (start_frame)',
+          tagClass: 'tag-danger',
+          detail: 'Timeout antrean mesin render gambar pada klip 3. Siap dicoba ulang dengan only_missing.',
+          targetUrl: '/pillar-campaigns/cst_6c11379ff5a0'
+        }
+      ];
+
+      let chartMode = 'status';
+      let matrixTab = 'brand';
+      let selectedDayIdx = SAMPLE_DAYS.length - 1;
+      let currentTheme = 'dark';
+      let lastTriggerEl = null;
+
+      function showToast(msg) {
+        const el = document.getElementById('toastBox');
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.classList.remove('is-visible'), 3200);
+      }
+
+      function setTheme(next) {
+        currentTheme = next;
+        document.documentElement.setAttribute('data-theme', next);
+        const label = next === 'dark' ? 'Tema: Dark Mode' : 'Tema: Light Mode';
+        document.getElementById('themeLabelDesktop').textContent = label;
+        document.getElementById('themeToggleDrawer').textContent = label;
+      }
+
+      document.getElementById('themeToggleDesktop').addEventListener('click', () => setTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+      document.getElementById('themeToggleMobile').addEventListener('click', () => setTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+      document.getElementById('themeToggleDrawer').addEventListener('click', () => setTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+
+      function renderChart() {
+        const legend = document.getElementById('chartLegend');
+        const bars = document.getElementById('chartBars');
+        const inspector = document.getElementById('chartInspector');
+
+        if (chartMode === 'status') {
+          legend.innerHTML = `
+            <span class="legend-item"><span class="legend-swatch seg-success"></span>Selesai</span>
+            <span class="legend-item"><span class="legend-swatch seg-info"></span>Proses / Review</span>
+            <span class="legend-item"><span class="legend-swatch seg-danger"></span>Gagal</span>
+          `;
+        } else {
+          legend.innerHTML = `
+            <span class="legend-item"><span class="legend-swatch seg-success"></span>Pillar</span>
+            <span class="legend-item"><span class="legend-swatch seg-info"></span>Multiplier</span>
+            <span class="legend-item"><span class="legend-swatch seg-neutral"></span>Recipe Labs</span>
+            <span class="legend-item"><span class="legend-swatch seg-warning"></span>RE Campaign</span>
+          `;
+        }
+
+        const maxTotal = Math.max(...SAMPLE_DAYS.map(d => d.done + d.active + d.fail));
+        bars.innerHTML = SAMPLE_DAYS.map((d, idx) => {
+          const total = d.done + d.active + d.fail;
+          let segs = '';
+          if (chartMode === 'status') {
+            segs = `
+              ${d.fail > 0 ? `<div class="bar-seg seg-danger" style="height:${Math.round((d.fail / maxTotal) * 140)}px"></div>` : ''}
+              ${d.active > 0 ? `<div class="bar-seg seg-info" style="height:${Math.round((d.active / maxTotal) * 140)}px"></div>` : ''}
+              <div class="bar-seg seg-success" style="height:${Math.max(4, Math.round((d.done / maxTotal) * 140))}px"></div>
+            `;
+          } else {
+            segs = `
+              ${d.re > 0 ? `<div class="bar-seg seg-warning" style="height:${Math.round((d.re / maxTotal) * 140)}px"></div>` : ''}
+              ${d.recipe > 0 ? `<div class="bar-seg seg-neutral" style="height:${Math.round((d.recipe / maxTotal) * 140)}px"></div>` : ''}
+              ${d.multiplier > 0 ? `<div class="bar-seg seg-info" style="height:${Math.round((d.multiplier / maxTotal) * 140)}px"></div>` : ''}
+              <div class="bar-seg seg-success" style="height:${Math.max(4, Math.round((d.pillar / maxTotal) * 140))}px"></div>
+            `;
+          }
+
+          return `
+            <div class="chart-col">
+              <button type="button" class="chart-bar-btn" data-day-idx="${idx}" aria-pressed="${idx === selectedDayIdx}" aria-label="Tanggal ${d.date} WIB, total ${total} item">
+                ${segs}
+              </button>
+              <span class="chart-date tabular">${d.date}</span>
+            </div>
+          `;
+        }).join('');
+
+        const sel = SAMPLE_DAYS[selectedDayIdx];
+        const selTotal = sel.done + sel.active + sel.fail;
+        inspector.innerHTML = chartMode === 'status'
+          ? `<strong>${sel.date}/2026 (00:00 - 23:59 WIB)</strong><span class="tabular">Total: ${selTotal} | Selesai: ${sel.done} | Proses/Review: ${sel.active} | Gagal: ${sel.fail}</span>`
+          : `<strong>${sel.date}/2026 (00:00 - 23:59 WIB)</strong><span class="tabular">Pillar: ${sel.pillar} | Multiplier: ${sel.multiplier} | Recipe Labs: ${sel.recipe} | RE: ${sel.re}</span>`;
+
+        bars.querySelectorAll('.chart-bar-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedDayIdx = Number(btn.getAttribute('data-day-idx'));
+            renderChart();
+          });
+        });
+      }
+
+      function renderBottlenecks() {
+        document.getElementById('bottleneckList').innerHTML = BOTTLENECKS.map(b => `
+          <div class="stage-row">
+            <div class="stage-head">
+              <span>${b.label}</span>
+              <strong class="tabular">${b.count} (${b.pct}%)</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${b.pct}%; background:${b.color};"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderMatrix() {
+        const title = document.getElementById('matrixTitle');
+        const thead = document.getElementById('matrixThead');
+        const tbody = document.getElementById('matrixTbody');
+        const brandFilter = document.getElementById('brandSelect').value;
+
+        if (matrixTab === 'brand') {
+          title.textContent = 'Perbandingan Output Produksi per Brand';
+          thead.innerHTML = '<tr><th>Brand</th><th>Total Dimulai</th><th>Selesai</th><th>Review</th><th>Gagal</th><th>Rasio Sukses</th><th>Masuk ContentFlow</th><th>Terjadwal / Tayang</th></tr>';
+          const rows = BRAND_ROWS.filter(r => brandFilter === 'all' || r.brand.toLowerCase().includes(brandFilter));
+          tbody.innerHTML = rows.map(r => {
+            const pct = ((r.done / r.total) * 100).toFixed(1).replace('.', ',');
+            return `
+              <tr>
+                <td><strong>${r.brand}</strong></td>
+                <td class="tabular">${r.total}</td>
+                <td class="tabular" style="color:var(--status-success); font-weight:700;">${r.done}</td>
+                <td class="tabular">${r.review}</td>
+                <td class="tabular" style="color:var(--status-danger);">${r.fail}</td>
+                <td class="tabular">${pct}%</td>
+                <td class="tabular">${r.cfSynced}</td>
+                <td class="tabular">${r.published}</td>
+              </tr>
+            `;
+          }).join('');
+        } else {
+          title.textContent = 'Perbandingan Performa per Engine Produksi';
+          thead.innerHTML = '<tr><th>Engine</th><th>Total Dimulai</th><th>Selesai</th><th>Proses / Review</th><th>Gagal</th><th>Rasio Sukses</th><th>Durasi Rata-rata</th></tr>';
+          tbody.innerHTML = ENGINE_ROWS.map(r => {
+            const pct = ((r.done / r.total) * 100).toFixed(1).replace('.', ',');
+            return `
+              <tr>
+                <td><strong>${r.engine}</strong></td>
+                <td class="tabular">${r.total}</td>
+                <td class="tabular" style="color:var(--status-success); font-weight:700;">${r.done}</td>
+                <td class="tabular">${r.active}</td>
+                <td class="tabular" style="color:var(--status-danger);">${r.fail}</td>
+                <td class="tabular">${pct}%</td>
+                <td class="tabular">${r.avgDur}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderAttention() {
+        const tbody = document.getElementById('attentionTbody');
+        tbody.innerHTML = ATTENTION_ITEMS.map((item, idx) => `
+          <tr>
+            <td class="mono tabular" style="white-space:nowrap;">${item.timeWib}</td>
+            <td class="mono">${item.id}</td>
+            <td>${item.brand}</td>
+            <td>${item.engine}</td>
+            <td><span class="status-tag ${item.tagClass}">${item.status}</span></td>
+            <td><button type="button" class="btn btn-secondary btn-compact" data-inspect-idx="${idx}">Tinjau</button></td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('[data-inspect-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            lastTriggerEl = btn;
+            const item = ATTENTION_ITEMS[Number(btn.getAttribute('data-inspect-idx'))];
+            document.getElementById('modalTitle').textContent = `${item.engine}: ${item.id}`;
+            document.getElementById('modalBody').innerHTML = `
+              <div><strong>Brand:</strong> ${item.brand}</div>
+              <div><strong>Waktu Dibuat:</strong> <span class="mono">${item.timeWib}</span></div>
+              <div><strong>Status:</strong> <span class="status-tag ${item.tagClass}">${item.status}</span></div>
+              <div><strong>Diagnosa:</strong> ${item.detail}</div>
+              <div><strong>Tujuan Asli:</strong> <code class="mono">${item.targetUrl}</code></div>
+            `;
+            document.getElementById('detailModal').classList.add('is-open');
+            document.getElementById('closeModalBtn').focus();
+          });
+        });
+      }
+
+      function setUiState(state) {
+        document.querySelectorAll('[data-ui-state]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-ui-state') === state)));
+        const body = document.getElementById('dashboardBody');
+        const box = document.getElementById('stateContainer');
+
+        if (state === 'normal') {
+          body.hidden = false;
+          box.hidden = true;
+          box.removeAttribute('aria-busy');
+          return;
+        }
+
+        body.hidden = true;
+        box.hidden = false;
+        if (state === 'loading') {
+          box.setAttribute('aria-busy', 'true');
+          box.innerHTML = `
+            <div class="state-panel">
+              <h2>Memuat Statistik Produksi (WIB)...</h2>
+              <p>Mengambil agregasi item Pillar, Multiplier, Auto Pipeline, dan status publishing dari PostgreSQL.</p>
+            </div>
+          `;
+        } else if (state === 'empty') {
+          box.removeAttribute('aria-busy');
+          box.innerHTML = `
+            <div class="state-panel">
+              <h2>Belum Ada Aktivitas Produksi pada Filter Ini</h2>
+              <p>Tidak ada kampanye atau tugas produksi yang dibuat pada kombinasi rentang tanggal, brand, dan engine yang dipilih.</p>
+              <button type="button" class="btn btn-primary" id="resetFilterAction">Reset Filter ke 14 Hari Terakhir</button>
+            </div>
+          `;
+          document.getElementById('resetFilterAction').addEventListener('click', () => {
+            document.getElementById('rangeSelect').value = '14d';
+            document.getElementById('brandSelect').value = 'all';
+            document.getElementById('engineSelect').value = 'all';
+            setUiState('normal');
+            renderMatrix();
+            showToast('Filter dikembalikan ke 14 hari terakhir.');
+          });
+        } else {
+          box.removeAttribute('aria-busy');
+          box.innerHTML = `
+            <div class="state-panel" style="border-color:var(--status-danger);">
+              <h2 style="color:var(--status-danger);">Gagal Memuat Data Statistik Produksi</h2>
+              <p>Koneksi ke API /api/v2/dashboard/production-stats terputus atau database sedang sibuk. Periksa status API server lalu coba muat ulang.</p>
+              <button type="button" class="btn btn-primary" id="retryErrorAction">Coba Muat Ulang</button>
+            </div>
+          `;
+          document.getElementById('retryErrorAction').addEventListener('click', () => {
+            setUiState('normal');
+            showToast('Data simulasi berhasil dimuat ulang.');
+          });
+        }
+      }
+
+      document.querySelectorAll('[data-ui-state]').forEach(btn => {
+        btn.addEventListener('click', () => setUiState(btn.getAttribute('data-ui-state')));
+      });
+
+      document.querySelectorAll('[data-chart-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chartMode = btn.getAttribute('data-chart-mode');
+          document.querySelectorAll('[data-chart-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          renderChart();
+        });
+      });
+
+      document.querySelectorAll('[data-matrix-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          matrixTab = btn.getAttribute('data-matrix-tab');
+          document.querySelectorAll('[data-matrix-tab]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          renderMatrix();
+        });
+      });
+
+      ['rangeSelect', 'brandSelect', 'engineSelect'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          renderMatrix();
+          showToast('Filter preview diperbarui (WIB).');
+        });
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', () => showToast('Data simulasi statistik produksi diperbarui (WIB).'));
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const csv = 'Brand,Total,Selesai,Review,Gagal,ContentFlow,Tayang\n' + BRAND_ROWS.map(r => `${r.brand},${r.total},${r.done},${r.review},${r.fail},${r.cfSynced},${r.published}`).join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'mockup-statistik-produksi-wib.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File CSV preview berhasil diunduh.');
+      });
+
+      function closeModal() {
+        document.getElementById('detailModal').classList.remove('is-open');
+        if (lastTriggerEl) lastTriggerEl.focus();
+      }
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('modalDismissBtn').addEventListener('click', closeModal);
+      document.getElementById('modalOpenTargetBtn').addEventListener('click', () => {
+        closeModal();
+        showToast('Pada aplikasi asli, tombol ini membuka halaman detail kampanye terkait.');
+      });
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal();
+      });
+
+      const drawer = document.getElementById('mobileDrawer');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+      function openDrawer() {
+        drawer.classList.add('is-open');
+        drawerBackdrop.classList.add('is-open');
+        document.getElementById('openDrawerBtn').setAttribute('aria-expanded', 'true');
+        document.getElementById('closeDrawerBtn').focus();
+      }
+      function closeDrawer() {
+        drawer.classList.remove('is-open');
+        drawerBackdrop.classList.remove('is-open');
+        document.getElementById('openDrawerBtn').setAttribute('aria-expanded', 'false');
+      }
+      document.getElementById('openDrawerBtn').addEventListener('click', openDrawer);
+      document.getElementById('openDrawerBottomBtn').addEventListener('click', openDrawer);
+      document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      drawer.querySelectorAll('[data-drawer-close]').forEach(a => a.addEventListener('click', closeDrawer));
+
+      document.querySelectorAll('[data-mock-nav]').forEach(link => {
+        link.addEventListener('click', () => {
+          showToast(`Navigasi mockup melompat ke bagian terkait (${link.getAttribute('data-mock-nav')}).`);
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (document.getElementById('detailModal').classList.contains('is-open')) closeModal();
+          if (drawer.classList.contains('is-open')) closeDrawer();
+        }
+      });
+
+      renderChart();
+      renderBottlenecks();
+      renderMatrix();
+      renderAttention();
+    })();
+  </script>
+</body>
+</html>

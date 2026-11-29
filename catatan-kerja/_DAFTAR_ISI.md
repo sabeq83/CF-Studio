@@ -6,6 +6,7 @@ Terakhir diperbarui: 29 November 2026
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md) | Usulan Halaman Statistik Produksi (`/production-stats`) lintas engine & brand, serta analisis akar masalah + perbaikan timezone tanggal GMT+0 ke WIB (`GMT+7`) di Pillar & Multiplier (`pg` OID `1114` + `lib/date-wib.js`) |
 | [USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md](usulan/USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md) | Analisa infinite loop Remotion item `#2479` di Staging (`417` file MP4 / `425 MB`), 5 akar masalah (absolute path vs `public/`, PostgreSQL BIGINT `"0" === 0`, preset/template hardcoded, missing `await`, symlink `public/rendered`), & usulan mitigasi + hotfix |
 | [USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md](usulan/USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md) | Usulan penghapusan 4 accordion Info Konfigurasi di detail Multiplier, RE Campaign, dan Pillar Campaign, serta analisa penyebab lambat & paginasi Infinite Scroll (20 item/muat) di Multiplier & Pillar Campaign |
 | [RENCANA_IMPLEMENTASI_HERO_DOMINAN_INFOGRAFIS.md](usulan/RENCANA_IMPLEMENTASI_HERO_DOMINAN_INFOGRAFIS.md) | Rencana implementasi revisi 9 template infografis resep menuju foto Hero dominan (Opsi A 40% & Opsi B 55%) serta penyelarasan rasio G-Labs |
