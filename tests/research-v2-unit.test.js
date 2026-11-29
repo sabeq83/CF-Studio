@@ -10,6 +10,7 @@ import {
   isAllowedExtensionBridgeOrigin
 } from '../lib/research-cors.js';
 import {
+  buildExtensionStartBatchPayload,
   parseResearchCsvText,
   sendExtensionMessage,
   validateCopyDraftClient
@@ -186,4 +187,31 @@ test('UI helpers & mock chrome.runtime.sendMessage: ping, startBatch, getState a
   const res = await sendExtensionMessage(extId, { type: 'resume' }, { runtime: mockRuntime });
   assert.equal(res.job.status, 'running');
   assert.equal(sent.length, 5);
+});
+
+test('buildExtensionStartBatchPayload: sesuai kontrak makeJob CF_Extension_v2 tanpa butuh Gemini key di Chrome', () => {
+  const payload = buildExtensionStartBatchPayload({
+    inputMode: 'keywords',
+    executionMode: 'manual_review',
+    records: [{ kata_kunci: 'air fryer digital' }],
+    column: 'kata_kunci',
+    marketplace: 'auto',
+    limit: 3,
+    delaySeconds: 2,
+    sort: 'terlaris',
+    sellerType: 'star_plus',
+    tag1: 'Nutri Bake!',
+    batch: { id: 'rb_test_1', tenant_id: 'default_tenant', brand_id: 'bp_1', name: 'Batch 1' },
+    apiBaseUrl: 'http://100.95.245.55:5020',
+    batchToken: 'tok_secret'
+  });
+
+  assert.equal(payload.copyWithAI, false);
+  assert.equal(payload.ai, null);
+  assert.equal(payload.marketplace, 'shopee');
+  assert.equal(payload.delaySeconds, 5);
+  assert.equal(payload.sort, 'terlaris');
+  assert.deepEqual(payload.shopee.shopTypes, [1, 4]);
+  assert.equal(payload.shopee.tag1, 'NutriBake');
+  assert.equal(payload.studio.batchToken, 'tok_secret');
 });

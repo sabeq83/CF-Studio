@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Sidebar from '../components/Sidebar';
 import styles from './research.module.css';
 import {
+  buildExtensionStartBatchPayload,
   parseResearchCsvText,
   sendExtensionMessage,
   validateCopyDraftClient
@@ -70,10 +71,10 @@ export default function ProductResearchPage() {
   const [csvFilename, setCsvFilename] = useState('');
   const [column, setColumn] = useState('');
   const [labelColumn, setLabelColumn] = useState('');
-  const [marketplace, setMarketplace] = useState('auto');
+  const [marketplace, setMarketplace] = useState('shopee');
   const [limit, setLimit] = useState(3);
-  const [delaySeconds, setDelaySeconds] = useState(4);
-  const [sort, setSort] = useState('sales');
+  const [delaySeconds, setDelaySeconds] = useState(8);
+  const [sort, setSort] = useState('terlaris');
   const [sellerType, setSellerType] = useState('all');
   const [extraCommission, setExtraCommission] = useState(true);
   const [createAffiliateLink, setCreateAffiliateLink] = useState(true);
@@ -345,35 +346,26 @@ export default function ProductResearchPage() {
       }
 
       const { batch, batchToken } = createJson;
-      const startRes = await sendExtensionMessage(extensionId, {
-        type: 'startBatch',
+      const startPayload = buildExtensionStartBatchPayload({
         inputMode,
         executionMode,
-        copyWithAI: aiCopy,
         records: csvRows,
         column,
-        labelColumn: labelColumn || undefined,
+        labelColumn,
         marketplace,
-        limit: Number(limit) || 3,
-        delaySeconds: Number(delaySeconds) || 4,
+        limit,
+        delaySeconds,
         sort,
-        shopee: {
-          sort,
-          extraCommission,
-          sellerType,
-          createAffiliateLink,
-          tag1
-        },
-        ai: aiCopy,
+        sellerType,
+        extraCommission,
+        createAffiliateLink,
+        tag1,
         name: batch.name || batch.id,
-        studio: {
-          batchId: batch.id,
-          tenantId: batch.tenant_id,
-          brandId: batch.brand_id || '',
-          apiBaseUrl,
-          batchToken
-        }
+        batch,
+        apiBaseUrl,
+        batchToken
       });
+      const startRes = await sendExtensionMessage(extensionId, startPayload);
 
       if (startRes?.job) setExtJob(startRes.job);
       notify(`Batch ${batch.id} berhasil dimulai melalui ekstensi.`);
@@ -732,7 +724,10 @@ export default function ProductResearchPage() {
                       role="tab"
                       aria-selected={inputMode === 'keywords'}
                       className={`${styles.segTab} ${inputMode === 'keywords' ? styles.segTabActive : ''}`}
-                      onClick={() => setInputMode('keywords')}
+                      onClick={() => {
+                        setInputMode('keywords');
+                        if (marketplace === 'auto') setMarketplace('shopee');
+                      }}
                     >
                       Kata kunci (cari otomatis)
                     </button>
@@ -809,7 +804,7 @@ export default function ProductResearchPage() {
                     value={marketplace}
                     onChange={(e) => setMarketplace(e.target.value)}
                   >
-                    <option value="auto">Auto (Shopee &amp; Tokopedia)</option>
+                    {inputMode === 'urls' && <option value="auto">Auto (Shopee &amp; Tokopedia)</option>}
                     <option value="shopee">Shopee</option>
                     <option value="tokopedia">Tokopedia</option>
                   </select>
@@ -821,7 +816,7 @@ export default function ProductResearchPage() {
                     id="limitInput"
                     type="number"
                     min="1"
-                    max="20"
+                    max="50"
                     className={styles.input}
                     value={limit}
                     onChange={(e) => setLimit(Number(e.target.value) || 1)}
@@ -829,15 +824,15 @@ export default function ProductResearchPage() {
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="delayInput" className={styles.fieldLabel}>Jeda Antar Halaman (detik)</label>
+                  <label htmlFor="delayInput" className={styles.fieldLabel}>Jeda Antar Halaman (5-120 detik)</label>
                   <input
                     id="delayInput"
                     type="number"
-                    min="1"
-                    max="30"
+                    min="5"
+                    max="120"
                     className={styles.input}
                     value={delaySeconds}
-                    onChange={(e) => setDelaySeconds(Number(e.target.value) || 1)}
+                    onChange={(e) => setDelaySeconds(Number(e.target.value) || 5)}
                   />
                 </div>
 
@@ -849,9 +844,9 @@ export default function ProductResearchPage() {
                     value={sort}
                     onChange={(e) => setSort(e.target.value)}
                   >
-                    <option value="sales">Terlaris (sales)</option>
-                    <option value="relevancy">Terkait (relevancy)</option>
-                    <option value="price_asc">Harga Termurah</option>
+                    <option value="terlaris">Terlaris</option>
+                    <option value="terkait">Terkait</option>
+                    <option value="komisi">Komisi Tertinggi</option>
                   </select>
                 </div>
 
@@ -866,6 +861,8 @@ export default function ProductResearchPage() {
                     <option value="all">Semua Penjual</option>
                     <option value="mall">Shopee Mall</option>
                     <option value="star_plus">Star+ &amp; Mall</option>
+                    <option value="star">Star</option>
+                    <option value="premium">Shopee Premium</option>
                   </select>
                 </div>
 
