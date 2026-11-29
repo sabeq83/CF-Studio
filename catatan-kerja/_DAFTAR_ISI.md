@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 28 November 2026
+Terakhir diperbarui: 29 November 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md](usulan/USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md) | Usulan penghapusan 4 accordion Info Konfigurasi di detail Multiplier, RE Campaign, dan Pillar Campaign, serta analisa penyebab lambat & paginasi Infinite Scroll (20 item/muat) di Multiplier & Pillar Campaign |
 | [RENCANA_IMPLEMENTASI_HERO_DOMINAN_INFOGRAFIS.md](usulan/RENCANA_IMPLEMENTASI_HERO_DOMINAN_INFOGRAFIS.md) | Rencana implementasi revisi 9 template infografis resep menuju foto Hero dominan (Opsi A 40% & Opsi B 55%) serta penyelarasan rasio G-Labs |
 | [USULAN_HOTFIX_HERO_PROMPT_PLACEHOLDER_DAN_ENGLISH_LOCK.md](usulan/USULAN_HOTFIX_HERO_PROMPT_PLACEHOLDER_DAN_ENGLISH_LOCK.md) | Audit `gor0a4`: foto Hero jadi mix berries akibat Gemini menyalin harfiah `"matching dish_visual_identity"` tanpa nama hidangan, `dish_visual_identity` Bahasa Indonesia, & guardrail duplikat, plus usulan hotfix |
 | [USULAN_REDESAIN_9_LAYOUT_INFOGRAFIS_ANTI_VOID.md](usulan/USULAN_REDESAIN_9_LAYOUT_INFOGRAFIS_ANTI_VOID.md) | Analisa ruang kosong & kepadatan visual poster, riset referensi Pinterest Editorial + Bento Grid, dan usulan redesain menyeluruh untuk 9 template infografis |
