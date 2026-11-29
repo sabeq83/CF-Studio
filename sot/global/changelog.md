@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.71.0 — Pembersihan Detail Kampanye & Infinite Scroll Multiplier / Pillar (29/11/2026)
+- Hapus 4 accordion Info Konfigurasi pada halaman detail Multiplier, RE Campaign, dan Pillar Campaign (serta panel Finishing Pass Override di Pillar)
+- Tambah paginasi server 20 kampanye per muat dengan mode summary agregasi SQL untuk Multiplier dan batch stats untuk Pillar
+- Tambah Infinite Scroll (IntersectionObserver), filter status (Completed/Failed/Running/Paused), dan box pencarian nama/ID kampanye di Multiplier & Pillar
+- Perbarui kartu menu multiplier-lab, pillar-campaigns, dan re-campaigns
+
 ## V2.70.1 — Tool MCP Retry Non-Multiplier (cf_retry_pipeline_job) (29/11/2026)
 - Tambah tool MCP cf_retry_pipeline_job dengan auto-routing untuk cst_*/opc_*, ocj_*/opj_*, dan UUID antrean Auto Pipeline
 - Tambah endpoint POST /api/v2/pillar-campaigns/[id]/retry dengan smart_resume, proteksi vo_claim_blocked/vo_quality_blocked/creative_review, serta isolasi tenant pada item trigger
