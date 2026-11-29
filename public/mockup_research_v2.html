@@ -494,9 +494,52 @@
     }
 
     .textarea {
-      min-height: 92px;
+      min-height: 72px;
       resize: vertical;
       line-height: 1.45;
+    }
+
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .jump-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .jump-link:hover {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    .advanced-box {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      padding: 8px 14px 14px;
+    }
+
+    .advanced-summary {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
     }
 
     .mono {
@@ -784,8 +827,9 @@
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
-      max-height: 170px;
+      max-height: 150px;
       overflow-y: auto;
+      overscroll-behavior: contain;
       font-family: var(--font-mono);
       font-size: 0.78rem;
       color: var(--text-secondary);
@@ -877,33 +921,69 @@
       min-width: 0;
     }
 
+    .photo-dock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+    }
+
     .photo-stage {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 240px));
-      gap: 12px;
+      grid-template-columns: repeat(2, 136px);
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .photo-stage.single {
-      grid-template-columns: minmax(0, 260px);
+      grid-template-columns: 128px;
+    }
+
+    .photo-meta-side {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .photo-zoom-btn {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .lightbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
     }
 
     .photo-box {
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      background: var(--surface-raised);
-      padding: 8px;
+      background: var(--surface);
+      padding: 6px;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
     .photo-box-label {
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-secondary);
       display: flex;
       justify-content: space-between;
-      gap: 6px;
+      align-items: center;
+      gap: 4px;
     }
 
     .photo-frame {
@@ -932,8 +1012,8 @@
     }
 
     .gallery-thumb {
-      width: 58px;
-      height: 58px;
+      width: 48px;
+      height: 48px;
       padding: 2px;
       border-radius: var(--radius-xs);
       border: 2px solid var(--border-subtle);
@@ -1255,25 +1335,33 @@
       </div>
 
       <main class="main-content" id="mainContent">
+        <nav class="jump-nav" aria-label="Loncat ke seksi">
+          <a class="jump-link" href="#sec-bridge">1. Koneksi Ekstensi</a>
+          <a class="jump-link" href="#sec-create">2. Buat Batch</a>
+          <a class="jump-link" href="#sec-monitor">3. Monitor Live</a>
+          <a class="jump-link" href="#sec-review">4. Review Batch (3)</a>
+        </nav>
+
         <!-- 1. Header Koneksi Ekstensi (CF_Extension_v2) -->
-        <section class="card" aria-labelledby="bridgeHeading">
-          <div class="section-head" style="margin-bottom: 12px;">
+        <section id="sec-bridge" class="card" aria-labelledby="bridgeHeading">
+          <div class="section-head" style="margin-bottom: 10px;">
             <div>
               <h2 id="bridgeHeading">1. Koneksi Ekstensi CF_Extension_v2</h2>
-              <p>Browser Chrome bertindak sebagai worker scraping memakai sesi login Tokopedia dan Shopee milik Anda.</p>
+              <p id="bridgeSubtitle">Worker scraping memakai sesi login Tokopedia dan Shopee Anda.</p>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
               <span id="extStatusBadge" class="badge badge-success">
                 <span class="status-dot" aria-hidden="true"></span>
                 Terhubung v2.0.0
               </span>
+              <button id="toggleEditExtBtn" class="btn btn-sm" type="button">Ubah ID</button>
               <button id="toggleGuideBtn" class="btn btn-sm" type="button" aria-expanded="false" aria-controls="bridgeGuideBox">
                 Panduan Load Unpacked
               </button>
             </div>
           </div>
 
-          <div class="bridge-controls">
+          <div id="bridgeControlsBox" class="bridge-controls" hidden>
             <div class="field">
               <label for="extensionIdInput">Extension ID Chrome</label>
               <input id="extensionIdInput" class="input mono" type="text" value="cfextv2demoidabcdefghijklmnop" placeholder="Tempel Extension ID dari chrome://extensions" />
@@ -1302,24 +1390,20 @@
         <!-- 2 & 3: Form Buat Batch + Monitor Progres Live -->
         <div class="workspace-top-grid">
           <!-- 2. Form Buat Batch -->
-          <section class="card" aria-labelledby="createBatchHeading">
+          <section id="sec-create" class="card" aria-labelledby="createBatchHeading">
             <div class="section-head">
               <div>
                 <h2 id="createBatchHeading">2. Buat Batch Riset</h2>
-                <p>Pilih tenant, brand tujuan, mode eksekusi, dan unggah file CSV.</p>
+                <p>Pilih brand tujuan, mode eksekusi, dan unggah file CSV.</p>
               </div>
-              <span class="badge">Copy AI: Gemini Key Pool Tenant</span>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span class="badge">Copy AI: Gemini Key Pool</span>
+                <button id="toggleCreateFormBtn" class="btn btn-sm" type="button" aria-expanded="true">Ciutkan Form</button>
+              </div>
             </div>
 
-            <form id="createBatchForm" novalidate style="display:flex; flex-direction:column; gap:16px;">
+            <form id="createBatchForm" novalidate style="display:flex; flex-direction:column; gap:14px;">
               <div class="form-grid-2">
-                <div class="field">
-                  <label for="tenantSelect">Tenant Aktif</label>
-                  <select id="tenantSelect" class="select">
-                    <option value="tenant_makna">MAKNA Culinary Lab</option>
-                    <option value="tenant_herbal">Herbal Nusantara</option>
-                  </select>
-                </div>
                 <div class="field">
                   <label for="brandSelect">Brand Tujuan (Opsional)</label>
                   <select id="brandSelect" class="select">
@@ -1396,65 +1480,72 @@
                 <div class="field">
                   <label for="marketplaceSelect">Marketplace</label>
                   <select id="marketplaceSelect" class="select">
-                    <option value="auto">Auto (Shopee &amp; Tokopedia)</option>
                     <option value="shopee">Shopee</option>
                     <option value="tokopedia">Tokopedia</option>
                   </select>
                 </div>
               </div>
 
-              <div class="form-grid-3">
-                <div class="field">
-                  <label for="limitInput">Limit per Kata Kunci</label>
-                  <input id="limitInput" class="input" type="number" min="1" max="20" value="3" />
+              <details class="advanced-box">
+                <summary class="advanced-summary">
+                  <span>Pengaturan Lanjutan Marketplace &amp; Shopee (Limit 3, Jeda 8d, Urutan Terlaris)</span>
+                </summary>
+                <div style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
+                  <div class="field">
+                    <label for="tenantSelect">Tenant Aktif</label>
+                    <select id="tenantSelect" class="select">
+                      <option value="tenant_makna">MAKNA Culinary Lab</option>
+                      <option value="tenant_herbal">Herbal Nusantara</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="limitInput">Limit per Kata Kunci</label>
+                    <input id="limitInput" class="input" type="number" min="1" max="50" value="3" />
+                  </div>
+                  <div class="field">
+                    <label for="delayInput">Jeda Antar Halaman (5-120 detik)</label>
+                    <input id="delayInput" class="input" type="number" min="5" max="120" value="8" />
+                  </div>
+                  <div class="field">
+                    <label for="shopeeSortSelect">Urutan Shopee</label>
+                    <select id="shopeeSortSelect" class="select">
+                      <option value="terlaris">Terlaris</option>
+                      <option value="terkait">Terkait</option>
+                      <option value="komisi">Komisi Tertinggi</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="sellerTypeSelect">Tipe Penjual Shopee</label>
+                    <select id="sellerTypeSelect" class="select">
+                      <option value="all">Semua Penjual</option>
+                      <option value="mall">Shopee Mall</option>
+                      <option value="star_plus">Star+ &amp; Mall</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="tag1Input">Tag 1 Affiliate</label>
+                    <input id="tag1Input" class="input" type="text" value="NutriBake" placeholder="Contoh: NutriBake" />
+                  </div>
+                  <div class="field">
+                    <label for="batchNameInput">Nama Batch (Opsional)</label>
+                    <input id="batchNameInput" class="input" type="text" placeholder="Contoh: Riset Dapur Nov" />
+                  </div>
+                  <div class="checkbox-row">
+                    <label class="check-label" for="shopeeExtraCommCheck">
+                      <input id="shopeeExtraCommCheck" type="checkbox" checked />
+                      <span>Komisi XTRA Shopee</span>
+                    </label>
+                    <label class="check-label" for="shopeeAffiliateCheck">
+                      <input id="shopeeAffiliateCheck" type="checkbox" checked />
+                      <span>Buat link affiliate otomatis</span>
+                    </label>
+                    <label class="check-label" for="aiCopyCheck">
+                      <input id="aiCopyCheck" type="checkbox" checked />
+                      <span>Copywriter Gemini CF Studio</span>
+                    </label>
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="delayInput">Jeda Antar Halaman (detik)</label>
-                  <input id="delayInput" class="input" type="number" min="1" max="30" value="4" />
-                </div>
-                <div class="field">
-                  <label for="shopeeSortSelect">Urutan Shopee</label>
-                  <select id="shopeeSortSelect" class="select">
-                    <option value="sales">Terlaris (sales)</option>
-                    <option value="relevancy">Terkait (relevancy)</option>
-                    <option value="price_asc">Harga Termurah</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="form-grid-3">
-                <div class="field">
-                  <label for="sellerTypeSelect">Tipe Penjual Shopee</label>
-                  <select id="sellerTypeSelect" class="select">
-                    <option value="all">Semua Penjual</option>
-                    <option value="mall">Shopee Mall</option>
-                    <option value="star_plus">Star+ &amp; Mall</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="tag1Input">Tag 1 Affiliate</label>
-                  <input id="tag1Input" class="input" type="text" value="NutriBake" placeholder="Contoh: NutriBake" />
-                </div>
-                <div class="field">
-                  <label for="batchNameInput">Nama Batch (Opsional)</label>
-                  <input id="batchNameInput" class="input" type="text" placeholder="Contoh: Riset Dapur Nov" />
-                </div>
-              </div>
-
-              <div class="checkbox-row">
-                <label class="check-label" for="shopeeExtraCommCheck">
-                  <input id="shopeeExtraCommCheck" type="checkbox" checked />
-                  <span>Komisi XTRA Shopee</span>
-                </label>
-                <label class="check-label" for="shopeeAffiliateCheck">
-                  <input id="shopeeAffiliateCheck" type="checkbox" checked />
-                  <span>Buat link affiliate otomatis</span>
-                </label>
-                <label class="check-label" for="aiCopyCheck">
-                  <input id="aiCopyCheck" type="checkbox" checked />
-                  <span>Pemilih AI &amp; Copywriter Gemini</span>
-                </label>
-              </div>
+              </details>
 
               <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
                 <button id="startScrapeBtn" class="btn btn-primary" type="submit">
@@ -1465,7 +1556,7 @@
           </section>
 
           <!-- 3. Monitor Progres Live & Penanganan Captcha -->
-          <section class="card" aria-labelledby="monitorHeading">
+          <section id="sec-monitor" class="card" aria-labelledby="monitorHeading">
             <div class="section-head">
               <div>
                 <h2 id="monitorHeading">3. Monitor Progres Live</h2>
@@ -1524,7 +1615,7 @@
         </div>
 
         <!-- 4. Layar Review (Pre-Studio Gate & Review Akhir) -->
-        <section aria-labelledby="reviewSectionHeading" style="display:flex; flex-direction:column; gap:16px;">
+        <section id="sec-review" aria-labelledby="reviewSectionHeading" style="display:flex; flex-direction:column; gap:16px;">
           <div class="batch-strip">
             <div>
               <h2 id="reviewSectionHeading" style="margin:0; font-size:1.08rem;">4. Layar Review Batch</h2>
@@ -1538,6 +1629,17 @@
           <div id="reviewWorkspaceContainer"></div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Lightbox Perbesar Foto (Click-to-Zoom) -->
+  <div id="zoomModalOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="zoomModalTitle" data-modal-overlay="true">
+    <div class="modal-dialog" style="max-width:720px;">
+      <div class="modal-head">
+        <h3 id="zoomModalTitle">Perbesaran Foto Produk</h3>
+        <button id="closeZoomModalBtn" class="btn btn-sm" type="button" aria-label="Tutup perbesaran foto">Tutup</button>
+      </div>
+      <div id="zoomModalBody" class="lightbox-grid"></div>
     </div>
   </div>
 
@@ -1963,7 +2065,9 @@
 
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          if (document.getElementById('regenModalOverlay').classList.contains('is-open')) {
+          if (document.getElementById('zoomModalOverlay').classList.contains('is-open')) {
+            closeZoomModal();
+          } else if (document.getElementById('regenModalOverlay').classList.contains('is-open')) {
             closeRegenModal();
           } else if (sidebar.classList.contains('is-open')) {
             setSidebarOpen(false);
@@ -1972,24 +2076,41 @@
       });
 
       // =========================================================================
-      // Section 1: Extension Bridge Controls
+      // Section 1: Extension Bridge Controls (Compact when Connected)
       // =========================================================================
       const extStatusBadge = document.getElementById('extStatusBadge');
+      const bridgeSubtitle = document.getElementById('bridgeSubtitle');
+      const bridgeControlsBox = document.getElementById('bridgeControlsBox');
+      const toggleEditExtBtn = document.getElementById('toggleEditExtBtn');
       const simulateDisconnectBtn = document.getElementById('simulateDisconnectBtn');
       const toggleGuideBtn = document.getElementById('toggleGuideBtn');
       const bridgeGuideBox = document.getElementById('bridgeGuideBox');
+      let showBridgeEditor = false;
 
       function renderExtStatus() {
+        const extId = document.getElementById('extensionIdInput').value.trim();
         if (state.extConnected) {
           extStatusBadge.className = 'badge badge-success';
           extStatusBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Terhubung v2.0.0';
           simulateDisconnectBtn.textContent = 'Simulasikan Putus Koneksi';
+          bridgeControlsBox.hidden = !showBridgeEditor;
+          toggleEditExtBtn.hidden = false;
+          toggleEditExtBtn.textContent = showBridgeEditor ? 'Tutup Ubah ID' : 'Ubah ID';
+          bridgeSubtitle.textContent = `Worker scraping memakai sesi login Tokopedia dan Shopee Anda (ID: ${extId ? extId.slice(0, 12) + '...' : '-'}).`;
         } else {
           extStatusBadge.className = 'badge badge-danger';
           extStatusBadge.innerHTML = '<span class="status-dot" aria-hidden="true"></span> Tidak Terhubung';
           simulateDisconnectBtn.textContent = 'Simulasikan Terhubung';
+          bridgeControlsBox.hidden = false;
+          toggleEditExtBtn.hidden = true;
+          bridgeSubtitle.textContent = 'Tempel Extension ID Chrome dari chrome://extensions lalu klik Uji Koneksi (Ping).';
         }
       }
+
+      toggleEditExtBtn.addEventListener('click', () => {
+        showBridgeEditor = !showBridgeEditor;
+        renderExtStatus();
+      });
 
       document.getElementById('pingExtensionBtn').addEventListener('click', () => {
         const extId = document.getElementById('extensionIdInput').value.trim();
@@ -2000,12 +2121,14 @@
           return;
         }
         state.extConnected = true;
+        showBridgeEditor = false;
         renderExtStatus();
         notify(`Ping berhasil ke ${extId} (v2.0.0).`);
       });
 
       simulateDisconnectBtn.addEventListener('click', () => {
         state.extConnected = !state.extConnected;
+        if (!state.extConnected) showBridgeEditor = true;
         renderExtStatus();
         notify(state.extConnected ? 'Ekstensi kembali terhubung.' : 'Simulasi: ekstensi tidak terhubung.');
       });
@@ -2017,8 +2140,31 @@
       });
 
       // =========================================================================
-      // Section 2: Create Batch Form
+      // Section 2: Create Batch Form (Collapsible & Compact Advanced Details)
       // =========================================================================
+      const createBatchForm = document.getElementById('createBatchForm');
+      const toggleCreateFormBtn = document.getElementById('toggleCreateFormBtn');
+      const advSummarySpan = document.querySelector('#createBatchForm details.advanced-box summary span');
+
+      toggleCreateFormBtn.addEventListener('click', () => {
+        const nextHidden = !createBatchForm.hidden;
+        createBatchForm.hidden = nextHidden;
+        toggleCreateFormBtn.textContent = nextHidden ? 'Tampilkan Form' : 'Ciutkan Form';
+        toggleCreateFormBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+      });
+
+      function updateAdvancedSummary() {
+        if (!advSummarySpan) return;
+        const limitVal = document.getElementById('limitInput').value || '3';
+        const delayVal = document.getElementById('delayInput').value || '8';
+        const sortSel = document.getElementById('shopeeSortSelect');
+        const sortText = sortSel.options[sortSel.selectedIndex]?.text || 'Terlaris';
+        advSummarySpan.textContent = `Pengaturan Lanjutan Marketplace & Shopee (Limit ${limitVal}, Jeda ${delayVal}d, Urutan ${sortText})`;
+      }
+
+      ['limitInput', 'delayInput', 'shopeeSortSelect'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', updateAdvancedSummary);
+      });
       const execRadios = document.querySelectorAll('input[name="execution_mode"]');
       execRadios.forEach((radio) => {
         radio.addEventListener('change', () => {
@@ -2344,44 +2490,58 @@
           return `
             <article class="item-card ${item.included ? '' : 'is-excluded'}" data-item-id="${item.id}">
               <div class="photo-column">
-                <div class="photo-stage single">
-                  <div class="photo-box">
-                    <div class="photo-box-label">
-                      <span>Foto Sumber Aktif</span>
-                      <span class="mono">${escapeHtml(sourceBadge)}</span>
-                    </div>
-                    <div class="photo-frame">
-                      <img src="${activeSrc}" width="300" height="300" alt="Preview foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
+                <div class="photo-dock">
+                  <div class="photo-stage single">
+                    <div class="photo-box">
+                      <div class="photo-box-label">
+                        <span>Foto Sumber</span>
+                        <span class="mono">${escapeHtml(sourceBadge)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        class="photo-zoom-btn"
+                        data-action="zoom-pre"
+                        data-item="${item.id}"
+                        aria-label="Perbesar foto sumber ${escapeHtml(item.copy_draft.nama_final)}">
+                        <div class="photo-frame">
+                          <img src="${activeSrc}" width="128" height="128" alt="Preview foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
+                        </div>
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                <div>
-                  <div class="field-label" style="margin-bottom:6px;">Pilih dari Galeri Hasil Scrape</div>
-                  <div class="gallery-strip">
-                    ${item.gallery_urls.map((url, idx) => {
-                      const isSel = !item.uploaded_photo_url && item.selected_photo_index === idx;
-                      const score = item.gallery_scores[idx] ?? '-';
-                      return `
-                        <button
-                          type="button"
-                          class="gallery-thumb ${isSel ? 'is-selected' : ''}"
-                          data-action="pick-gallery"
-                          data-item="${item.id}"
-                          data-idx="${idx}"
-                          aria-label="Pilih foto galeri ${idx + 1} skor ${score}">
-                          <img src="${url}" width="58" height="58" alt="" />
-                          <span class="gallery-score-tag">${score}</span>
-                        </button>
-                      `;
-                    }).join('')}
+                  <div class="photo-meta-side">
+                    <div>
+                      <div class="field-label" style="margin-bottom:6px;">Pilih dari Galeri Hasil Scrape</div>
+                      <div class="gallery-strip">
+                        ${item.gallery_urls.map((url, idx) => {
+                          const isSel = !item.uploaded_photo_url && item.selected_photo_index === idx;
+                          const score = item.gallery_scores[idx] ?? '-';
+                          return `
+                            <button
+                              type="button"
+                              class="gallery-thumb ${isSel ? 'is-selected' : ''}"
+                              data-action="pick-gallery"
+                              data-item="${item.id}"
+                              data-idx="${idx}"
+                              aria-label="Pilih foto galeri ${idx + 1} skor ${score}">
+                              <img src="${url}" width="48" height="48" alt="" />
+                              <span class="gallery-score-tag">${score}</span>
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <button class="btn btn-sm" type="button" data-action="zoom-pre" data-item="${item.id}">
+                        Perbesar Foto
+                      </button>
+                      <label class="btn btn-sm" for="upload_${item.id}">Upload / Replace Foto</label>
+                      <input id="upload_${item.id}" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-action="upload-raw" data-item="${item.id}" />
+                      ${item.uploaded_photo_url ? `<button class="btn btn-sm" type="button" data-action="clear-upload" data-item="${item.id}">Reset ke Scrape</button>` : ''}
+                    </div>
                   </div>
-                </div>
-
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <label class="btn btn-sm" for="upload_${item.id}">Upload / Replace Foto</label>
-                  <input id="upload_${item.id}" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-action="upload-raw" data-item="${item.id}" />
-                  ${item.uploaded_photo_url ? `<button class="btn btn-sm" type="button" data-action="clear-upload" data-item="${item.id}">Reset ke Scrape</button>` : ''}
                 </div>
               </div>
 
@@ -2430,6 +2590,19 @@
         }).join('');
 
         // Wire Pre-Studio event listeners
+        list.querySelectorAll('[data-action="zoom-pre"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = batch.items.find(i => i.id === btn.dataset.item);
+            if (!item) return;
+            const activeSrc = getActiveSourcePhoto(item);
+            openZoomModal(
+              item.copy_draft.nama_final,
+              [{ label: 'Foto Sumber Aktif', badge: item.selected_photo_source, src: activeSrc }],
+              btn
+            );
+          });
+        });
+
         list.querySelectorAll('[data-action="pick-gallery"]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const item = batch.items.find(i => i.id === btn.dataset.item);
@@ -2538,49 +2711,72 @@
           return `
             <article class="item-card ${item.included ? '' : 'is-excluded'}" data-item-id="${item.id}">
               <div class="photo-column">
-                <div class="photo-stage">
-                  <div class="photo-box">
-                    <div class="photo-box-label">
-                      <span>Foto Studio</span>
-                      <span class="badge ${item.studio_mode === 'use_original' ? '' : 'badge-success'}" style="padding:1px 6px; font-size:0.7rem;">
-                        ${item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
-                      </span>
-                    </div>
-                    <div class="photo-frame">
-                      <img src="${studioPhoto}" width="240" height="240" alt="Hasil foto studio ${escapeHtml(item.copy_draft.nama_final)}" />
-                    </div>
-                  </div>
-                  <div class="photo-box">
-                    <div class="photo-box-label">
-                      <span>Foto Sumber</span>
-                    </div>
-                    <div class="photo-frame">
-                      <img src="${activeSource}" width="240" height="240" alt="Foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="field-label" style="margin-bottom:6px;">Galeri Cadangan</div>
-                  <div class="gallery-strip">
-                    ${item.gallery_urls.map((url, idx) => `
+                <div class="photo-dock">
+                  <div class="photo-stage">
+                    <div class="photo-box">
+                      <div class="photo-box-label">
+                        <span>Foto Studio</span>
+                        <span class="badge ${item.studio_mode === 'use_original' ? '' : 'badge-success'}" style="padding:1px 6px; font-size:0.7rem;">
+                          ${item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        class="gallery-thumb ${item.selected_photo_index === idx ? 'is-selected' : ''}"
-                        data-action="open-regen-idx"
+                        class="photo-zoom-btn"
+                        data-action="zoom-final"
                         data-item="${item.id}"
-                        data-idx="${idx}"
-                        aria-label="Gunakan galeri ${idx + 1} untuk regenerate studio">
-                        <img src="${url}" width="58" height="58" alt="" />
-                        <span class="gallery-score-tag">${item.gallery_scores[idx] ?? '-'}</span>
+                        aria-label="Perbesar perbandingan foto ${escapeHtml(item.copy_draft.nama_final)}">
+                        <div class="photo-frame">
+                          <img src="${studioPhoto}" width="136" height="136" alt="Hasil foto studio ${escapeHtml(item.copy_draft.nama_final)}" />
+                        </div>
                       </button>
-                    `).join('')}
+                    </div>
+                    <div class="photo-box">
+                      <div class="photo-box-label">
+                        <span>Foto Sumber</span>
+                      </div>
+                      <button
+                        type="button"
+                        class="photo-zoom-btn"
+                        data-action="zoom-final"
+                        data-item="${item.id}"
+                        aria-label="Perbesar perbandingan foto ${escapeHtml(item.copy_draft.nama_final)}">
+                        <div class="photo-frame">
+                          <img src="${activeSource}" width="136" height="136" alt="Foto sumber ${escapeHtml(item.copy_draft.nama_final)}" />
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="photo-meta-side">
+                    <div>
+                      <div class="field-label" style="margin-bottom:6px;">Galeri Cadangan</div>
+                      <div class="gallery-strip">
+                        ${item.gallery_urls.map((url, idx) => `
+                          <button
+                            type="button"
+                            class="gallery-thumb ${item.selected_photo_index === idx ? 'is-selected' : ''}"
+                            data-action="open-regen-idx"
+                            data-item="${item.id}"
+                            data-idx="${idx}"
+                            aria-label="Gunakan galeri ${idx + 1} untuk regenerate studio">
+                            <img src="${url}" width="48" height="48" alt="" />
+                            <span class="gallery-score-tag">${item.gallery_scores[idx] ?? '-'}</span>
+                          </button>
+                        `).join('')}
+                      </div>
+                    </div>
+
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <button class="btn btn-sm" type="button" data-action="zoom-final" data-item="${item.id}">
+                        Bandingkan Besar
+                      </button>
+                      <button class="btn btn-sm" type="button" data-action="open-regen" data-item="${item.id}">
+                        Ganti Foto &amp; Regenerate Studio
+                      </button>
+                    </div>
                   </div>
                 </div>
-
-                <button class="btn btn-sm" type="button" data-action="open-regen" data-item="${item.id}">
-                  Ganti Foto &amp; Regenerate Studio
-                </button>
               </div>
 
               <div class="item-body">
@@ -2633,6 +2829,23 @@
         }).join('');
 
         // Wire Final Review controls
+        list.querySelectorAll('[data-action="zoom-final"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const item = batch.items.find(i => i.id === btn.dataset.item);
+            if (!item) return;
+            const activeSource = getActiveSourcePhoto(item);
+            const studioPhoto = item.studio_mode === 'use_original' ? activeSource : (item.clean_photo_url || activeSource);
+            openZoomModal(
+              item.copy_draft.nama_final,
+              [
+                { label: 'Foto Studio', badge: item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs', src: studioPhoto },
+                { label: 'Foto Sumber', badge: item.selected_photo_source, src: activeSource }
+              ],
+              btn
+            );
+          });
+        });
+
         list.querySelectorAll('[data-action="toggle-fin-include"]').forEach((chk) => {
           chk.addEventListener('change', () => {
             const item = batch.items.find(i => i.id === chk.dataset.item);
@@ -2666,6 +2879,41 @@
           notify(`Berhasil menerbitkan ${includedItems.length} produk ke katalog (usp_approved=true) & brand ${batch.brand_name}.`);
         });
       }
+
+      // =========================================================================
+      // Lightbox Photo Zoom Modal (Click-to-Zoom)
+      // =========================================================================
+      let zoomTriggerEl = null;
+      const zoomOverlay = document.getElementById('zoomModalOverlay');
+
+      function openZoomModal(title, frames, triggerEl) {
+        zoomTriggerEl = triggerEl || null;
+        document.getElementById('zoomModalTitle').textContent = title || 'Perbesaran Foto Produk';
+        const body = document.getElementById('zoomModalBody');
+        body.innerHTML = (frames || []).map((f) => `
+          <div class="photo-box">
+            <div class="photo-box-label">
+              <span>${escapeHtml(f.label)}</span>
+              ${f.badge ? `<span class="mono">${escapeHtml(f.badge)}</span>` : ''}
+            </div>
+            <div class="photo-frame">
+              <img src="${f.src}" width="320" height="320" alt="${escapeHtml(f.label)}" />
+            </div>
+          </div>
+        `).join('');
+        zoomOverlay.classList.add('is-open');
+        document.getElementById('closeZoomModalBtn').focus();
+      }
+
+      function closeZoomModal() {
+        zoomOverlay.classList.remove('is-open');
+        if (zoomTriggerEl) zoomTriggerEl.focus();
+      }
+
+      document.getElementById('closeZoomModalBtn').addEventListener('click', closeZoomModal);
+      zoomOverlay.addEventListener('click', (e) => {
+        if (e.target === zoomOverlay) closeZoomModal();
+      });
 
       // =========================================================================
       // Regenerate Studio Modal

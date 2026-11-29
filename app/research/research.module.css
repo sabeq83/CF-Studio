@@ -1,3 +1,47 @@
+.researchLayout {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.researchLayout .researchMain {
+  height: auto;
+  min-height: 100dvh;
+  overflow-y: visible;
+}
+
+.jumpNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.jumpLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.jumpLink:hover {
+  background: var(--surface-interactive);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.jumpLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .stack {
   display: flex;
   flex-direction: column;
@@ -12,6 +56,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  scroll-margin-top: 20px;
 }
 
 .sectionHead {
@@ -99,9 +144,49 @@
 }
 
 .textarea {
-  min-height: 92px;
+  min-height: 72px;
   resize: vertical;
   line-height: 1.45;
+}
+
+.advancedBox {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  padding: 10px 14px;
+}
+
+.advancedSummary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.advancedSummary::-webkit-details-marker {
+  display: none;
+}
+
+.advancedSummary::after {
+  content: 'Buka';
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.advancedBox[open] .advancedSummary::after {
+  content: 'Tutup';
+}
+
+.advancedSummary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .mono {
@@ -253,6 +338,12 @@
   border-color: var(--action-primary-hover);
 }
 
+.btnSm {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+
 .btnWarning {
   background: var(--status-warning-soft);
   border-color: var(--status-warning);
@@ -379,6 +470,7 @@
   padding: 10px 12px;
   max-height: 180px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--text-secondary);
@@ -447,34 +539,78 @@
   opacity: 0.62;
 }
 
+.photoDock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+}
+
 .photoStage {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 240px));
-  gap: 12px;
+  grid-template-columns: repeat(2, 136px);
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .photoStageSingle {
-  grid-template-columns: minmax(0, 260px);
+  display: grid;
+  grid-template-columns: 128px;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.photoMetaSide {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.photoZoomBtn {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: block;
+  cursor: zoom-in;
+}
+
+.photoZoomBtn:focus-visible,
+.galleryThumb:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.lightboxGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
 }
 
 .photoBox {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  padding: 8px;
+  background: var(--surface);
+  padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .photoBoxLabel {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--text-secondary);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .photoFrame {
@@ -503,8 +639,8 @@
 }
 
 .galleryThumb {
-  width: 58px;
-  height: 58px;
+  width: 48px;
+  height: 48px;
   padding: 2px;
   border-radius: var(--radius-xs);
   border: 2px solid var(--border-subtle);
@@ -668,12 +804,18 @@
   }
 
   .photoStage {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .photoStageSingle {
+    grid-template-columns: 140px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
+  .jumpLink,
   .progressFill {
     transition: none;
   }

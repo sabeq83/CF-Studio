@@ -58,6 +58,11 @@ export default function ProductResearchPage() {
     error: ''
   });
   const [showGuide, setShowGuide] = useState(false);
+  const [showBridgeEditor, setShowBridgeEditor] = useState(false);
+  const [createCollapsed, setCreateCollapsed] = useState(false);
+  const [showIdleMonitor, setShowIdleMonitor] = useState(false);
+  const [zoomModal, setZoomModal] = useState(null);
+  const zoomTriggerRef = useRef(null);
 
   // 2. Tenant, Brand & Create Batch form state
   const [tenants, setTenants] = useState([]);
@@ -117,6 +122,31 @@ export default function ProductResearchPage() {
     toastTimerRef.current = setTimeout(() => setToastMsg(''), 4000);
   }, []);
 
+  const openZoomModal = useCallback((title, frames, triggerEl = null) => {
+    zoomTriggerRef.current = triggerEl;
+    setZoomModal({ title, frames });
+  }, []);
+
+  const closeZoomModal = useCallback(() => {
+    setZoomModal(null);
+    if (zoomTriggerRef.current && typeof zoomTriggerRef.current.focus === 'function') {
+      zoomTriggerRef.current.focus();
+    }
+    zoomTriggerRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!zoomModal && !regenModalItem) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (zoomModal) closeZoomModal();
+        else if (regenModalItem) setRegenModalItem(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomModal, regenModalItem, closeZoomModal]);
+
   // Load saved Extension ID
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -142,6 +172,7 @@ export default function ProductResearchPage() {
         activeBatchId: res.activeBatchId || null,
         error: ''
       });
+      setShowBridgeEditor(false);
       if (!silent) notify(`Terhubung ke CF_Extension_v2 v${res.version || '2.0.0'}.`);
       return res;
     } catch (err) {
@@ -561,31 +592,52 @@ export default function ProductResearchPage() {
   }, [jobCounts]);
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${styles.researchLayout}`}>
       <Sidebar />
-      <main className="main-content">
+      <main className={`main-content ${styles.researchMain}`}>
         <div className="page-container">
           <div className="page-header">
             <h2>Product Research</h2>
             <p>Orkestrasi batch riset Tokopedia dan Shopee lewat bridge ekstensi Chrome v2</p>
           </div>
 
+          <nav className={styles.jumpNav} aria-label="Loncat ke seksi">
+            <a className={styles.jumpLink} href="#sec-bridge">1. Koneksi Ekstensi</a>
+            <a className={styles.jumpLink} href="#sec-create">2. Buat Batch</a>
+            <a className={styles.jumpLink} href="#sec-monitor">3. Monitor Live</a>
+            <a className={styles.jumpLink} href="#sec-review">4. Review Batch ({batches.length})</a>
+          </nav>
+
           <div className={styles.stack}>
-            {/* 1. Header Koneksi Ekstensi */}
-            <section className={styles.card} aria-labelledby="bridgeHeading">
+            {/* 1. Header Koneksi Ekstensi (ringkas otomatis saat sudah terhubung) */}
+            <section id="sec-bridge" className={styles.card} aria-labelledby="bridgeHeading">
               <div className={styles.sectionHead}>
                 <div>
                   <h3 id="bridgeHeading" className={styles.sectionTitle}>1. Koneksi Ekstensi CF_Extension_v2</h3>
-                  <p className={styles.sectionDesc}>Browser Chrome bertindak sebagai worker scraping memakai sesi login Tokopedia dan Shopee Anda.</p>
+                  <p className={styles.sectionDesc}>
+                    {extState.connected
+                      ? `Worker scraping memakai sesi login Tokopedia dan Shopee Anda (ID: ${extensionId ? `${extensionId.slice(0, 12)}...` : '-'}).`
+                      : 'Tempel Extension ID Chrome dari chrome://extensions lalu klik Uji Koneksi (Ping).'}
+                  </p>
                 </div>
                 <div className={styles.bridgeActions}>
                   <span className={`${styles.badge} ${extState.connected ? styles.badgeSuccess : styles.badgeDanger}`}>
                     <span className={styles.statusDot} aria-hidden="true" />
                     {extState.connected ? `Terhubung v${extState.version || '2.0.0'}` : 'Tidak terhubung'}
                   </span>
+                  {extState.connected && (
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnSm}`}
+                      aria-expanded={showBridgeEditor}
+                      onClick={() => setShowBridgeEditor(v => !v)}
+                    >
+                      {showBridgeEditor ? 'Tutup Ubah ID' : 'Ubah ID'}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className={styles.btn}
+                    className={`${styles.btn} ${styles.btnSm}`}
                     aria-expanded={showGuide}
                     onClick={() => setShowGuide(v => !v)}
                   >
@@ -594,31 +646,33 @@ export default function ProductResearchPage() {
                 </div>
               </div>
 
-              <div className={styles.bridgeControls}>
-                <div className={styles.field}>
-                  <label htmlFor="extIdInput" className={styles.fieldLabel}>Extension ID Chrome</label>
-                  <input
-                    id="extIdInput"
-                    className={`${styles.input} ${styles.mono}`}
-                    type="text"
-                    value={extensionId}
-                    onChange={(e) => setExtensionId(e.target.value)}
-                    placeholder="Tempel Extension ID dari chrome://extensions"
-                  />
+              {(!extState.connected || showBridgeEditor) && (
+                <div className={styles.bridgeControls}>
+                  <div className={styles.field}>
+                    <label htmlFor="extIdInput" className={styles.fieldLabel}>Extension ID Chrome</label>
+                    <input
+                      id="extIdInput"
+                      className={`${styles.input} ${styles.mono}`}
+                      type="text"
+                      value={extensionId}
+                      onChange={(e) => setExtensionId(e.target.value)}
+                      placeholder="Tempel Extension ID dari chrome://extensions"
+                    />
+                  </div>
+                  <div className={styles.bridgeActions}>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnPrimary}`}
+                      onClick={() => pingExtension(extensionId, false)}
+                    >
+                      Uji Koneksi (Ping)
+                    </button>
+                    {extState.error && !extState.connected && (
+                      <span className={styles.badge}>{extState.error}</span>
+                    )}
+                  </div>
                 </div>
-                <div className={styles.bridgeActions}>
-                  <button
-                    type="button"
-                    className={`${styles.btn} ${styles.btnPrimary}`}
-                    onClick={() => pingExtension(extensionId, false)}
-                  >
-                    Uji Koneksi (Ping)
-                  </button>
-                  {extState.error && !extState.connected && (
-                    <span className={styles.badge}>{extState.error}</span>
-                  )}
-                </div>
-              </div>
+              )}
 
               {showGuide && (
                 <div className={styles.bridgeGuide}>
@@ -627,42 +681,34 @@ export default function ProductResearchPage() {
                     <li>Buka <span className={styles.mono}>chrome://extensions</span> dan aktifkan Developer mode.</li>
                     <li>Klik Load unpacked lalu pilih folder <span className={styles.mono}>CF_Extension_v2/extension</span>.</li>
                     <li>Salin Extension ID yang muncul dan simpan pada kolom Extension ID Chrome di atas.</li>
-                    <li>Jika domain CF Studio bukan localhost atau *.contentflow.id, daftarkan origin web di pengaturan Bridge ekstensi.</li>
+                    <li>Jika domain CF Studio berada di luar origin default ekstensi, tambahkan origin web tersebut di pengaturan Bridge ekstensi.</li>
                   </ol>
                 </div>
               )}
             </section>
 
             {/* 2. Form Buat Batch */}
-            <section className={styles.card} aria-labelledby="createBatchHeading">
+            <section id="sec-create" className={styles.card} aria-labelledby="createBatchHeading">
               <div className={styles.sectionHead}>
                 <div>
                   <h3 id="createBatchHeading" className={styles.sectionTitle}>2. Buat Batch Riset</h3>
-                  <p className={styles.sectionDesc}>Pilih tenant, brand tujuan, mode eksekusi, dan unggah file CSV.</p>
+                  <p className={styles.sectionDesc}>Pilih brand tujuan, mode eksekusi, dan unggah file CSV.</p>
                 </div>
-                <span className={styles.badge}>Copy AI: Gemini Key Pool Tenant</span>
+                <div className={styles.bridgeActions}>
+                  <span className={styles.badge}>Copy AI: Gemini Key Pool Tenant</span>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSm}`}
+                    aria-expanded={!createCollapsed}
+                    onClick={() => setCreateCollapsed(v => !v)}
+                  >
+                    {createCollapsed ? 'Tampilkan Form' : 'Ciutkan Form'}
+                  </button>
+                </div>
               </div>
 
+              {!createCollapsed && (
               <form onSubmit={handleStartBatch} className={styles.formVertical}>
-                <div className={styles.field}>
-                  <label htmlFor="tenantSelect" className={styles.fieldLabel}>Tenant Aktif</label>
-                  <select
-                    id="tenantSelect"
-                    className={styles.select}
-                    value={activeTenantId}
-                    onChange={(e) => setActiveTenantId(e.target.value)}
-                    disabled
-                  >
-                    {tenants.length === 0 ? (
-                      <option value="">Memuat tenant aktif...</option>
-                    ) : (
-                      tenants.map(t => (
-                        <option key={t.id} value={t.id}>{t.name || t.id}</option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
                 <div className={styles.field}>
                   <label htmlFor="brandSelect" className={styles.fieldLabel}>Brand Tujuan (Opsional)</label>
                   <select
@@ -810,115 +856,143 @@ export default function ProductResearchPage() {
                   </select>
                 </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="limitInput" className={styles.fieldLabel}>Limit Produk per Kata Kunci</label>
-                  <input
-                    id="limitInput"
-                    type="number"
-                    min="1"
-                    max="50"
-                    className={styles.input}
-                    value={limit}
-                    onChange={(e) => setLimit(Number(e.target.value) || 1)}
-                  />
-                </div>
+                <details className={styles.advancedBox}>
+                  <summary className={styles.advancedSummary}>
+                    <span>
+                      Pengaturan Lanjutan Marketplace &amp; Shopee (Limit {limit}, Jeda {delaySeconds}d, Urutan {sort})
+                    </span>
+                  </summary>
+                  <div className={styles.formVertical} style={{ marginTop: 12 }}>
+                    <div className={styles.field}>
+                      <label htmlFor="tenantSelect" className={styles.fieldLabel}>Tenant Aktif</label>
+                      <select
+                        id="tenantSelect"
+                        className={styles.select}
+                        value={activeTenantId}
+                        onChange={(e) => setActiveTenantId(e.target.value)}
+                        disabled
+                      >
+                        {tenants.length === 0 ? (
+                          <option value="">Memuat tenant aktif...</option>
+                        ) : (
+                          tenants.map(t => (
+                            <option key={t.id} value={t.id}>{t.name || t.id}</option>
+                          ))
+                        )}
+                      </select>
+                    </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="delayInput" className={styles.fieldLabel}>Jeda Antar Halaman (5-120 detik)</label>
-                  <input
-                    id="delayInput"
-                    type="number"
-                    min="5"
-                    max="120"
-                    className={styles.input}
-                    value={delaySeconds}
-                    onChange={(e) => setDelaySeconds(Number(e.target.value) || 5)}
-                  />
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="limitInput" className={styles.fieldLabel}>Limit Produk per Kata Kunci</label>
+                      <input
+                        id="limitInput"
+                        type="number"
+                        min="1"
+                        max="50"
+                        className={styles.input}
+                        value={limit}
+                        onChange={(e) => setLimit(Number(e.target.value) || 1)}
+                      />
+                    </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="shopeeSortSelect" className={styles.fieldLabel}>Urutan Shopee</label>
-                  <select
-                    id="shopeeSortSelect"
-                    className={styles.select}
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                  >
-                    <option value="terlaris">Terlaris</option>
-                    <option value="terkait">Terkait</option>
-                    <option value="komisi">Komisi Tertinggi</option>
-                  </select>
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="delayInput" className={styles.fieldLabel}>Jeda Antar Halaman (5-120 detik)</label>
+                      <input
+                        id="delayInput"
+                        type="number"
+                        min="5"
+                        max="120"
+                        className={styles.input}
+                        value={delaySeconds}
+                        onChange={(e) => setDelaySeconds(Number(e.target.value) || 5)}
+                      />
+                    </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="sellerTypeSelect" className={styles.fieldLabel}>Tipe Penjual Shopee</label>
-                  <select
-                    id="sellerTypeSelect"
-                    className={styles.select}
-                    value={sellerType}
-                    onChange={(e) => setSellerType(e.target.value)}
-                  >
-                    <option value="all">Semua Penjual</option>
-                    <option value="mall">Shopee Mall</option>
-                    <option value="star_plus">Star+ &amp; Mall</option>
-                    <option value="star">Star</option>
-                    <option value="premium">Shopee Premium</option>
-                  </select>
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="shopeeSortSelect" className={styles.fieldLabel}>Urutan Shopee</label>
+                      <select
+                        id="shopeeSortSelect"
+                        className={styles.select}
+                        value={sort}
+                        onChange={(e) => setSort(e.target.value)}
+                      >
+                        <option value="terlaris">Terlaris</option>
+                        <option value="terkait">Terkait</option>
+                        <option value="komisi">Komisi Tertinggi</option>
+                      </select>
+                    </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="tag1Input" className={styles.fieldLabel}>Tag 1 Affiliate</label>
-                  <input
-                    id="tag1Input"
-                    type="text"
-                    className={styles.input}
-                    value={tag1}
-                    onChange={(e) => setTag1(e.target.value)}
-                    placeholder="Contoh: NutriBake"
-                  />
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="sellerTypeSelect" className={styles.fieldLabel}>Tipe Penjual Shopee</label>
+                      <select
+                        id="sellerTypeSelect"
+                        className={styles.select}
+                        value={sellerType}
+                        onChange={(e) => setSellerType(e.target.value)}
+                      >
+                        <option value="all">Semua Penjual</option>
+                        <option value="mall">Shopee Mall</option>
+                        <option value="star_plus">Star+ &amp; Mall</option>
+                        <option value="star">Star</option>
+                        <option value="premium">Shopee Premium</option>
+                      </select>
+                    </div>
 
-                <div className={styles.field}>
-                  <label htmlFor="batchNameInput" className={styles.fieldLabel}>Nama Batch (Opsional)</label>
-                  <input
-                    id="batchNameInput"
-                    type="text"
-                    className={styles.input}
-                    value={batchName}
-                    onChange={(e) => setBatchName(e.target.value)}
-                    placeholder="Contoh: Riset Peralatan Dapur"
-                  />
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="tag1Input" className={styles.fieldLabel}>Tag 1 Affiliate</label>
+                      <input
+                        id="tag1Input"
+                        type="text"
+                        className={styles.input}
+                        value={tag1}
+                        onChange={(e) => setTag1(e.target.value)}
+                        placeholder="Contoh: NutriBake"
+                      />
+                    </div>
 
-                <div className={styles.checkboxRow}>
-                  <label htmlFor="extraCommCheck" className={styles.checkLabel}>
-                    <input
-                      id="extraCommCheck"
-                      type="checkbox"
-                      checked={extraCommission}
-                      onChange={(e) => setExtraCommission(e.target.checked)}
-                    />
-                    <span>Komisi XTRA Shopee</span>
-                  </label>
-                  <label htmlFor="affiliateLinkCheck" className={styles.checkLabel}>
-                    <input
-                      id="affiliateLinkCheck"
-                      type="checkbox"
-                      checked={createAffiliateLink}
-                      onChange={(e) => setCreateAffiliateLink(e.target.checked)}
-                    />
-                    <span>Buat link affiliate</span>
-                  </label>
-                  <label htmlFor="aiCopyCheck" className={styles.checkLabel}>
-                    <input
-                      id="aiCopyCheck"
-                      type="checkbox"
-                      checked={aiCopy}
-                      onChange={(e) => setAiCopy(e.target.checked)}
-                    />
-                    <span>Pemilih AI &amp; Copywriter Gemini</span>
-                  </label>
-                </div>
+                    <div className={styles.field}>
+                      <label htmlFor="batchNameInput" className={styles.fieldLabel}>Nama Batch (Opsional)</label>
+                      <input
+                        id="batchNameInput"
+                        type="text"
+                        className={styles.input}
+                        value={batchName}
+                        onChange={(e) => setBatchName(e.target.value)}
+                        placeholder="Contoh: Riset Peralatan Dapur"
+                      />
+                    </div>
+
+                    <div className={styles.checkboxRow}>
+                      <label htmlFor="extraCommCheck" className={styles.checkLabel}>
+                        <input
+                          id="extraCommCheck"
+                          type="checkbox"
+                          checked={extraCommission}
+                          onChange={(e) => setExtraCommission(e.target.checked)}
+                        />
+                        <span>Komisi XTRA Shopee</span>
+                      </label>
+                      <label htmlFor="affiliateLinkCheck" className={styles.checkLabel}>
+                        <input
+                          id="affiliateLinkCheck"
+                          type="checkbox"
+                          checked={createAffiliateLink}
+                          onChange={(e) => setCreateAffiliateLink(e.target.checked)}
+                        />
+                        <span>Buat link affiliate</span>
+                      </label>
+                      <label htmlFor="aiCopyCheck" className={styles.checkLabel}>
+                        <input
+                          id="aiCopyCheck"
+                          type="checkbox"
+                          checked={aiCopy}
+                          onChange={(e) => setAiCopy(e.target.checked)}
+                        />
+                        <span>Pemilih AI &amp; Copywriter Gemini</span>
+                      </label>
+                    </div>
+                  </div>
+                </details>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
@@ -930,10 +1004,11 @@ export default function ProductResearchPage() {
                   </button>
                 </div>
               </form>
+              )}
             </section>
 
             {/* 3. Monitor Progres Live & Penanganan Captcha */}
-            <section className={styles.card} aria-labelledby="monitorHeading">
+            <section id="sec-monitor" className={styles.card} aria-labelledby="monitorHeading">
               <div className={styles.sectionHead}>
                 <div>
                   <h3 id="monitorHeading" className={styles.sectionTitle}>3. Monitor Progres Live</h3>
@@ -943,74 +1018,90 @@ export default function ProductResearchPage() {
                       : 'Belum ada job scrape aktif di ekstensi.'}
                   </p>
                 </div>
-                <span className={`${styles.badge} ${extJob?.status === 'attention' ? styles.badgeWarning : (extJob?.status === 'done' ? styles.badgeSuccess : styles.badgeInfo)}`}>
-                  <span className={styles.statusDot} aria-hidden="true" />
-                  {extJob?.status || 'idle'}
-                </span>
+                <div className={styles.bridgeActions}>
+                  <span className={`${styles.badge} ${extJob?.status === 'attention' ? styles.badgeWarning : (extJob?.status === 'done' ? styles.badgeSuccess : styles.badgeInfo)}`}>
+                    <span className={styles.statusDot} aria-hidden="true" />
+                    {extJob?.status || 'idle'}
+                  </span>
+                  {!extJob && (
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnSm}`}
+                      aria-expanded={showIdleMonitor}
+                      onClick={() => setShowIdleMonitor(v => !v)}
+                    >
+                      {showIdleMonitor ? 'Ringkaskan Monitor' : 'Tampilkan Panel Kontrol'}
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {extJob?.status === 'attention' && (
-                <div className={styles.attentionBox} role="alert">
-                  <h3>{extJob.attentionReason || 'Ekstensi memerlukan tindakan pengguna'}</h3>
-                  <p>Selesaikan verifikasi captcha atau login pada tab kerja Chrome, lalu klik Lanjutkan.</p>
+              {(extJob || showIdleMonitor) && (
+                <>
+                  {extJob?.status === 'attention' && (
+                    <div className={styles.attentionBox} role="alert">
+                      <h3>{extJob.attentionReason || 'Ekstensi memerlukan tindakan pengguna'}</h3>
+                      <p>Selesaikan verifikasi captcha atau login pada tab kerja Chrome, lalu klik Lanjutkan.</p>
+                      <div className={styles.bridgeActions}>
+                        <button type="button" className={`${styles.btn} ${styles.btnWarning}`} onClick={() => sendJobAction('focusTab')}>
+                          Buka Tab Kerja
+                        </button>
+                        <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => sendJobAction('resume')}>
+                          Lanjutkan
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                      <span>Fase: {extJob?.phase || '-'}</span>
+                      <span className={styles.mono}>{progressPct}%</span>
+                    </div>
+                    <div className={styles.progressTrack} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+                      <div className={styles.progressFill} style={{ width: `${progressPct}%` }} />
+                    </div>
+                  </div>
+
+                  <div className={styles.monitorStats}>
+                    <div className={styles.statCell}><span>Total</span><strong>{jobCounts.total}</strong></div>
+                    <div className={styles.statCell}><span>Selesai</span><strong>{jobCounts.complete}</strong></div>
+                    <div className={styles.statCell}><span>Parsial</span><strong>{jobCounts.partial}</strong></div>
+                    <div className={styles.statCell}><span>Gagal</span><strong>{jobCounts.failed}</strong></div>
+                    <div className={styles.statCell}><span>Pending Sync</span><strong>{jobCounts.pendingSync}</strong></div>
+                  </div>
+
                   <div className={styles.bridgeActions}>
-                    <button type="button" className={`${styles.btn} ${styles.btnWarning}`} onClick={() => sendJobAction('focusTab')}>
-                      Buka Tab Kerja
+                    <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('pause')}>
+                      Jeda
                     </button>
-                    <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => sendJobAction('resume')}>
+                    <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('resume')}>
                       Lanjutkan
                     </button>
+                    <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('retryPage')}>
+                      Ulangi Halaman
+                    </button>
+                    <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('skip', { reason: 'Dilewati dari CF Studio' })}>
+                      Lewati
+                    </button>
+                    <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('retrySync')}>
+                      Sinkron Ulang
+                    </button>
                   </div>
-                </div>
-              )}
 
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  <span>Fase: {extJob?.phase || '-'}</span>
-                  <span className={styles.mono}>{progressPct}%</span>
-                </div>
-                <div className={styles.progressTrack} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
-                  <div className={styles.progressFill} style={{ width: `${progressPct}%` }} />
-                </div>
-              </div>
-
-              <div className={styles.monitorStats}>
-                <div className={styles.statCell}><span>Total</span><strong>{jobCounts.total}</strong></div>
-                <div className={styles.statCell}><span>Selesai</span><strong>{jobCounts.complete}</strong></div>
-                <div className={styles.statCell}><span>Parsial</span><strong>{jobCounts.partial}</strong></div>
-                <div className={styles.statCell}><span>Gagal</span><strong>{jobCounts.failed}</strong></div>
-                <div className={styles.statCell}><span>Pending Sync</span><strong>{jobCounts.pendingSync}</strong></div>
-              </div>
-
-              <div className={styles.bridgeActions}>
-                <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('pause')}>
-                  Jeda
-                </button>
-                <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('resume')}>
-                  Lanjutkan
-                </button>
-                <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('retryPage')}>
-                  Ulangi Halaman
-                </button>
-                <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('skip', { reason: 'Dilewati dari CF Studio' })}>
-                  Lewati
-                </button>
-                <button type="button" className={styles.btn} disabled={!extJob} onClick={() => sendJobAction('retrySync')}>
-                  Sinkron Ulang
-                </button>
-              </div>
-
-              {Array.isArray(extJob?.logs) && extJob.logs.length > 0 && (
-                <div className={styles.logList} aria-label="Log worker ekstensi">
-                  {extJob.logs.slice(-25).map((log, i) => (
-                    <div key={i}>{typeof log === 'string' ? log : `[${log.time || ''}] ${log.text || JSON.stringify(log)}`}</div>
-                  ))}
-                </div>
+                  {Array.isArray(extJob?.logs) && extJob.logs.length > 0 && (
+                    <div className={styles.logList} aria-label="Log worker ekstensi">
+                      {extJob.logs.slice(-25).map((log, i) => (
+                        <div key={i}>{typeof log === 'string' ? log : `[${log.time || ''}] ${log.text || JSON.stringify(log)}`}</div>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </section>
 
             {/* 4. Layar Review (Pre-Studio Gate & Review Akhir) */}
-            <section className={styles.card} aria-labelledby="reviewHeading">
+            <section id="sec-review" className={styles.card} aria-labelledby="reviewHeading">
               <div className={styles.sectionHead}>
                 <div>
                   <h3 id="reviewHeading" className={styles.sectionTitle}>4. Layar Review Batch</h3>
@@ -1104,71 +1195,93 @@ export default function ProductResearchPage() {
 
                       return (
                         <article key={item.id} className={`${styles.itemCard} ${!item.included ? styles.itemCardExcluded : ''}`}>
-                          <div className={styles.photoStageSingle}>
-                            <div className={styles.photoBox}>
-                              <div className={styles.photoBoxLabel}>
-                                <span>Foto Sumber Aktif</span>
-                                <span className={styles.mono}>{item.selected_photo_source}</span>
-                              </div>
-                              <div className={styles.photoFrame}>
+                          <div className={styles.photoDock}>
+                            <div className={styles.photoStageSingle}>
+                              <div className={styles.photoBox}>
+                                <div className={styles.photoBoxLabel}>
+                                  <span>Foto Sumber</span>
+                                  <span className={styles.mono}>{item.selected_photo_source}</span>
+                                </div>
                                 {activePhoto ? (
-                                  <img src={activePhoto} width={260} height={260} alt={title} />
+                                  <button
+                                    type="button"
+                                    className={styles.photoZoomBtn}
+                                    aria-label={`Perbesar foto sumber ${title}`}
+                                    onClick={(e) => openZoomModal(title, [{ label: 'Foto Sumber Aktif', badge: item.selected_photo_source, src: activePhoto }], e.currentTarget)}
+                                  >
+                                    <div className={styles.photoFrame}>
+                                      <img src={activePhoto} width={128} height={128} alt={title} />
+                                    </div>
+                                  </button>
                                 ) : (
-                                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
+                                  <div className={styles.photoFrame}>
+                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
+                                  </div>
                                 )}
                               </div>
                             </div>
-                          </div>
 
-                          {gallery.length > 0 && (
-                            <div>
-                              <div className={styles.fieldLabel} style={{ marginBottom: 6 }}>Pilih dari Galeri Hasil Scrape</div>
-                              <div className={styles.galleryStrip}>
-                                {gallery.map((url, idx) => {
-                                  const selected = !item.uploaded_photo_url && item.selected_photo_index === idx;
-                                  return (
-                                    <button
-                                      key={idx}
-                                      type="button"
-                                      disabled={isBusy}
-                                      className={`${styles.galleryThumb} ${selected ? styles.galleryThumbSelected : ''}`}
-                                      aria-label={`Pilih foto galeri ${idx + 1}`}
-                                      onClick={() => handleUpdateItemPhotoMeta(item.id, { source: 'gallery', gallery_index: idx })}
-                                    >
-                                      <img src={url} width={58} height={58} alt="" />
-                                      <span className={styles.galleryScoreTag}>{scores[idx] ?? '-'}</span>
-                                    </button>
-                                  );
-                                })}
+                            <div className={styles.photoMetaSide}>
+                              {gallery.length > 0 && (
+                                <div>
+                                  <div className={styles.fieldLabel} style={{ marginBottom: 6 }}>Pilih dari Galeri Hasil Scrape</div>
+                                  <div className={styles.galleryStrip}>
+                                    {gallery.map((url, idx) => {
+                                      const selected = !item.uploaded_photo_url && item.selected_photo_index === idx;
+                                      return (
+                                        <button
+                                          key={idx}
+                                          type="button"
+                                          disabled={isBusy}
+                                          className={`${styles.galleryThumb} ${selected ? styles.galleryThumbSelected : ''}`}
+                                          aria-label={`Pilih foto galeri ${idx + 1}`}
+                                          onClick={() => handleUpdateItemPhotoMeta(item.id, { source: 'gallery', gallery_index: idx })}
+                                        >
+                                          <img src={url} width={48} height={48} alt="" />
+                                          <span className={styles.galleryScoreTag}>{scores[idx] ?? '-'}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className={styles.bridgeActions}>
+                                {activePhoto && (
+                                  <button
+                                    type="button"
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                    onClick={(e) => openZoomModal(title, [{ label: 'Foto Sumber Aktif', badge: item.selected_photo_source, src: activePhoto }], e.currentTarget)}
+                                  >
+                                    Perbesar Foto
+                                  </button>
+                                )}
+                                <label htmlFor={`upload_${item.id}`} className={`${styles.btn} ${styles.btnSm}`}>
+                                  Upload / Replace Foto
+                                </label>
+                                <input
+                                  id={`upload_${item.id}`}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  className={styles.srOnly}
+                                  disabled={isBusy}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) handleUploadItemPhoto(item.id, file);
+                                  }}
+                                />
+                                {item.uploaded_photo_url && (
+                                  <button
+                                    type="button"
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                    disabled={isBusy}
+                                    onClick={() => handleUpdateItemPhotoMeta(item.id, { source: 'scrape' })}
+                                  >
+                                    Reset ke Scrape
+                                  </button>
+                                )}
                               </div>
                             </div>
-                          )}
-
-                          <div className={styles.bridgeActions}>
-                            <label htmlFor={`upload_${item.id}`} className={styles.btn}>
-                              Upload / Replace Foto
-                            </label>
-                            <input
-                              id={`upload_${item.id}`}
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className={styles.srOnly}
-                              disabled={isBusy}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) handleUploadItemPhoto(item.id, file);
-                              }}
-                            />
-                            {item.uploaded_photo_url && (
-                              <button
-                                type="button"
-                                className={styles.btn}
-                                disabled={isBusy}
-                                onClick={() => handleUpdateItemPhotoMeta(item.id, { source: 'scrape' })}
-                              >
-                                Reset ke Scrape
-                              </button>
-                            )}
                           </div>
 
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1279,93 +1392,133 @@ export default function ProductResearchPage() {
 
                       return (
                         <article key={item.id} className={`${styles.itemCard} ${!item.included ? styles.itemCardExcluded : ''}`}>
-                          <div className={styles.photoStage}>
-                            <div className={styles.photoBox}>
-                              <div className={styles.photoBoxLabel}>
-                                <span>Foto Studio</span>
-                                <span className={styles.badge}>
-                                  {item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
-                                </span>
-                              </div>
-                              <div className={styles.photoFrame}>
+                          <div className={styles.photoDock}>
+                            <div className={styles.photoStage}>
+                              <div className={styles.photoBox}>
+                                <div className={styles.photoBoxLabel}>
+                                  <span>Foto Studio</span>
+                                  <span className={styles.badge}>
+                                    {item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
+                                  </span>
+                                </div>
                                 {studioUrl ? (
-                                  <img src={studioUrl} width={240} height={240} alt={edit.nama_final || 'Foto studio'} />
-                                ) : (
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
-                                )}
-                              </div>
-                            </div>
-                            <div className={styles.photoBox}>
-                              <div className={styles.photoBoxLabel}>
-                                <span>Foto Sumber</span>
-                              </div>
-                              <div className={styles.photoFrame}>
-                                {sourceUrl ? (
-                                  <img src={sourceUrl} width={240} height={240} alt={edit.nama_final || 'Foto sumber'} />
-                                ) : (
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {gallery.length > 0 && (
-                            <div>
-                              <div className={styles.fieldLabel} style={{ marginBottom: 6 }}>Galeri Cadangan</div>
-                              <div className={styles.galleryStrip}>
-                                {gallery.map((url, idx) => (
                                   <button
-                                    key={idx}
                                     type="button"
-                                    className={`${styles.galleryThumb} ${item.selected_photo_index === idx ? styles.galleryThumbSelected : ''}`}
-                                    aria-label={`Pilih galeri ${idx + 1} untuk regenerate`}
-                                    onClick={() => {
-                                      setRegenModalItem(item);
-                                      setRegenGalleryIdx(idx);
-                                      setRegenFile(null);
-                                      setRegenNote(item.studio_prompt_note || '');
-                                    }}
+                                    className={styles.photoZoomBtn}
+                                    aria-label={`Perbesar perbandingan foto ${edit.nama_final || 'produk'}`}
+                                    onClick={(e) => openZoomModal(edit.nama_final || 'Perbesaran Foto Produk', [
+                                      { label: 'Foto Studio', badge: item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs', src: studioUrl },
+                                      ...(sourceUrl ? [{ label: 'Foto Sumber', badge: item.selected_photo_source, src: sourceUrl }] : [])
+                                    ], e.currentTarget)}
                                   >
-                                    <img src={url} width={58} height={58} alt="" />
-                                    <span className={styles.galleryScoreTag}>{scores[idx] ?? '-'}</span>
+                                    <div className={styles.photoFrame}>
+                                      <img src={studioUrl} width={136} height={136} alt={edit.nama_final || 'Foto studio'} />
+                                    </div>
                                   </button>
-                                ))}
+                                ) : (
+                                  <div className={styles.photoFrame}>
+                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className={styles.photoBox}>
+                                <div className={styles.photoBoxLabel}>
+                                  <span>Foto Sumber</span>
+                                </div>
+                                {sourceUrl ? (
+                                  <button
+                                    type="button"
+                                    className={styles.photoZoomBtn}
+                                    aria-label={`Perbesar perbandingan foto ${edit.nama_final || 'produk'}`}
+                                    onClick={(e) => openZoomModal(edit.nama_final || 'Perbesaran Foto Produk', [
+                                      ...(studioUrl ? [{ label: 'Foto Studio', badge: item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs', src: studioUrl }] : []),
+                                      { label: 'Foto Sumber', badge: item.selected_photo_source, src: sourceUrl }
+                                    ], e.currentTarget)}
+                                  >
+                                    <div className={styles.photoFrame}>
+                                      <img src={sourceUrl} width={136} height={136} alt={edit.nama_final || 'Foto sumber'} />
+                                    </div>
+                                  </button>
+                                ) : (
+                                  <div className={styles.photoFrame}>
+                                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Belum ada foto</span>
+                                  </div>
+                                )}
                               </div>
                             </div>
-                          )}
 
-                          <div className={styles.bridgeActions}>
-                            <button
-                              type="button"
-                              className={styles.btn}
-                              onClick={() => {
-                                setRegenModalItem(item);
-                                setRegenGalleryIdx(item.selected_photo_index || 0);
-                                setRegenFile(null);
-                                setRegenNote(item.studio_prompt_note || '');
-                              }}
-                            >
-                              Ganti Foto &amp; Regenerate Studio
-                            </button>
-                            <label htmlFor={`fin_inc_${item.id}`} className={styles.checkLabel}>
-                              <input
-                                id={`fin_inc_${item.id}`}
-                                type="checkbox"
-                                checked={Boolean(item.included)}
-                                onChange={(e) => handleSaveInlineItem(item.id, { included: e.target.checked })}
-                              />
-                              <span>Publish item</span>
-                            </label>
-                            {item.affiliate_link && (
-                              <span className={`${styles.badge} ${styles.badgeInfo}`}>
-                                Affiliate: {item.affiliate_link}
-                              </span>
-                            )}
-                            {item.published_product_id && (
-                              <span className={`${styles.badge} ${styles.badgeSuccess}`}>
-                                Katalog ID: {item.published_product_id}
-                              </span>
-                            )}
+                            <div className={styles.photoMetaSide}>
+                              {gallery.length > 0 && (
+                                <div>
+                                  <div className={styles.fieldLabel} style={{ marginBottom: 6 }}>Galeri Cadangan</div>
+                                  <div className={styles.galleryStrip}>
+                                    {gallery.map((url, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        className={`${styles.galleryThumb} ${item.selected_photo_index === idx ? styles.galleryThumbSelected : ''}`}
+                                        aria-label={`Pilih galeri ${idx + 1} untuk regenerate`}
+                                        onClick={() => {
+                                          setRegenModalItem(item);
+                                          setRegenGalleryIdx(idx);
+                                          setRegenFile(null);
+                                          setRegenNote(item.studio_prompt_note || '');
+                                        }}
+                                      >
+                                        <img src={url} width={48} height={48} alt="" />
+                                        <span className={styles.galleryScoreTag}>{scores[idx] ?? '-'}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className={styles.bridgeActions}>
+                                {(studioUrl || sourceUrl) && (
+                                  <button
+                                    type="button"
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                    onClick={(e) => openZoomModal(edit.nama_final || 'Perbesaran Foto Produk', [
+                                      ...(studioUrl ? [{ label: 'Foto Studio', badge: item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs', src: studioUrl }] : []),
+                                      ...(sourceUrl ? [{ label: 'Foto Sumber', badge: item.selected_photo_source, src: sourceUrl }] : [])
+                                    ], e.currentTarget)}
+                                  >
+                                    Bandingkan Besar
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSm}`}
+                                  onClick={() => {
+                                    setRegenModalItem(item);
+                                    setRegenGalleryIdx(item.selected_photo_index || 0);
+                                    setRegenFile(null);
+                                    setRegenNote(item.studio_prompt_note || '');
+                                  }}
+                                >
+                                  Ganti Foto &amp; Regenerate Studio
+                                </button>
+                                <label htmlFor={`fin_inc_${item.id}`} className={styles.checkLabel}>
+                                  <input
+                                    id={`fin_inc_${item.id}`}
+                                    type="checkbox"
+                                    checked={Boolean(item.included)}
+                                    onChange={(e) => handleSaveInlineItem(item.id, { included: e.target.checked })}
+                                  />
+                                  <span>Publish item</span>
+                                </label>
+                                {item.affiliate_link && (
+                                  <span className={`${styles.badge} ${styles.badgeInfo}`}>
+                                    Affiliate: {item.affiliate_link}
+                                  </span>
+                                )}
+                                {item.published_product_id && (
+                                  <span className={`${styles.badge} ${styles.badgeSuccess}`}>
+                                    Katalog ID: {item.published_product_id}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
                           {warnings.map((w, idx) => (
@@ -1449,6 +1602,45 @@ export default function ProductResearchPage() {
         </div>
       </main>
 
+      {zoomModal && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="zoomModalTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeZoomModal();
+          }}
+        >
+          <div className={styles.modalDialog} style={{ maxWidth: 720 }}>
+            <div className={styles.modalHead}>
+              <h3 id="zoomModalTitle">{zoomModal.title || 'Perbesaran Foto Produk'}</h3>
+              <button
+                type="button"
+                className={`${styles.btn} ${styles.btnSm}`}
+                autoFocus
+                onClick={closeZoomModal}
+              >
+                Tutup
+              </button>
+            </div>
+            <div className={styles.lightboxGrid}>
+              {(zoomModal.frames || []).map((frame, i) => (
+                <div key={i} className={styles.photoBox}>
+                  <div className={styles.photoBoxLabel}>
+                    <span>{frame.label}</span>
+                    {frame.badge && <span className={styles.mono}>{frame.badge}</span>}
+                  </div>
+                  <div className={styles.photoFrame}>
+                    <img src={frame.src} width={320} height={320} alt={frame.label} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {regenModalItem && (
         <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="regenModalTitle">
           <div className={styles.modalDialog}>
@@ -1473,7 +1665,7 @@ export default function ProductResearchPage() {
                         setRegenFile(null);
                       }}
                     >
-                      <img src={url} width={58} height={58} alt="" />
+                      <img src={url} width={48} height={48} alt="" />
                     </button>
                   ))}
                 </div>
