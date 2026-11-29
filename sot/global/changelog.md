@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.70.1 — Tool MCP Retry Non-Multiplier (cf_retry_pipeline_job) (29/11/2026)
+- Tambah tool MCP cf_retry_pipeline_job dengan auto-routing untuk cst_*/opc_*, ocj_*/opj_*, dan UUID antrean Auto Pipeline
+- Tambah endpoint POST /api/v2/pillar-campaigns/[id]/retry dengan smart_resume, proteksi vo_claim_blocked/vo_quality_blocked/creative_review, serta isolasi tenant pada item trigger
+- Tambah endpoint retry operator job dan pemulihan force RE campaign serta integrasi skill cf-recovery-monitor
+
 ## V2.70.0 — Mode Visual Only Placement & Kontrol VO Product Mention di Multiplier (28/11/2026)
 - Tambah bridging_mode visual_only_placement dengan kunci visual & reference_images di seluruh klip dan VO non-komersial
 - Tambah kontrol vo_product_mention (full, cta_only, none) lintas prompt builder, story curve, affiliate CTA, worker, & auto-repair TTS
