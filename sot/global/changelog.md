@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.73.0 — Product Research v2 & Bridge Ekstensi Chrome (30/11/2026)
+- Tambah halaman /research dan REST API bridge untuk CF_Extension_v2 (Manual Review Pre-Studio & Full Automatic)
+- Tambah layanan Copywriter Gemini bervalidasi ketat dan antrean foto katalog putih G-Labs/Studio dengan polling otomatis
+- Tambah photo dock ringkas, click-to-zoom lightbox, update item di tempat tanpa kedip, serta kartu menu /research
+
 ## V2.72.0 — Dashboard Statistik Produksi & Perbaikan Tanggal WIB (29/11/2026)
 - Ganti halaman /dashboard menjadi Statistik Produksi terpadu lintas engine (Pillar, Multiplier, Auto Pipeline, Recipe Labs, RE Campaign) berbasis waktu WIB
 - Tambah API GET /api/v2/dashboard/production-stats (JSON & export CSV) terisolasi tenant dan RBAC brand dengan penyamaran label Mesin Render Visual
