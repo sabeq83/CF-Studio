@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { withTenantContext } from '@/lib/auth';
 import { validateBrandEditorialDefaults } from '@/lib/brand-editorial-defaults';
 import { listBrandNotificationPreferencesByTenant } from '@/lib/brand-notification-service';
+import { normalizeTikTokCtaMode } from '@/lib/tiktok-caption-sanitizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,10 @@ export const POST = withTenantContext(async (req, _ctx, user) => {
       return NextResponse.json({ success: false, error: 'Brand Name dan Visual Signature wajib diisi.' }, { status: 400 });
     }
 
+    if (body.tiktok_cta_mode !== undefined && body.tiktok_cta_mode !== null && body.tiktok_cta_mode !== '' && !normalizeTikTokCtaMode(body.tiktok_cta_mode)) {
+      return NextResponse.json({ success: false, error: 'tiktok_cta_mode harus salah satu dari: none, organic_engagement, yellow_basket.' }, { status: 400 });
+    }
+
     const editorial = validateBrandEditorialDefaults(body);
     await createBrandProfile({
       id,
@@ -69,6 +74,7 @@ export const POST = withTenantContext(async (req, _ctx, user) => {
       brand_color: body.brand_color,
       brand_tagline: body.brand_tagline,
       default_cta_tiktok: body.default_cta_tiktok,
+      tiktok_cta_mode: normalizeTikTokCtaMode(body.tiktok_cta_mode) || null,
       default_cta_facebook: body.default_cta_facebook,
       default_cta_youtube: body.default_cta_youtube,
       safety_notice_text: body.safety_notice_text,

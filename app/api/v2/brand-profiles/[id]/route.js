@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getBrandProfile, updateBrandProfile, deleteBrandProfile } from '@/lib/db';
 import { withTenantContext } from '@/lib/auth';
 import { validateBrandEditorialDefaults } from '@/lib/brand-editorial-defaults';
+import { normalizeTikTokCtaMode } from '@/lib/tiktok-caption-sanitizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,9 +31,18 @@ export const PUT = withTenantContext(async (req, { params }, user) => {
     }
     const { id } = await params;
     const body = await req.json();
+    if (body.tiktok_cta_mode !== undefined && body.tiktok_cta_mode !== null && body.tiktok_cta_mode !== '' && !normalizeTikTokCtaMode(body.tiktok_cta_mode)) {
+      return NextResponse.json({ success: false, error: 'tiktok_cta_mode harus salah satu dari: none, organic_engagement, yellow_basket.' }, { status: 400 });
+    }
     const profile = await getBrandProfile(id);
     if (!profile) return NextResponse.json({ success: false, error: 'Brand Profile not found' }, { status: 404 });
-    const merged = { ...profile, ...body };
+    const merged = {
+      ...profile,
+      ...body,
+      ...(body.tiktok_cta_mode !== undefined
+        ? { tiktok_cta_mode: body.tiktok_cta_mode === '' || body.tiktok_cta_mode === null ? null : normalizeTikTokCtaMode(body.tiktok_cta_mode) }
+        : {})
+    };
     const editorial = validateBrandEditorialDefaults(merged);
     await updateBrandProfile(id, { ...merged, ...editorial });
     return NextResponse.json({ success: true, id, message: 'Brand Profile updated' });

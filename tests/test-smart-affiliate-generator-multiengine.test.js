@@ -147,7 +147,8 @@ console.log('\nTest 4: buildRecipeSocialPackage - Multi-Platform Output & Platfo
   // Platform specific mappings
   assert.strictEqual(pkg.platform_captions.facebook, pkg.caption_facebook, 'Facebook platform caption matches caption_facebook');
   assert.strictEqual(pkg.platform_captions.instagram, pkg.caption_bio, 'Instagram platform caption matches caption_bio');
-  assert.strictEqual(pkg.platform_captions.tiktok, pkg.caption_bio, 'TikTok platform caption matches caption_bio');
+  assert.strictEqual(pkg.platform_captions.tiktok, pkg.caption_tiktok, 'TikTok platform caption matches caption_tiktok (no bio CTA)');
+  assert.ok(!/\bbio\b/i.test(pkg.platform_captions.tiktok), 'TikTok platform caption must NOT contain bio CTA');
   assert.strictEqual(pkg.platform_captions.youtube_shorts, pkg.caption_bio, 'Shorts platform caption matches caption_bio');
 
   console.log('  ✅ Test 4 Passed: Recipe Social Package correctly maps platform captions.');

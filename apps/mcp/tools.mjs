@@ -206,6 +206,7 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     schedule_id: _scheduleId,
     generate_recipe,
     post_link_affiliate,
+    tiktok_cta_mode,
     blueprint_id,
     deconstruct_asset_id,
     product_id,
@@ -252,6 +253,7 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     ...(pipeline_config || {}),
     ...(generate_recipe !== undefined ? { generate_recipe } : {}),
     ...(post_link_affiliate !== undefined ? { post_link_affiliate } : {}),
+    ...(tiktok_cta_mode !== undefined ? { tiktok_cta_mode } : {}),
     ...(resolvedBlueprintId ? { blueprint_id: resolvedBlueprintId, deconstruct_asset_id: resolvedBlueprintId } : {}),
     ...(resolvedProductId ? { product_id: resolvedProductId, target_product_id: resolvedProductId } : {}),
     ...(selected_cep !== undefined ? { selected_cep } : {}),
@@ -467,6 +469,8 @@ async function dispatchPublishingWithLookup(request, args) {
       ...(fallbackCaption !== undefined ? { caption: fallbackCaption } : {}),
       ...(args.caption_facebook !== undefined ? { caption_facebook: args.caption_facebook } : {}),
       ...(args.caption_bio !== undefined ? { caption_bio: args.caption_bio } : {}),
+      ...(args.caption_tiktok !== undefined ? { caption_tiktok: args.caption_tiktok } : {}),
+      ...(args.tiktok_cta_mode !== undefined ? { tiktok_cta_mode: args.tiktok_cta_mode } : {}),
       ...(args.platform_captions ? { platform_captions: args.platform_captions } : {}),
       ...(args.platform_titles ? { platform_titles: args.platform_titles } : {})
     }
@@ -1207,6 +1211,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     enable_social_post: z.boolean().optional(),
     auto_sync_contentflow: z.boolean().optional(),
     post_link_affiliate: z.boolean().optional(),
+    tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional(),
     visual_identity_preset_id: z.string().max(100).optional(),
     audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
     no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
@@ -1390,6 +1395,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       vo_product_mention: z.enum(['full', 'cta_only', 'none']).optional(),
       product_aware_angle: z.boolean().optional(),
       post_link_affiliate: z.boolean().optional(),
+    tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional(),
       visual_identity_preset_id: z.string().max(100).optional(),
       category: z.string().max(100).optional(),
       selected_angle: z.union([z.record(z.any()), z.string().max(300), z.null()]).optional(),
@@ -1449,6 +1455,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     generate_recipe: z.boolean().optional(),
     recipe_detail_in_caption: z.boolean().optional(),
     post_link_affiliate: z.boolean().optional(),
+    tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional(),
     blueprint_id: z.string().max(100).optional(),
     deconstruct_asset_id: z.string().max(100).optional(),
     bridging_mode: z.enum(['select_existing', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
@@ -2253,6 +2260,8 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       caption: z.string().max(5000).optional(),
       caption_facebook: z.string().max(5000).optional(),
       caption_bio: z.string().max(5000).optional(),
+      caption_tiktok: z.string().max(5000).optional(),
+      tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional(),
       platform_captions: z.record(z.string()).optional(),
       platform_titles: z.record(z.string().max(100)).optional(),
       trigger_sync_if_missing: z.boolean().default(true)
@@ -2277,6 +2286,8 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       caption: z.string().max(5000).optional(),
       caption_facebook: z.string().max(5000).optional(),
       caption_bio: z.string().max(5000).optional(),
+      caption_tiktok: z.string().max(5000).optional(),
+      tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional(),
       platform_captions: z.record(z.string()).optional(),
       platform_titles: z.record(z.string().max(100)).optional(),
       trigger_sync_if_missing: z.boolean().default(true)
@@ -2398,7 +2409,9 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       nextcloud_target_folder: z.string().max(300).optional(),
       drive_target_folder: z.string().max(300).optional(),
       finishing_skin: z.string().max(64).optional(),
-      default_finishing_template: z.string().max(64).optional()
+      default_finishing_template: z.string().max(64).optional(),
+      default_cta_tiktok: z.string().max(500).optional(),
+      tiktok_cta_mode: z.enum(['none', 'organic_engagement', 'yellow_basket']).optional()
     },
     false,
     body => request('/api/v2/brand-profiles', { body })
