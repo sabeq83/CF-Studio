@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.74.0 — CF Performance Analytics v2 & Caption TikTok Tanpa CTA Bio (30/11/2026)
+- Isolasi brand tenant, jadwal dini hari bertahap, dan redesign UI CF Performance serta Publishing Stats
+- Hapus ajakan CTA bio dan URL eksternal dari caption TikTok lintas prompt, formatter, dan sanitizer akhir publishing_jobs
+- Pisahkan pengaturan tiktok_cta_mode pada Brand Profile, Auto Pipeline Schedule, dan MCP serta audit preset outro
+
 ## V2.73.0 — Product Research v2 & Bridge Ekstensi Chrome (30/11/2026)
 - Tambah halaman /research dan REST API bridge untuk CF_Extension_v2 (Manual Review Pre-Studio & Full Automatic)
 - Tambah layanan Copywriter Gemini bervalidasi ketat dan antrean foto katalog putih G-Labs/Studio dengan polling otomatis
