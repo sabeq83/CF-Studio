@@ -17,7 +17,7 @@ export async function GET(req) {
       brands = await tenantContext.run(currentUser.tenantId, () => db.prepare(`
         SELECT id, brand_name, tone_of_voice, visual_signature, color_palette, forbidden_elements, brand_slogan_or_cta,
                editorial_brand_context, editorial_content_goal, editorial_content_pillars_json, guideline_filename, created_at,
-               logo_url, brand_color, brand_tagline, default_cta_tiktok, default_cta_facebook, default_cta_youtube,
+               logo_url, brand_color, brand_tagline, default_cta_tiktok, tiktok_cta_mode, default_cta_facebook, default_cta_youtube,
                safety_notice_text, presenter_name, presenter_role, brand_location,
                finishing_skin, default_finishing_template
         FROM brand_profiles 
@@ -29,7 +29,7 @@ export async function GET(req) {
       brands = await tenantContext.run(currentUser.tenantId, () => db.prepare(`
         SELECT bp.id, bp.brand_name, bp.tone_of_voice, bp.visual_signature, bp.color_palette, bp.forbidden_elements, bp.brand_slogan_or_cta,
                bp.editorial_brand_context, bp.editorial_content_goal, bp.editorial_content_pillars_json, bp.guideline_filename, bp.created_at,
-               bp.logo_url, bp.brand_color, bp.brand_tagline, bp.default_cta_tiktok, bp.default_cta_facebook, bp.default_cta_youtube,
+               bp.logo_url, bp.brand_color, bp.brand_tagline, bp.default_cta_tiktok, bp.tiktok_cta_mode, bp.default_cta_facebook, bp.default_cta_youtube,
                bp.safety_notice_text, bp.presenter_name, bp.presenter_role, bp.brand_location,
                bp.finishing_skin, bp.default_finishing_template
         FROM brand_profiles bp

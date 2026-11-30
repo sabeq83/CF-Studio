@@ -1,6 +1,6 @@
 # Kartu Menu: Brand Profile Manager
 
-Terakhir dicek: 25 November 2026 · Versi aplikasi: v2.64.0
+Terakhir dicek: 30 November 2026 · Versi aplikasi: v2.74.0
 Alamat: `/settings/brand-profiles` · Kelompok: PLANNING · Kunci izin menu: `brand_profiles`
 
 ## Fungsi
@@ -26,6 +26,7 @@ Profil lengkap identitas brand untuk mesin konten. Menyimpan suara brand (tone, 
 1. Field `is_herbal_product = true` mengaktifkan validasi klaim ketat pada semua overlay finishing.
 2. `finishing_skin` dan `default_finishing_template` di profil ini menjadi *default* saat membuat kampanye; bisa di-override per kampanye.
 3. Satu tenant bisa punya beberapa Brand Profile (multi-brand); pastikan memilih profil yang tepat saat membuat kampanye.
+4. Field `default_cta_tiktok` dan `tiktok_cta_mode` (`none` | `organic_engagement` | `yellow_basket`) mengatur penutup caption TikTok pada auto-publish; `default_cta_tiktok` yang mengandung ajakan `"bio"` atau URL eksternal otomatis ditolak sanitizer.
 
 ## Belum ada / batasan
 - Belum ada preview narasi otomatis berdasarkan suara brand yang diisi.
