@@ -124,6 +124,17 @@ function ContentFlowHubPageContent() {
     router.replace(`/content-flow?${params.toString()}`);
   }, [searchParams, router]);
 
+  const handleSelectBrandTab = useCallback((newAccount) => {
+    setAccountFilter(newAccount);
+    const params = new URLSearchParams(searchParams.toString());
+    if (!newAccount || newAccount === 'all') {
+      params.set('account', 'all');
+    } else {
+      params.set('account', newAccount);
+    }
+    router.replace(`/content-flow?${params.toString()}`);
+  }, [searchParams, router]);
+
   const [items, setItems] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -917,7 +928,7 @@ function ContentFlowHubPageContent() {
               }}
             />
           ) : mainView === 'analytics' ? (
-            <ContentFlowAnalytics accountQuery={accountQuery} />
+            <ContentFlowAnalytics accountQuery={accountQuery} onAccountChange={handleSelectBrandTab} />
           ) : (
             <>
               {/* Modal Overlay Scheduler — tampil di atas library tanpa pindah tab (Unified Single & Bulk) */}
@@ -1166,10 +1177,7 @@ function ContentFlowHubPageContent() {
             }}>
               <button
                 className={`contentflow-brand-tab ${accountFilter === 'all' ? 'contentflow-brand-tab-active' : ''}`}
-                onClick={() => {
-                  setAccountFilter('all');
-                  router.push('/content-flow?account=all');
-                }}
+                onClick={() => handleSelectBrandTab('all')}
                 style={{
                   padding: '7px 16px',
                   borderRadius: '20px',
@@ -1197,10 +1205,7 @@ function ContentFlowHubPageContent() {
                     <button
                       className={`contentflow-brand-tab ${isSelected ? 'contentflow-brand-tab-active' : ''}`}
                       key={acc}
-                      onClick={() => {
-                        setAccountFilter(acc);
-                        router.push(`/content-flow?account=${encodeURIComponent(acc)}`);
-                      }}
+                      onClick={() => handleSelectBrandTab(acc)}
                       style={{
                         padding: '7px 16px',
                         borderRadius: '20px',

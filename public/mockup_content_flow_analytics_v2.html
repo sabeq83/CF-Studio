@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup — ContentFlow Analytics v2 (Total Post Published)</title>
+  <style>
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-backdrop: rgba(2, 6, 14, 0.76);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --link: #67e8f9;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --status-neutral: #a78bfa;
+      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --shadow-modal: 0 26px 80px rgba(0, 0, 0, 0.52);
+      --platform-tiktok: #2dd4bf;
+      --platform-facebook: #60a5fa;
+      --platform-instagram: #f472b6;
+      --platform-youtube: #ef4444;
+      --platform-threads: #cbd5e1;
+      --platform-linkedin: #38bdf8;
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --overlay-backdrop: rgba(15, 23, 42, 0.54);
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5c6b80;
+      --border-subtle: #d8e0ea;
+      --border-strong: #aebccd;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --link: #075ea8;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --status-neutral: #6548bd;
+      --status-neutral-soft: #f0ecfb;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 10px 28px rgba(31, 45, 61, 0.08);
+      --shadow-modal: 0 26px 80px rgba(31, 45, 61, 0.22);
+      --platform-tiktok: #0d9488;
+      --platform-facebook: #1769c2;
+      --platform-instagram: #be185d;
+      --platform-youtube: #c81e1e;
+      --platform-threads: #334155;
+      --platform-linkedin: #0369a1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    :focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-ring) 78%, transparent);
+      outline-offset: 2px;
+    }
+
+    /* Mockup Review Bar */
+    .mockup-banner {
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .mockup-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mockup-tag {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--status-info-soft);
+      color: var(--status-info);
+      border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .mockup-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sim-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      min-height: 36px;
+    }
+    .sim-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .sim-btn.active {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      border-color: var(--action-primary);
+    }
+
+    /* Main Shell */
+    .page-wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header & View Tabs */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .page-title {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .view-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .view-tab {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 38px;
+    }
+    .view-tab.active {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    /* Quick-Switch Brand Bar (Synchronized with Filter Brand) */
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .brand-pill {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .brand-pill:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .brand-pill.active {
+      background: var(--surface-interactive);
+      border-color: var(--action-primary);
+      color: var(--action-primary);
+    }
+
+    /* Filter Bar */
+    .filter-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .filter-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .filter-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-secondary, .btn-primary {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-secondary {
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); }
+    .btn-primary {
+      background: var(--action-primary);
+      border: 1px solid var(--action-primary);
+      color: var(--on-action-primary);
+    }
+    .btn-primary:hover { background: var(--action-primary-hover); }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .field-control {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 40px;
+    }
+
+    /* Alert / Error / Sync Notice */
+    .alert-box {
+      padding: 13px 16px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .alert-danger {
+      background: var(--status-danger-soft);
+      border: 1px solid var(--status-danger);
+      color: var(--status-danger);
+    }
+    .alert-info {
+      background: var(--status-info-soft);
+      border: 1px solid color-mix(in srgb, var(--status-info) 40%, transparent);
+      color: var(--status-info);
+    }
+    .alert-warning {
+      background: var(--status-warning-soft);
+      border: 1px solid color-mix(in srgb, var(--status-warning) 45%, transparent);
+      color: var(--status-warning);
+    }
+
+    /* Hero Summary Stats (3 cards in single balanced row) */
+    .hero-answer {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .hero-stat {
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+    .hero-stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .hero-stat-val {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .hero-stat-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 6-Platform Breakdown Strip */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .section-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .plat-card {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .plat-card:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .plat-card.selected { border-color: var(--action-primary); background: var(--surface-interactive); }
+    .plat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .plat-name {
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .plat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .plat-count {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 24px;
+      font-weight: 800;
+    }
+    .plat-foot {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .plat-foot.connected { color: var(--status-success); }
+    .plat-foot.unlinked { color: var(--text-muted); }
+
+    /* Tables */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    thead th {
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-raised); }
+    .num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .cell-btn {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 36px;
+      min-height: 30px;
+    }
+    .cell-btn:hover {
+      border-color: var(--action-primary);
+      color: var(--action-primary);
+    }
+    .cell-zero {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .brand-chip {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--surface-interactive);
+      color: var(--action-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* Empty State */
+    .empty-box {
+      padding: 36px 20px;
+      text-align: center;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      background: var(--surface-raised);
+    }
+    .empty-title { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+    .empty-desc { font-size: 13px; color: var(--text-muted); margin: 0 0 14px; }
+
+    /* Single-column vertical stack for Brand & Product summaries */
+    .split-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Detail Drawer/Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel {
+      width: 100%;
+      max-width: 820px;
+      max-height: 85vh;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 16px 20px;
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .post-row {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge-ok {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--status-success-soft);
+      color: var(--status-success);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-src {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--status-info-soft);
+      color: var(--status-info);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Responsive Breakpoints: Tablet (<= 1024px) & Mobile (<= 640px) */
+    @media (max-width: 1024px) {
+      .hero-answer {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .platform-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-wrap { padding: 14px; gap: 14px; }
+      .mockup-banner { padding: 10px 14px; }
+      .hero-answer {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .platform-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .filter-card, .section-card { padding: 14px; }
+      .brand-pill, .btn-primary, .btn-secondary, .field-control {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-banner">
+    <div class="mockup-banner-left">
+      <span class="mockup-tag">MOCKUP INTERAKTIF</span>
+      <span>ContentFlow Analytics v2 · Target: <code>/content-flow?view=analytics</code></span>
+    </div>
+    <div class="mockup-controls">
+      <button type="button" class="sim-btn active" data-sim="normal" onclick="setScenario('normal')">Normal (Mom Ais · Hari Ini)</button>
+      <button type="button" class="sim-btn" data-sim="yesterday" onclick="setScenario('yesterday')">Kemarin</button>
+      <button type="button" class="sim-btn" data-sim="custom_all" onclick="setScenario('custom_all')">Custom 7 Hari · Semua Brand</button>
+      <button type="button" class="sim-btn" data-sim="empty" onclick="setScenario('empty')">0 Post (Empty)</button>
+      <button type="button" class="sim-btn" data-sim="error" onclick="setScenario('error')">Error Validasi</button>
+      <button type="button" class="sim-btn" id="themeToggleBtn" onclick="toggleTheme()">🌙 Dark / ☀️ Light</button>
+    </div>
+  </div>
+
+  <main class="page-wrap">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">ContentFlow Hub — Publishing Stats</h1>
+        <p class="page-subtitle">Pantau total postingan ter-publish per tanggal WIB, per brand, dan per platform.</p>
+      </div>
+      <div class="view-tabs" role="tablist" aria-label="Tampilan ContentFlow">
+        <button type="button" class="view-tab" role="tab" aria-selected="false">Content Library</button>
+        <button type="button" class="view-tab" role="tab" aria-selected="false">Publishing Queue</button>
+        <button type="button" class="view-tab active" role="tab" aria-selected="true">Analytics &amp; Reporting</button>
+      </div>
+    </header>
+
+    <!-- Brand Quick-Switch Tabs (tetap mempertahankan view=analytics) -->
+    <nav class="brand-bar" aria-label="Pilih Brand" id="brandBar"></nav>
+
+    <!-- Filter Bar (Dropdown Waktu + Calendar) -->
+    <section class="filter-card" aria-label="Filter Analitik Publish">
+      <div class="filter-top-row">
+        <h2 class="filter-title">Filter Analitik Publish</h2>
+        <div class="filter-actions">
+          <button type="button" class="btn-secondary" onclick="alert('Simulasi Export CSV Matriks Harian & Brand diunduh.')">Export CSV</button>
+          <button type="button" class="btn-primary" id="applyBtn" onclick="applyCustomDate()">Terapkan Filter</button>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div>
+          <label class="field-label" for="rangeSelect">Rentang Waktu</label>
+          <select class="field-control" id="rangeSelect" onchange="selectRange(this.value)">
+            <option value="today">Hari Ini (WIB)</option>
+            <option value="yesterday">Kemarin (WIB)</option>
+            <option value="7d">7 Hari Terakhir</option>
+            <option value="30d">30 Hari Terakhir</option>
+            <option value="this_month">Bulan Ini</option>
+            <option value="last_month">Bulan Lalu</option>
+            <option value="all">Semua Waktu</option>
+            <option value="custom">Custom Tanggal (Pilih Kalender)</option>
+          </select>
+        </div>
+        <div id="customFromWrap" style="display:none;">
+          <label class="field-label" for="dateFrom">Dari Tanggal (WIB)</label>
+          <input class="field-control" type="date" id="dateFrom" value="2026-11-24" />
+        </div>
+        <div id="customToWrap" style="display:none;">
+          <label class="field-label" for="dateTo">Sampai Tanggal (WIB)</label>
+          <input class="field-control" type="date" id="dateTo" value="2026-11-30" />
+        </div>
+        <div>
+          <label class="field-label" for="brandSelect">Brand</label>
+          <select class="field-control" id="brandSelect" onchange="onBrandSelect(this.value)"></select>
+        </div>
+        <div>
+          <label class="field-label" for="platformSelect">Platform</label>
+          <select class="field-control" id="platformSelect" onchange="onPlatformSelect(this.value)">
+            <option value="all">Semua Platform (6 Kanal)</option>
+            <option value="tiktok">TikTok</option>
+            <option value="facebook">Facebook</option>
+            <option value="instagram">Instagram</option>
+            <option value="youtube">YouTube</option>
+            <option value="threads">Threads</option>
+            <option value="linkedin">LinkedIn</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="dimensionSelect">Berdasarkan Tanggal</label>
+          <select class="field-control" id="dimensionSelect" onchange="onDimensionChange(this.value)">
+            <option value="publish">Tanggal Publish (Default · WIB)</option>
+            <option value="production">Tanggal Produksi (Created)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div id="bannerSlot"></div>
+
+    <!-- Hero Answer Card -->
+    <section class="hero-answer" id="heroCard" aria-live="polite"></section>
+
+    <!-- 6 Platform Strip -->
+    <section class="section-card">
+      <div class="section-head">
+        <h2 class="section-title">Total Post Published per Platform</h2>
+        <span class="section-sub" id="platSubtitle">Klik kartu platform untuk fokus filter atau melihat detail post</span>
+      </div>
+      <div class="platform-grid" id="platformGrid"></div>
+    </section>
+
+    <!-- Daily Matrix (Tanggal x Platform) -->
+    <section class="section-card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Matriks Publish Harian (Tanggal WIB &times; Platform)</h2>
+          <span class="section-sub">Klik angka pada sel atau tombol Detail untuk melihat daftar video yang publish di hari &amp; platform tersebut</span>
+        </div>
+      </div>
+      <div id="dailyMatrixSlot"></div>
+    </section>
+
+    <!-- Brand & Product Summary -->
+    <section class="split-grid">
+      <div class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">Ringkasan per Brand</h2>
+          <span class="section-sub" id="brandTableSub"></span>
+        </div>
+        <div id="brandTableSlot"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">Ringkasan per Produk</h2>
+          <span class="section-sub" id="productTableSub"></span>
+        </div>
+        <div id="productTableSlot"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Post Detail Modal -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="closeModal(event)">
+    <div class="modal-panel" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3 id="modalTitle" style="margin:0;font-size:15px;font-weight:800;">Daftar Post Ter-publish</h3>
+          <div id="modalSub" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn-secondary" onclick="forceCloseModal()">Tutup</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const BRANDS = [
+      { id: 'all', label: 'Semua Brand' },
+      { id: 'momais_story', label: '@momais_story' },
+      { id: 'nutribake', label: '@nutribake' },
+      { id: 'dapurbotani', label: '@dapurbotani' },
+      { id: 'siasatsehat', label: '@siasatsehat' }
+    ];
+
+    const PLATFORMS = [
+      { key: 'tiktok', label: 'TikTok', color: 'var(--platform-tiktok)' },
+      { key: 'facebook', label: 'Facebook', color: 'var(--platform-facebook)' },
+      { key: 'instagram', label: 'Instagram', color: 'var(--platform-instagram)' },
+      { key: 'youtube', label: 'YouTube', color: 'var(--platform-youtube)' },
+      { key: 'threads', label: 'Threads', color: 'var(--platform-threads)' },
+      { key: 'linkedin', label: 'LinkedIn', color: 'var(--platform-linkedin)' }
+    ];
+
+    // Sample data mengikuti pola riil di database (termasuk produk nyata momais_story & job opc_2509)
+    const SAMPLE_POSTS = [
+      { date: '2026-11-30', time: '15:24 WIB', brand: 'momais_story', platform: 'tiktok', video_id: 'momaisstory_opc_9gj9ma_01', title: 'Tips Nutrisi Folat Aktif Ibu Hamil', product: 'Momsy Folasy Suplemen Folat Aktif Ibu Hamil 30 Kapsul', source: 'publishing_jobs', permalink: 'https://tiktok.com/@momais_story/video/1' },
+      { date: '2026-11-30', time: '14:04 WIB', brand: 'momais_story', platform: 'facebook', video_id: 'momaisstory_opc_15qhu1_01', title: 'Susu Pelancar ASI French Vanilla', product: 'Mom Uung Mylkflow Susu Pelancar ASI French Vanilla 5 x 30 g', source: 'publishing_jobs', permalink: 'https://facebook.com/reel/2' },
+      { date: '2026-11-30', time: '12:13 WIB', brand: 'momais_story', platform: 'facebook', video_id: 'momaisstory_opc_18wfno_01', title: 'Nutrisi Pemulihan Pasca Melahirkan', product: 'Momsy Recoverme Suplemen Pemulihan Pasca Melahirkan 30 Kapsul', source: 'publishing_jobs', permalink: 'https://facebook.com/reel/3' },
+      { date: '2026-11-30', time: '10:05 WIB', brand: 'momais_story', platform: 'tiktok', video_id: 'momaisstory_opc_ndzkx0_01', title: 'Suplemen Ibu Menyusui Harian', product: 'Protabumin Nutrimom Suplemen Ibu Menyusui 60 Kapsul', source: 'publishing_jobs', permalink: 'https://tiktok.com/@momais_story/video/4' },
+      { date: '2026-11-30', time: '09:31 WIB', brand: 'momais_story', platform: 'tiktok', video_id: 'opc_2509', title: 'Cerita Ibu Menyusui Produktif', product: 'Mom Uung Mylkflow Susu Pelancar ASI French Vanilla 5 x 30 g', source: 'publishing_jobs (sync fixed)', permalink: 'https://tiktok.com/@momais_story/video/5' },
+
+      { date: '2026-11-30', time: '11:00 WIB', brand: 'nutribake', platform: 'tiktok', video_id: 'nb_261130_01', title: 'Brownies Panggang Tanpa Mixer', product: 'Premix Cocoa', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-30', time: '11:30 WIB', brand: 'nutribake', platform: 'facebook', video_id: 'nb_261130_01', title: 'Brownies Panggang Tanpa Mixer', product: 'Premix Cocoa', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-30', time: '13:00 WIB', brand: 'nutribake', platform: 'instagram', video_id: 'nb_261130_02', title: 'Cookies Oatmeal 10 Menit', product: 'Rolled Oat', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-30', time: '14:15 WIB', brand: 'dapurbotani', platform: 'facebook', video_id: 'db_261130_01', title: '3 Manfaat Madu Hutan Pagi Hari', product: 'Madu Hutan Murni', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-30', time: '15:00 WIB', brand: 'siasatsehat', platform: 'youtube', video_id: 'ss_261130_01', title: 'Kebiasaan Minum Air Hangat', product: 'Umum', source: 'publishing_jobs', permalink: '#' },
+
+      { date: '2026-11-29', time: '19:00 WIB', brand: 'nutribake', platform: 'tiktok', video_id: 'nb_261129_01', title: 'Resep Waffle Pisang Sehat', product: 'Rolled Oat', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-29', time: '19:05 WIB', brand: 'nutribake', platform: 'facebook', video_id: 'nb_261129_01', title: 'Resep Waffle Pisang Sehat', product: 'Rolled Oat', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-29', time: '20:00 WIB', brand: 'nutribake', platform: 'instagram', video_id: 'nb_261129_01', title: 'Resep Waffle Pisang Sehat', product: 'Rolled Oat', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-29', time: '12:00 WIB', brand: 'dapurbotani', platform: 'facebook', video_id: 'db_261129_02', title: 'Cara Cek Madu Asli vs Campuran', product: 'Madu Hutan Murni', source: 'publishing_jobs', permalink: '#' },
+      { date: '2026-11-29', time: '16:30 WIB', brand: 'siasatsehat', platform: 'threads', video_id: 'ss_261129_03', title: 'Ringkasan Nutrisi Serat Harian', product: 'Umum', source: 'publishing_jobs', permalink: '#' },
+
+      { date: '2026-11-28', time: '18:00 WIB', brand: 'nutribake', platform: 'youtube', video_id: 'nb_261128_01', title: 'Roti Gandum Lembut Rumahan', product: 'Premix Cocoa', source: 'content_flow_manual', permalink: '#' },
+      { date: '2026-11-28', time: '10:00 WIB', brand: 'dapurbotani', platform: 'instagram', video_id: 'db_261128_02', title: 'Teh Herbal Malam Hari', product: 'Teh Chamomile', source: 'publishing_jobs', permalink: '#' }
+    ];
+
+    const CONNECTED_ACCOUNTS = {
+      momais_story: { tiktok: true, facebook: true, instagram: false, youtube: false, threads: false, linkedin: false },
+      nutribake: { tiktok: true, facebook: true, instagram: true, youtube: true, threads: true, linkedin: false },
+      dapurbotani: { tiktok: true, facebook: true, instagram: true, youtube: true, threads: false, linkedin: false },
+      siasatsehat: { tiktok: true, facebook: true, instagram: false, youtube: true, threads: true, linkedin: false }
+    };
+
+    const state = {
+      range: 'today',
+      dateFrom: '2026-11-30',
+      dateTo: '2026-11-30',
+      brand: 'momais_story',
+      platform: 'all',
+      dimension: 'publish',
+      forceError: false,
+      forceEmpty: false
+    };
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+    }
+
+    function setScenario(sim) {
+      document.querySelectorAll('.sim-btn[data-sim]').forEach(b => b.classList.toggle('active', b.dataset.sim === sim));
+      state.forceError = false;
+      state.forceEmpty = false;
+      if (sim === 'normal') {
+        state.range = 'today'; state.brand = 'momais_story'; state.platform = 'all';
+        state.dateFrom = '2026-11-30'; state.dateTo = '2026-11-30';
+      } else if (sim === 'yesterday') {
+        state.range = 'yesterday'; state.brand = 'all'; state.platform = 'all';
+        state.dateFrom = '2026-11-29'; state.dateTo = '2026-11-29';
+      } else if (sim === 'custom_all') {
+        state.range = 'custom'; state.brand = 'all'; state.platform = 'all';
+        state.dateFrom = '2026-11-24'; state.dateTo = '2026-11-30';
+      } else if (sim === 'empty') {
+        state.range = 'yesterday'; state.brand = 'momais_story'; state.platform = 'all';
+        state.dateFrom = '2026-11-29'; state.dateTo = '2026-11-29';
+        state.forceEmpty = true;
+      } else if (sim === 'error') {
+        state.range = 'custom'; state.brand = 'momais_story'; state.dateFrom = '2026-11-30'; state.dateTo = '2026-11-24';
+        state.forceError = true;
+      }
+      document.getElementById('dateFrom').value = state.dateFrom;
+      document.getElementById('dateTo').value = state.dateTo;
+      document.getElementById('platformSelect').value = state.platform;
+      render();
+    }
+
+    function selectRange(r) {
+      state.range = r;
+      state.forceError = false;
+      state.forceEmpty = false;
+      if (r === 'today') { state.dateFrom = '2026-11-30'; state.dateTo = '2026-11-30'; }
+      else if (r === 'yesterday') { state.dateFrom = '2026-11-29'; state.dateTo = '2026-11-29'; }
+      else if (r === '7d') { state.dateFrom = '2026-11-24'; state.dateTo = '2026-11-30'; }
+      else if (r === '30d') { state.dateFrom = '2026-11-01'; state.dateTo = '2026-11-30'; }
+      else if (r === 'this_month') { state.dateFrom = '2026-11-01'; state.dateTo = '2026-11-30'; }
+      else if (r === 'last_month') { state.dateFrom = '2026-10-01'; state.dateTo = '2026-10-31'; }
+      else if (r === 'all') { state.dateFrom = '2026-01-01'; state.dateTo = '2026-11-30'; }
+      document.getElementById('dateFrom').value = state.dateFrom;
+      document.getElementById('dateTo').value = state.dateTo;
+      render();
+    }
+
+    function applyCustomDate() {
+      const f = document.getElementById('dateFrom').value;
+      const t = document.getElementById('dateTo').value;
+      state.dateFrom = f;
+      state.dateTo = t;
+      state.forceEmpty = false;
+      state.forceError = Boolean(state.range === 'custom' && (!f || !t || f > t));
+      render();
+    }
+
+    function onBrandSelect(b) { state.brand = b; state.forceEmpty = false; render(); }
+    function onPlatformSelect(p) { state.platform = p; render(); }
+    function onDimensionChange(d) { state.dimension = d; render(); }
+
+    function getFilteredPosts() {
+      if (state.forceEmpty || state.forceError) return [];
+      return SAMPLE_POSTS.filter(p => {
+        if (state.brand !== 'all' && p.brand !== state.brand) return false;
+        if (state.platform !== 'all' && p.platform !== state.platform) return false;
+        if (state.range !== 'all') {
+          if (p.date < state.dateFrom || p.date > state.dateTo) return false;
+        }
+        return true;
+      });
+    }
+
+    function getRangeLabel() {
+      if (state.range === 'today') return 'Hari Ini (30 Nov 2026 · WIB)';
+      if (state.range === 'yesterday') return 'Kemarin (29 Nov 2026 · WIB)';
+      if (state.range === 'all') return 'Semua Waktu';
+      return `${state.dateFrom} s/d ${state.dateTo} (WIB)`;
+    }
+
+    function render() {
+      // Brand bar & select sync
+      document.getElementById('brandBar').innerHTML = BRANDS.map(b => `
+        <button type="button" class="brand-pill ${state.brand === b.id ? 'active' : ''}" onclick="onBrandSelect('${b.id}')">
+          ${b.label}
+        </button>
+      `).join('');
+
+      document.getElementById('brandSelect').innerHTML = BRANDS.map(b => `
+        <option value="${b.id}" ${state.brand === b.id ? 'selected' : ''}>${b.label}</option>
+      `).join('');
+
+      // Range select
+      document.getElementById('rangeSelect').value = state.range;
+
+      const showCustom = state.range === 'custom';
+      document.getElementById('customFromWrap').style.display = showCustom ? 'block' : 'none';
+      document.getElementById('customToWrap').style.display = showCustom ? 'block' : 'none';
+      document.getElementById('dimensionSelect').value = state.dimension;
+      document.getElementById('platformSelect').value = state.platform;
+
+      const posts = getFilteredPosts();
+      const uniqueVideos = new Set(posts.map(p => p.video_id)).size;
+
+      // Banners (only error banner when validation fails)
+      const bannerSlot = document.getElementById('bannerSlot');
+      if (state.forceError) {
+        bannerSlot.innerHTML = `
+          <div class="alert-box alert-danger" role="alert">
+            <span>Rentang tanggal tidak valid: "Dari Tanggal" (${state.dateFrom}) lebih besar dari "Sampai Tanggal" (${state.dateTo}).</span>
+            <button type="button" class="btn-secondary" onclick="setScenario('custom_all')">Reset Tanggal</button>
+          </div>`;
+      } else {
+        bannerSlot.innerHTML = '';
+      }
+
+      // Hero Stats (3 KPI cards)
+      document.getElementById('heroCard').innerHTML = `
+        <div class="hero-stat">
+          <div class="hero-stat-label">Total Post Published</div>
+          <div class="hero-stat-val">${posts.length}</div>
+          <div class="hero-stat-sub">Akumulasi lintas platform</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-label">Video Unik Tayang</div>
+          <div class="hero-stat-val">${uniqueVideos}</div>
+          <div class="hero-stat-sub">Aset video berbeda</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-label">Platform Aktif Terisi</div>
+          <div class="hero-stat-val">${new Set(posts.map(p => p.platform)).size} / 6</div>
+          <div class="hero-stat-sub">Kanal yang punya post</div>
+        </div>
+      `;
+
+      // Platform Grid
+      const conn = state.brand === 'all' ? null : CONNECTED_ACCOUNTS[state.brand];
+      document.getElementById('platformGrid').innerHTML = PLATFORMS.map(pl => {
+        const cnt = posts.filter(p => p.platform === pl.key).length;
+        const isConn = conn ? conn[pl.key] : true;
+        const statusText = conn
+          ? (isConn ? (cnt > 0 ? 'Akun terhubung' : 'Terhubung · 0 post') : 'Belum ada akun')
+          : (cnt > 0 ? 'Ada publikasi' : '0 post pada filter ini');
+        return `
+          <button type="button" class="plat-card ${state.platform === pl.key ? 'selected' : ''}" onclick="onPlatformSelect('${state.platform === pl.key ? 'all' : pl.key}')">
+            <div class="plat-top">
+              <span class="plat-name"><span class="plat-dot" style="background:${pl.color}"></span>${pl.label}</span>
+            </div>
+            <div class="plat-count">${cnt}</div>
+            <div class="plat-foot ${isConn && cnt > 0 ? 'connected' : 'unlinked'}">${statusText}</div>
+          </button>
+        `;
+      }).join('');
+
+      // Daily Matrix
+      const dailySlot = document.getElementById('dailyMatrixSlot');
+      if (posts.length === 0) {
+        dailySlot.innerHTML = `
+          <div class="empty-box">
+            <p class="empty-title">Belum ada post yang ter-publish pada filter ini</p>
+            <p class="empty-desc">Coba pilih rentang waktu lain (mis. 7 Hari / 30 Hari) atau ganti ke Semua Brand.</p>
+            <button type="button" class="btn-secondary" onclick="selectRange('7d')">Lihat 7 Hari Terakhir</button>
+          </div>`;
+      } else {
+        const dates = [...new Set(posts.map(p => p.date))].sort().reverse();
+        dailySlot.innerHTML = `
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal (WIB)</th>
+                  <th class="num">Total Post</th>
+                  <th class="num">TikTok</th>
+                  <th class="num">Facebook</th>
+                  <th class="num">Instagram</th>
+                  <th class="num">YouTube</th>
+                  <th class="num">Threads</th>
+                  <th class="num">LinkedIn</th>
+                  <th style="text-align:right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dates.map(d => {
+                  const dayPosts = posts.filter(p => p.date === d);
+                  const cells = PLATFORMS.map(pl => {
+                    const c = dayPosts.filter(p => p.platform === pl.key).length;
+                    return c > 0
+                      ? `<td class="num"><button type="button" class="cell-btn" onclick="openDetail('${d}','${pl.key}','all')">${c}</button></td>`
+                      : `<td class="num"><span class="cell-zero">0</span></td>`;
+                  }).join('');
+                  return `
+                    <tr>
+                      <td><strong>${d}</strong></td>
+                      <td class="num"><strong>${dayPosts.length}</strong></td>
+                      ${cells}
+                      <td style="text-align:right;"><button type="button" class="btn-secondary" style="padding:4px 10px;min-height:32px;font-size:12px;" onclick="openDetail('${d}','all','all')">Lihat ${dayPosts.length} Post</button></td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      // Brand Table
+      const brandMap = {};
+      posts.forEach(p => {
+        if (!brandMap[p.brand]) brandMap[p.brand] = { brand: p.brand, total: 0, videos: new Set(), tiktok: 0, facebook: 0, instagram: 0, youtube: 0, threads: 0, linkedin: 0 };
+        brandMap[p.brand].total++;
+        brandMap[p.brand].videos.add(p.video_id);
+        brandMap[p.brand][p.platform]++;
+      });
+      const brandRows = Object.values(brandMap).sort((a, b) => b.total - a.total);
+      document.getElementById('brandTableSub').textContent = `${brandRows.length} brand aktif`;
+      document.getElementById('brandTableSlot').innerHTML = brandRows.length === 0
+        ? `<div class="empty-box"><p class="empty-desc" style="margin:0;">Tidak ada data brand pada filter ini.</p></div>`
+        : `<div class="table-scroll"><table><thead><tr>
+            <th>Brand</th><th class="num">Total Post</th><th class="num">TT</th><th class="num">FB</th><th class="num">IG</th><th class="num">YT</th><th class="num">TH</th>
+           </tr></thead><tbody>
+           ${brandRows.map(r => `<tr>
+             <td><span class="brand-chip">@${r.brand}</span></td>
+             <td class="num"><strong>${r.total}</strong></td>
+             <td class="num">${r.tiktok}</td>
+             <td class="num">${r.facebook}</td>
+             <td class="num">${r.instagram}</td>
+             <td class="num">${r.youtube}</td>
+             <td class="num">${r.threads}</td>
+           </tr>`).join('')}
+           </tbody></table></div>`;
+
+      // Product Table
+      const prodMap = {};
+      posts.forEach(p => {
+        const k = `${p.brand}::${p.product}`;
+        if (!prodMap[k]) prodMap[k] = { brand: p.brand, product: p.product, total: 0, tiktok: 0, facebook: 0, instagram: 0, youtube: 0 };
+        prodMap[k].total++;
+        if (prodMap[k][p.platform] !== undefined) prodMap[k][p.platform]++;
+      });
+      const prodRows = Object.values(prodMap).sort((a, b) => b.total - a.total);
+      document.getElementById('productTableSub').textContent = `${prodRows.length} produk`;
+      document.getElementById('productTableSlot').innerHTML = prodRows.length === 0
+        ? `<div class="empty-box"><p class="empty-desc" style="margin:0;">Tidak ada data produk pada filter ini.</p></div>`
+        : `<div class="table-scroll"><table><thead><tr>
+            <th>Produk</th><th>Brand</th><th class="num">Post</th><th class="num">TT</th><th class="num">FB</th><th class="num">IG</th>
+           </tr></thead><tbody>
+           ${prodRows.map(r => `<tr>
+             <td><strong>${r.product}</strong></td>
+             <td><span class="brand-chip">@${r.brand}</span></td>
+             <td class="num"><strong>${r.total}</strong></td>
+             <td class="num">${r.tiktok}</td>
+             <td class="num">${r.facebook}</td>
+             <td class="num">${r.instagram}</td>
+           </tr>`).join('')}
+           </tbody></table></div>`;
+    }
+
+    function openDetail(date, platform, brand) {
+      const posts = getFilteredPosts().filter(p =>
+        (date === 'all' || p.date === date) &&
+        (platform === 'all' || p.platform === platform) &&
+        (brand === 'all' || p.brand === brand)
+      );
+      const platLabel = platform === 'all' ? 'Semua Platform' : PLATFORMS.find(x => x.key === platform)?.label;
+      document.getElementById('modalTitle').textContent = `Post Published · ${date} · ${platLabel}`;
+      document.getElementById('modalSub').textContent = `${posts.length} publikasi ditemukan`;
+      document.getElementById('modalBody').innerHTML = posts.map(p => `
+        <div class="post-row">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <code style="font-family:var(--font-mono);font-size:12px;color:var(--action-primary);font-weight:700;">${p.video_id}</code>
+              <span class="brand-chip">@${p.brand}</span>
+              <span class="badge-ok">${p.platform.toUpperCase()} &bull; Published</span>
+              <span class="badge-src">${p.source}</span>
+            </div>
+            <div style="font-size:14px;font-weight:700;">${p.title}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Produk: ${p.product} &bull; Tayang: ${p.date} ${p.time}</div>
+          </div>
+          <a href="${p.permalink}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="text-decoration:none;">Buka Link</a>
+        </div>
+      `).join('');
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeModal(e) {
+      if (e.target.id === 'detailModal') forceCloseModal();
+    }
+    function forceCloseModal() {
+      document.getElementById('detailModal').classList.remove('open');
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') forceCloseModal();
+    });
+
+    render();
+  </script>
+</body>
+</html>

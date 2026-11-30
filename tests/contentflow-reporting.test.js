@@ -6,14 +6,19 @@ import {
   getContentFlowReporting,
   REPORTING_DATE_DIMENSIONS,
   REPORTING_PIPELINE_STATUSES,
-  REPORTING_RANGES
+  REPORTING_RANGES,
+  REPORTING_PLATFORMS
 } from '../lib/contentflow-reporting.js';
 
 test('parseAndValidateReportingFilters - export constants', () => {
   assert.equal(REPORTING_DATE_DIMENSIONS.has('production'), true);
   assert.equal(REPORTING_DATE_DIMENSIONS.has('publish'), true);
   assert.equal(REPORTING_PIPELINE_STATUSES.has('Completed'), true);
+  assert.equal(REPORTING_RANGES.has('today'), true);
+  assert.equal(REPORTING_RANGES.has('yesterday'), true);
   assert.equal(REPORTING_RANGES.has('30d'), true);
+  assert.equal(REPORTING_PLATFORMS.has('threads'), true);
+  assert.equal(REPORTING_PLATFORMS.has('linkedin'), true);
 });
 
 test('parseAndValidateReportingFilters - rejects invalid date_dimension', () => {
@@ -61,11 +66,26 @@ test('parseAndValidateReportingFilters - validates custom range max 366 days', (
 test('parseAndValidateReportingFilters - parses valid 30d range', () => {
   const result = parseAndValidateReportingFilters({ range: '30d' });
   assert.equal(result.range, '30d');
-  assert.equal(result.dateDimension, 'production');
+  assert.equal(result.dateDimension, 'publish');
   assert.equal(typeof result.dateFrom, 'string');
   assert.equal(typeof result.dateTo, 'string');
   assert.equal(result.dateFromIso.endsWith('+07:00'), true);
   assert.equal(result.dateToExclusiveIso.endsWith('+07:00'), true);
+});
+
+test('parseAndValidateReportingFilters - parses today, yesterday, and rejects invalid platform', () => {
+  const todayRes = parseAndValidateReportingFilters({ range: 'today' });
+  assert.equal(todayRes.range, 'today');
+  assert.equal(todayRes.dateFrom, todayRes.dateTo);
+
+  const yestRes = parseAndValidateReportingFilters({ range: 'yesterday' });
+  assert.equal(yestRes.range, 'yesterday');
+  assert.equal(yestRes.dateFrom, yestRes.dateTo);
+  assert.equal(yestRes.dateFrom < todayRes.dateFrom, true);
+
+  assert.throws(() => {
+    parseAndValidateReportingFilters({ platform: 'snapchat' });
+  }, (err) => err.status === 400 && err.message.includes('platform tidak valid'));
 });
 
 test('getContentFlowReporting - throws 403 when tenant is missing or __none__', async () => {
@@ -103,10 +123,20 @@ test('getContentFlowReporting - returns numeric data types in summary, platforms
     assert.equal(typeof report.summary.ready_unpublished_assets, 'number');
     assert.equal(typeof report.summary.fully_distributed_assets, 'number');
 
+    assert.equal(typeof report.summary.total_posts_published, 'number');
+    assert.equal(typeof report.summary.unique_published_videos, 'number');
+    assert.equal(typeof report.summary.active_platforms_count, 'number');
+
     assert.equal(typeof report.platforms.tiktok, 'number');
     assert.equal(typeof report.platforms.facebook, 'number');
     assert.equal(typeof report.platforms.instagram, 'number');
     assert.equal(typeof report.platforms.youtube, 'number');
+    assert.equal(typeof report.platforms.threads, 'number');
+    assert.equal(typeof report.platforms.linkedin, 'number');
+
+    assert.equal(Array.isArray(report.daily_matrix), true);
+    assert.equal(Array.isArray(report.published_posts), true);
+    assert.equal(typeof report.connected_platforms.tiktok, 'boolean');
 
     assert.equal(typeof report.anomalies.total, 'number');
 

@@ -1,146 +1,256 @@
-# Rencana Implementasi: Dashboard Statistik Produksi (`/dashboard`) & Perbaikan Timezone WIB (`GMT+7`)
+# Rencana Perbaikan & Redesign Content Flow Analytics (`/content-flow?view=analytics`)
 
-**Branch:** `fitur/dashboard-production-stats-wib`  
-**Basis Usulan:** [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](catatan-kerja/usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md)
-
-## Keputusan Desain yang Disetujui Pengguna
-1. **Pengganti `/dashboard`**: Statistik Produksi menggantikan halaman [app/dashboard/page.js](file:///Users/sabeqmmursyid/_cfstudio/app/dashboard/page.js) secara langsung (tidak menambah menu baru di sidebar; `cf_get_studio_stats` MCP tetap dilayani oleh `/api/v2/dashboard/stats` untuk kompatibilitas mundur).
-2. **Tanpa Kartu Biaya Token**: Ringkasan biaya token (`ai_token_usage_ledger`) tidak ditampilkan di `/dashboard` dan tetap dipusatkan di `/reports`.
-3. **Konsistensi Tanggal WIB Menyeluruh**: Perbaikan timezone ke WIB (`Asia/Jakarta`, `GMT+7`) diterapkan pada Pillar Campaign, Multiplier Labs, serta diseragamkan sekalian ke Recipe Labs (`RecipeLabsConfigurationForm.js`) dan RE Campaign (`ReCampaignConfigurationForm.js`).
-4. **Cakupan Dashboard, Penamaan Engine & Penyamaran Mesin Render**: Statistik Produksi di `/dashboard` mencakup seluruh jalur produksi (**Pillar**, **Multiplier**, **Auto Pipeline**, **RE Campaign**, **Recipe Labs**). Label tampilan engine disederhanakan menjadi **`Pillar`** (bukan `Pillar / OPC`) dan **`Multiplier`** (bukan `Multiplier Labs`). Seluruh label/teks UI tidak menampilkan nama `G-Labs` secara eksplisit (disamarkan menjadi **Mesin Render Visual** / **Render Engine**).
+**Target Branch:** `fitur/content-flow-analytics-v2` (dibuat dari `main` terbaru)  
+**Dokumen Terkait:** [content-flow.md](sot/menus/kartu/content-flow.md)  
+**Mode Antislop:** `during` (aturan diterapkan sejak perencanaan, mockup, hingga implementasi kode)
 
 ---
 
-## Execution Task List
+## 1. Hasil Audit & Jawaban Atas Pertanyaan Pengguna
 
-- [x] **Tahap 1 — Mockup HTML Interaktif (`public/mockup_dashboard_production_stats.html`)**: Buat mockup standalone (Light/Dark Mode, Semantic CSS Tokens dari `app/theme.css`, responsif desktop/tablet/mobile, simulasi state Normal/Empty/Loading/Error, filter WIB, grafik tren harian semua engine, matriks brand & engine dengan label `Pillar` dan `Multiplier`, diagnosa bottleneck dengan nama mesin render disamarkan + aksi cepat, serta preview perbandingan perbaikan timestamp WIB di Pillar & Multiplier) dan sajikan di `http://127.0.0.1:4199/mockup_dashboard_production_stats.html` untuk review pengguna sebelum mengedit backend atau React/Next.js.
-- [x] **Tahap 2 — Perbaikan Timezone Backend & Helper WIB (`lib/db-pg.js`, `lib/date-wib.js`, `lib/re-multiplier-worker.js`)**: Tambahkan parser OID `1114` (`TIMESTAMP WITHOUT TIME ZONE`) di `lib/db-pg.js` agar string naive PostgreSQL (`Etc/UTC`) dibaca sebagai UTC (bukan timezone OS `Asia/Jakarta`), buat helper bersama `lib/date-wib.js` (`parseDbTimestampUtc`, `formatWibDateTime`, `formatWibTime`, `getWibDateKey`), dan tambahkan unit test `tests/date-wib-timezone.test.js`.
-- [x] **Tahap 3 — Pembaruan Tampilan Tanggal WIB di UI Campaign (`app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`, `app/multiplier-lab/[id]/page.js`, `app/components/campaign-forms/MultiplierConfigurationForm.js`, `RecipeLabsConfigurationForm.js`, `ReCampaignConfigurationForm.js`)**: Ganti seluruh `.toLocaleString('id-ID')` / `.toLocaleTimeString('id-ID')` di halaman daftar & detail kampanye menjadi helper WIB (`Asia/Jakarta` + label `WIB`).
-- [x] **Tahap 4 — Backend Statistik Produksi (`lib/production-stats.js`, `app/api/v2/dashboard/production-stats/route.js`)**: Bangun agregasi PostgreSQL terisolasi tenant + RBAC brand untuk seluruh engine (`pillar_campaign_items`, `re_multiplier_tasks`, `auto_pipeline_jobs`, `re_campaign_items`, `recipe_items`, `glabs_tasks` yang dilabeli netral sebagai Mesin Render Visual, `content_flow_items`, `publishing_jobs`) berbasis hari WIB (`00:00–23:59`), lengkap dengan endpoint export CSV dan unit test `tests/production-stats.test.js`.
-- [x] **Tahap 5 — Implementasi UI `/dashboard` (`app/dashboard/page.js`)**: Ganti halaman Dashboard lama dengan antarmuka Statistik Produksi terpadu semua engine sesuai mockup yang disetujui (label `Pillar` dan `Multiplier`, tanpa menyebut nama `G-Labs`, 100% semantic tokens, Light/Dark mode, mobile-ready, empty/loading/error state).
-- [x] **Tahap 6 — Verifikasi, Build & Deploy Dev (`5020`)**: Jalankan unit test (`PG_SEARCH_PATH=dev`), `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui kartu menu [dashboard.md](file:///Users/sabeqmmursyid/_cfstudio/sot/menus/kartu/dashboard.md), push branch `fitur/dashboard-production-stats-wib`, dan deploy ke server Dev (`5020`).
+### A. Kenapa Filter Brand Tidak Berfungsi Baik dengan Rentang Waktu Custom Tanggal?
+Ditemukan **3 penyebab** di frontend dan backend:
+1. **Putus Sinkronisasi Brand Tab Atas vs Dropdown Filter (`app/content-flow/page.js` & `ContentFlowAnalytics.js`)**:
+   - Mengklik tab brand di header `app/content-flow/page.js` (`router.push('/content-flow?account=...')`) membuang parameter `&view=analytics`.
+   - Mengubah dropdown `Brand Account` di dalam `ContentFlowAnalytics.js` (`handleBrandFilterChange`) hanya mengubah `draftFilters` tanpa memicu fetch dan tanpa menyelaraskan tab brand di atas, sehingga saat berpindah ke `Custom Range` dan mengganti brand/tanggal, tampilan lama masih bertahan sebelum klik **Terapkan Filter** (atau tertimpa ulang saat `accountQuery` berubah).
+2. **Default `dateDimension = 'production'` + Pergeseran Timezone `production_date`**:
+   - Ketika pengguna memilih rentang tanggal custom (mis. `2026-11-30` s/d `2026-11-30`) untuk melihat postingan hari tersebut, kueri masih menyaring `COALESCE(production_date, created_at)` (kapan video diproduksi, bukan kapan dipublish).
+   - Selain itu, `produced_at` di `lib/contentflow-reporting.js` dibandingkan langsung tanpa `AT TIME ZONE 'Asia/Jakarta'`, dan `timelineSql` selalu mengelompokkan grafik berdasarkan `produced_at::timestamp` meskipun user memilih `Dimensi Tanggal = publish`.
+3. **Kolom Platform Tidak Menyaring Tanggal Saat `dateDimension = 'production'`**:
+   - Saat dimensi masih `production`, angka di kolom platform menghitung semua status `Published` sepanjang masa untuk aset produksi rentang itu, bukan jumlah post yang benar-benar publish pada tanggal custom yang dipilih.
+
+### B. Kenapa Tabel Platform Tidak Semuanya Terisi & Apakah Menggambarkan yang Sebenarnya?
+Berdasarkan pengecekan langsung di database `staging` untuk `momais_story` (`default_tenant`) pada `2026-11-30`:
+- **Yang memang kondisi nyata:** `momais_story` saat ini memang baru mem-publish di **TikTok** dan **Facebook**; untuk **Instagram** dan **YouTube** memang masih `0` (masih `Not Published` / `Scheduled`).
+- **Yang TIDAK akurat / tersembunyi akibat bug kode saat ini:**
+  1. **Filter wajib `nextcloud_url IS NOT NULL AND nextcloud_url <> ''`** di `lib/contentflow-reporting.js` membuang banyak data (pada `momais_story`: hanya **22 dari 47** baris `content_flow_items` yang dihitung; `25` baris hilang; pada `nutribake`: `395` dari `1.014` baris hilang).
+  2. **Ada post publish di `publishing_jobs` yang gagal sinkron ke `content_flow_items`**: Pada `momais_story`, `publishing_jobs` mencatat **3 TikTok `published`** + **2 Facebook `published`**, sedangkan `content_flow_items` hanya mencatat **2 TikTok `Published`** + **2 Facebook `Published`**. Penyebabnya: `syncContentFlowSummary` di `lib/publishing-worker.js` hanya mencocokkan `WHERE video_id = $4`, sehingga job dengan `content_id = 'opc_2509'` (`content_flow_items.id`, bukan `video_id`) terlewat dan status TikTok-nya tetap `Not Published`.
+  3. **Platform `Threads` dan `LinkedIn` tidak dihitung dan tidak ditampilkan** sama sekali di `lib/contentflow-reporting.js` maupun tabel UI, padahal kolom `threads_status`/`threads_publish_date` dan `linkedin_status`/`linkedin_publish_date` serta job di `publishing_jobs` sudah ada.
+  4. **`publishing_jobs.published_at` bernilai `NULL`** pada beberapa job Repliz yang sudah `published` (waktu tayang/selesai tercatat di `COALESCE(published_at, verified_at, scheduled_at, updated_at)`).
 
 ---
 
-## Ringkasan Perubahan (Before & After)
+## 2. Desain Perbaikan (Coding Ulang Fokus pada Total Post Published per Hari × Brand × Platform)
 
-### 1. `lib/db-pg.js` (Parser OID `1114` `TIMESTAMP WITHOUT TIME ZONE` sebagai UTC)
+1. **Tambahkan Filter `today` ("Hari Ini") dan `yesterday` ("Kemarin")** berbasis WIB (`Asia/Jakarta`) di backend (`REPORTING_RANGES`) dan UI (quick-pills + dropdown).
+2. **Jadikan `date_dimension = 'publish'` sebagai default utama** (tetap bisa switch ke `'production'`), karena tujuan utama halaman ini adalah mengetahui *berapa total post yang sudah publish pada hari tertentu, brand tertentu, di platform tertentu*.
+3. **Sumber Kebenaran Publikasi Terpadu (Accurate Count)**:
+   - Untuk hitungan **Total Post Published per Platform × Tanggal × Brand**, gunakan gabungan terdeduplikasi antara:
+     - `publishing_jobs` (`status = 'published'`, tanggal WIB dari `COALESCE(published_at, verified_at, scheduled_at, updated_at) AT TIME ZONE 'Asia/Jakarta'`), dipetakan ke brand via `content_flow_items` (`video_id = content_id OR id = content_id`) atau fallback `publishing_accounts.display_name`.
+     - Ditambah fallback dari `content_flow_items` (`*_status = 'Published'`) untuk item yang di-publish manual di luar `publishing_jobs`, **tanpa** membuang aset yang belum punya `nextcloud_url`.
+   - Perbaiki `syncContentFlowSummary` di `lib/publishing-worker.js` agar mencocokkan `(video_id = $4 OR id = $4)`.
+   - Tampilkan status kesiapan platform per brand (apakah akun platform terdaftar di `publishing_accounts` atau memang belum terhubung / belum ada publish `0`).
+4. **Struktur UI Baru (Minimalis, Jelas, Bebas Slop, 100% Semantic CSS Tokens)**:
+   - **Unified Filter Bar** (sinkron dengan URL `&account=...&view=analytics` dan tab brand atas): dropdown **Rentang Waktu** (`Hari Ini`, `Kemarin`, `7 Hari`, `30 Hari`, `Bulan Ini`, `Bulan Lalu`, `Semua`, `Custom Tanggal`) + input kalender `Dari Tanggal`–`Sampai Tanggal` otomatis muncul saat `Custom`, Brand Account, Platform (filter fokus opsional: Semua / TikTok / Facebook / Instagram / YouTube / Threads / LinkedIn), dan Dimensi Tanggal (`Tanggal Publish` default vs `Tanggal Produksi`).
+   - **Ringkasan Utama (Hero Answer + Kartu Platform)**: langsung menampilkan total post published untuk kombinasi filter aktif + breakdown 6 platform (angka besar monospaced, persentase/kontribusi, indikator status akun terhubung vs `0` post).
+   - **Tabel Matriks Harian (`Tanggal WIB × Platform`)**: memperlihatkan jumlah post ter-publish per hari untuk setiap platform (`Tanggal | Total Post | TikTok | Facebook | Instagram | YouTube | Threads | LinkedIn`) — klik baris/sel tanggal langsung menampilkan daftar detail konten yang publish pada hari/platform tersebut.
+   - **Tabel Ringkasan per Brand (`Brand × Platform`)** & **Tabel Produk** (disederhanakan agar fokus ke performa distribusi publish).
+   - **Modal/Drawer Daftar Post Ter-publish**: menampilkan `video_id`, judul/hook, produk, platform, jam tayang WIB, status, dan tautan permalink.
 
-**Code Sebelum (Current/Before):**
+---
+
+## 3. Execution Task List
+
+- [x] **Tahap 0 — Persiapan Branch**: Buat branch `fitur/content-flow-analytics-v2` dari `main` terbaru.
+- [x] **Tahap 1 — Mockup HTML Interaktif (`public/mockup_content_flow_analytics_v2.html`)**: Buat mockup mandiri (100% semantic CSS tokens Light/Dark Mode, responsif mobile/tablet/desktop sesuai `antislop-ui`, `antislop-layoutmobile`, `antislop-human`) dengan simulasi filter `Hari Ini`, `Kemarin`, `Custom Range`, Brand (`momais_story`, `nutribake`, `Semua Brand`), Platform, Matriks Harian (`Tanggal × Platform`), Ringkasan Brand, dan Drawer Detail Post; tayangkan lewat `npm run mockup:serve` (`http://127.0.0.1:4199/mockup_content_flow_analytics_v2.html`) untuk persetujuan pengguna **sebelum** mengedit backend dan React/Next.js.
+- [x] **Tahap 2 — Perbaikan Backend & Worker Sync (`lib/contentflow-reporting.js`, `app/api/content-flow/reporting/route.js`, `lib/publishing-worker.js`)**: Tambah `today`/`yesterday`, perbaiki agregasi publish WIB terdeduplikasi (`publishing_jobs` + `content_flow_items`, 6 platform, tanpa drop `nextcloud_url` kosong), tambah `daily_matrix` & `published_posts_detail` (untuk modal drill-down), perbaiki `timeline` mode `publish`, serta perbaiki matcher `syncContentFlowSummary`.
+- [x] **Tahap 3 — Coding Ulang UI & Sinkronisasi Tab (`app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/page.js`)**: Terapkan UI baru sesuai mockup yang disetujui, sinkronkan state brand antara tab atas `page.js` dan filter `ContentFlowAnalytics.js` sambil mempertahankan `&view=analytics`, plus export CSV matriks harian & brand.
+- [x] **Tahap 4 — Verifikasi, Dokumentasi & Deploy Dev (`5020`)**: Perbarui dan jalankan unit test `tests/contentflow-reporting.test.js` (`PG_SEARCH_PATH=dev`), verifikasi `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui kartu [content-flow.md](sot/menus/kartu/content-flow.md), push branch `fitur/content-flow-analytics-v2`, dan deploy ke Dev (`5020`) untuk uji manual pengguna.
+
+---
+
+## 4. Potongan Kode Sebelum & Sesudah (Before & After)
+
+### 4.1 `lib/contentflow-reporting.js`
+
+**Code Sebelum (Current/Before)** (baris 4–68 & 161–180):
 ```js
-// Parse tipe PostgreSQL DATE (OID: 1082) sebagai raw string 'YYYY-MM-DD'
-// Mencegah pergeseran hari akibat konversi UTC vs Local Timezone
-types.setTypeParser(1082, (val) => val);
+export const REPORTING_DATE_DIMENSIONS = new Set(['production', 'publish']);
+export const REPORTING_PIPELINE_STATUSES = new Set(['all', 'Completed', 'In Production']);
+export const REPORTING_RANGES = new Set(['7d', '30d', 'this_month', 'last_month', 'all', 'custom']);
+...
+  const dateDimension = params.date_dimension || params.dateDimension || 'production';
+...
+  if (!range) {
+    if (rawDateFrom || rawDateTo) {
+      range = 'custom';
+    } else {
+      range = '30d';
+    }
+  }
+...
+  if (range === '7d') {
+    dateTo = todayStr;
+    dateFrom = addDaysJakarta(todayStr, -6);
+  } else if (range === '30d') {
+    ...
+  }
+...
+  const baseWhere = [
+    'tenant_id = $1',
+    "nextcloud_url IS NOT NULL AND nextcloud_url <> ''"
+  ];
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-// Parse tipe PostgreSQL DATE (OID: 1082) sebagai raw string 'YYYY-MM-DD'
-// Mencegah pergeseran hari akibat konversi UTC vs Local Timezone
-types.setTypeParser(1082, (val) => val);
-
-// PostgreSQL server memakai TimeZone = Etc/UTC, sehingga kolom TIMESTAMP WITHOUT TIME ZONE (OID: 1114)
-// menyimpan jam UTC tanpa offset. Paksa parsing sebagai UTC agar node-postgres tidak menganggapnya
-// sebagai waktu lokal proses Node.js (TZ=Asia/Jakarta) dan menggesernya mundur -7 jam.
-types.setTypeParser(1114, (val) => parsePgTimestampAsUtc(val));
+export const REPORTING_DATE_DIMENSIONS = new Set(['publish', 'production']);
+export const REPORTING_PIPELINE_STATUSES = new Set(['all', 'Completed', 'In Production']);
+export const REPORTING_RANGES = new Set(['today', 'yesterday', '7d', '30d', 'this_month', 'last_month', 'all', 'custom']);
+export const REPORTING_PLATFORMS = new Set(['all', 'tiktok', 'facebook', 'instagram', 'youtube', 'threads', 'linkedin']);
+...
+  const dateDimension = params.date_dimension || params.dateDimension || 'publish';
+  const platformFilter = String(params.platform || 'all').toLowerCase();
+...
+  if (range === 'today') {
+    dateFrom = todayStr;
+    dateTo = todayStr;
+  } else if (range === 'yesterday') {
+    const yest = addDaysJakarta(todayStr, -1);
+    dateFrom = yest;
+    dateTo = yest;
+  } else if (range === '7d') {
+    dateTo = todayStr;
+    dateFrom = addDaysJakarta(todayStr, -6);
+  }
+...
+  // Hapus filter wajib nextcloud_url agar seluruh aset & publish tercatat akurat.
+  // Gabungkan event publish dari publishing_jobs (status='published') + fallback content_flow_items (*_status='Published'),
+  // terdeduplikasi per (video_id/content_id, platform) dengan timestamp WIB (Asia/Jakarta),
+  // serta kembalikan: summary, platforms (6 platform), connected_platforms_by_brand, daily_matrix, brands, products, published_posts.
 ```
 
 ---
 
-### 2. `lib/date-wib.js` (File Baru — Helper Parsing & Format Tanggal WIB)
+### 4.2 `app/api/content-flow/reporting/route.js`
 
-**Code Sebelum (Current/Before):**
+**Code Sebelum (Current/Before)** (baris 7–35):
 ```js
-// Belum ada helper bersama; setiap halaman memanggil langsung:
-new Date(c.created_at).toLocaleString('id-ID')
+    const { searchParams } = new URL(request.url);
+    const filters = parseAndValidateReportingFilters(searchParams);
+    ...
+    const result = await getContentFlowReporting({ ...filters, allowedAccounts });
+    return NextResponse.json({ success: true, filters, ...result });
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-export const WIB_TIME_ZONE = 'Asia/Jakarta';
-
-export function parseTimestampSafe(value) { ... }
-export function formatWibDateTime(value, { includeSeconds = true, includeSuffix = true } = {}) { ... }
-export function formatWibTime(value, { includeSeconds = true, includeSuffix = true } = {}) { ... }
-export function getWibDateString(dateObj = new Date()) { ... }
+    const { searchParams } = new URL(request.url);
+    const filters = parseAndValidateReportingFilters(searchParams);
+    // Mendukung parameter baru: range=today|yesterday|..., platform=all|tiktok|facebook|instagram|youtube|threads|linkedin,
+    // serta default date_dimension=publish (tetap backward-compatible jika klien mengirim date_dimension=production).
+    ...
+    const result = await getContentFlowReporting({ ...filters, allowedAccounts });
+    return NextResponse.json({ success: true, filters, ...result });
 ```
 
 ---
 
-### 3. `app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`, `app/multiplier-lab/[id]/page.js`, `MultiplierConfigurationForm.js`, `RecipeLabsConfigurationForm.js`, `ReCampaignConfigurationForm.js`
+### 4.3 `lib/publishing-worker.js`
 
-**Code Sebelum (Current/Before):**
+**Code Sebelum (Current/Before)** (baris 222–231):
+```js
+    await pgQuery(`
+      UPDATE content_flow_items
+      SET
+        ${cols.status} = $1,
+        ${cols.date} = CASE WHEN $1 = 'Published' THEN $2 ELSE ${cols.date} END,
+        ${cols.permalink} = COALESCE($3, ${cols.permalink}),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE video_id = $4 AND tenant_id = $5
+    `, [statusText, nowIso, permalink, content_id, tenant_id]);
+```
+
+**Code Sesudah (Proposed/After):**
+```js
+    await pgQuery(`
+      UPDATE content_flow_items
+      SET
+        ${cols.status} = $1,
+        ${cols.date} = CASE WHEN $1 = 'Published' THEN $2 ELSE ${cols.date} END,
+        ${cols.permalink} = COALESCE($3, ${cols.permalink}),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE (video_id = $4 OR id = $4) AND tenant_id = $5
+    `, [statusText, nowIso, permalink, content_id, tenant_id]);
+```
+
+---
+
+### 4.4 `app/content-flow/page.js`
+
+**Code Sebelum (Current/Before)** (baris 1168–1204):
 ```jsx
-// app/pillar-campaigns/page.js:2741
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/pillar-campaigns/page.js:2522
-{schedulerDetail.last_tick_at ? new Date(schedulerDetail.last_tick_at).toLocaleTimeString('id-ID') : 'belum ada'}
-// app/pillar-campaigns/[id]/page.js:3766 & 3956
-{new Date(campaign.created_at).toLocaleString('id-ID')}
-{new Date(item.created_at).toLocaleString('id-ID')}
-// app/multiplier-lab/[id]/page.js:793
-{firstTask?.created_at ? new Date(firstTask.created_at).toLocaleString('id-ID') : '-'}
-// app/components/campaign-forms/MultiplierConfigurationForm.js:3315
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/components/campaign-forms/RecipeLabsConfigurationForm.js:2710
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/components/campaign-forms/ReCampaignConfigurationForm.js:2378
-{new Date(c.created_at).toLocaleString('id-ID')}
+              <button
+                className={`contentflow-brand-tab ${accountFilter === 'all' ? 'contentflow-brand-tab-active' : ''}`}
+                onClick={() => {
+                  setAccountFilter('all');
+                  router.push('/content-flow?account=all');
+                }}
+              >
+...
+                      onClick={() => {
+                        setAccountFilter(acc);
+                        router.push(`/content-flow?account=${encodeURIComponent(acc)}`);
+                      }}
 ```
 
 **Code Sesudah (Proposed/After):**
 ```jsx
-import { formatWibDateTime, formatWibTime } from '@/lib/date-wib';
-
-// Seluruh titik tampilan tanggal/waktu memakai helper WIB konsisten:
-{formatWibDateTime(c.created_at)}
-{schedulerDetail.last_tick_at ? formatWibTime(schedulerDetail.last_tick_at) : 'belum ada'}
-{formatWibDateTime(campaign.created_at)}
-{formatWibDateTime(item.created_at)}
-{firstTask?.created_at ? formatWibDateTime(firstTask.created_at) : '-'}
+              <button
+                className={`contentflow-brand-tab ${accountFilter === 'all' ? 'contentflow-brand-tab-active' : ''}`}
+                onClick={() => handleSelectBrandTab('all')}
+              >
+...
+                      onClick={() => handleSelectBrandTab(acc)}
+// Di mana handleSelectBrandTab(acc) mempertahankan searchParams aktif (termasuk view=analytics)
+// dan ContentFlowAnalytics juga menerima callback onAccountChange untuk menyinkronkan URL + tab atas saat dropdown Brand diubah.
 ```
 
 ---
 
-### 4. `lib/production-stats.js` & `app/api/v2/dashboard/production-stats/route.js` (File Baru)
+### 4.5 `app/content-flow/ContentFlowAnalytics.js`
 
-**Code Sebelum (Current/Before):**
-```js
-// Sebelumnya /dashboard hanya memanggil:
-// GET /api/stats -> getStats() (angka total statis tanpa filter tanggal/engine)
-// GET /api/v2/dashboard/stats -> stok & published count per brand dari content_flow_items
+**Code Sebelum (Current/Before)** (baris 63–141 & 409–416):
+```jsx
+export default function ContentFlowAnalytics({ accountQuery = 'all' }) {
+  const [draftFilters, setDraftFilters] = useState({
+    range: '30d',
+    dateDimension: 'production',
+    dateFrom: get30DaysAgoString(),
+    dateTo: getTodayString(),
+    account: accountQuery,
+    product: 'all',
+    pipelineStatus: 'all'
+  });
+...
+  useEffect(() => {
+    if (accountQuery && accountQuery !== draftFilters.account) {
+      setDraftFilters(prev => ({ ...prev, account: accountQuery, product: 'all' }));
+      setActiveFilters(prev => ({ ...prev, account: accountQuery, product: 'all' }));
+    }
+  }, [accountQuery]);
+...
+  const handleBrandFilterChange = (newBrand) => {
+    setDraftFilters(prev => ({ ...prev, account: newBrand, product: 'all' }));
+  };
+...
+              <option value="7d">7 Hari Terakhir</option>
+              <option value="30d">30 Hari Terakhir</option>
+              <option value="this_month">Bulan Ini</option>
+              <option value="last_month">Bulan Lalu</option>
+              <option value="all">Semua Data (Global)</option>
+              <option value="custom">Custom Range</option>
 ```
 
 **Code Sesudah (Proposed/After):**
-```js
-// app/api/v2/dashboard/production-stats/route.js
-// GET /api/v2/dashboard/production-stats?range=30d&brand=all&engine=all&format=json|csv
-// Dilindungi withTenantContext(user), memfilter tenant_id dan RBAC user.assignedBrandNames.
-// Cakupan engine: Pillar, Multiplier, Auto Pipeline, RE Campaign, Recipe Labs,
-// plus kesehatan Mesin Render Visual (glabs_tasks) dan handoff/tayang (content_flow_items, publishing_jobs).
-// Mengembalikan: { kpis, dailyTrend, brandMatrix, engineBreakdown, bottlenecks, attentionItems, renderHealth }
-// Catatan: /api/v2/dashboard/stats tetap dipertahankan untuk MCP cf_get_studio_stats.
-```
-
----
-
-### 5. `app/dashboard/page.js` (Penggantian Halaman Dashboard Lama)
-
-**Code Sebelum (Current/Before):**
 ```jsx
-// app/dashboard/page.js (434 baris)
-// Menampilkan 4 kartu statis (contentReadyCount, activeCampaignCount, productCount, platformStats),
-// tabel 5 item terbaru content_flow_items, serta 2 kolom brand stock & platform progress.
-```
-
-**Code Sesudah (Proposed/After):**
-```jsx
-// app/dashboard/page.js
-// Halaman Statistik Produksi Terpadu berbasis /api/v2/dashboard/production-stats:
-// - Filter Bar WIB (Rentang Waktu, Brand, Engine: Pillar / Multiplier / Auto Pipeline / Recipe Labs / RE Campaign, Refresh, Export CSV)
-// - 5 Kartu KPI Produksi (Selesai & Rasio Sukses, Total Dimulai, Proses/Review, Gagal & Macet >=60m, Durasi & Sync ContentFlow)
-// - Grafik Tren Harian WIB (toggle Per Status vs Per Engine)
-// - Diagnosa Bottleneck (failed_stage Multiplier, tahap gagal Pillar, Throughput Mesin Render Visual tanpa menyebut G-Labs)
-// - Matriks Per Brand & Perbandingan Per Engine (label "Pillar" dan "Multiplier")
-// - Tabel Item Perlu Tindakan (Gagal, Macet >=60m, Waiting Approval) dengan tautan langsung
+export default function ContentFlowAnalytics({ accountQuery = 'all', onAccountChange }) {
+  // Default ke 'today' + dateDimension 'publish' (atau preset cepat Hari Ini / Kemarin / 7d / 30d / Bulan Ini / Custom)
+  // Auto-apply saat memilih preset waktu, brand, platform, maupun dimensi tanggal;
+  // saat range === 'custom', validasi tanggal langsung di UI dan terapkan secara konsisten bersama brand aktif.
+  // Tampilan difokuskan ulang menjadi:
+  // 1) Filter Bar + Quick Range Pills (Hari Ini, Kemarin, 7 Hari, 30 Hari, Bulan Ini, Bulan Lalu, Semua, Custom)
+  // 2) Hero Summary & 6 Platform Cards (TikTok, Facebook, Instagram, YouTube, Threads, LinkedIn) dengan status koneksi akun
+  // 3) Matriks Harian Published (Tanggal WIB × Platform) + klik baris/sel untuk daftar post detail
+  // 4) Ringkasan per Brand & Produk + Export CSV
 ```
