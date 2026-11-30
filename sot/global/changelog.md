@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.74.1 — Hotfix Metrik Filter Brand ContentFlow Publishing (01/12/2026)
+- Terapkan filter brand, platform, akun, dan pencarian pada metricsQuery listPublishingJobs lintas OPC & non-OPC dengan batas hari WIB
+- Sinkronkan dua arah tab brand atas ContentFlow dengan dropdown PublishingScheduler berbasis token normalisasi
+- Tambah unit test filter metrik brand dan perbarui kartu menu content-flow.md
+
 ## V2.74.0 — CF Performance Analytics v2 & Caption TikTok Tanpa CTA Bio (30/11/2026)
 - Isolasi brand tenant, jadwal dini hari bertahap, dan redesign UI CF Performance serta Publishing Stats
 - Hapus ajakan CTA bio dan URL eksternal dari caption TikTok lintas prompt, formatter, dan sanitizer akhir publishing_jobs
