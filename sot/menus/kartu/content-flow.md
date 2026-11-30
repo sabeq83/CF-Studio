@@ -1,6 +1,6 @@
 # Kartu Menu: CF Library / CF Scheduling / CF Publishing
 
-Terakhir dicek: 30 November 2026 · Versi aplikasi: v2.74.0
+Terakhir dicek: 1 Desember 2026 · Versi aplikasi: v2.74.1
 Alamat: `/content-flow` (`CF Library`), `/content-flow?view=publishing` (`CF Scheduling`), `/content-flow?view=analytics` (`CF Publishing`) · Kelompok: PUBLISHING · Kunci izin menu: `content_flow`
 
 ## Fungsi
@@ -31,6 +31,7 @@ Pusat staging dan penjadwalan konten jadi. Semua video dan artikel yang selesai 
 6. Media staging Google Drive/R2 untuk Repliz memakai deduplikasi 1 file per video lintas platform (`mediaKey` di `appProperties`) dan dibersihkan otomatis berbasis status (`published`/`draft_created`: 2 jam, `cancelled`: 1 jam, `failed`/`needs_review`: 3 hari, `scheduled` tidak dihapus; dijaga *ref-counting* lintas platform).
 7. **Publishing Stats (`/content-flow?view=analytics`):** mendukung filter `today` & `yesterday` (WIB), custom kalender, sinkron tab brand atas + dropdown + URL `&view=analytics`, menggabungkan event terdeduplikasi dari `publishing_jobs` (`status='published'`) + fallback `content_flow_items` untuk 6 platform (`tiktok`, `facebook`, `instagram`, `youtube`, `threads`, `linkedin`) tanpa membuang item tanpa `nextcloud_url`, serta menyediakan matriks publish harian (`Tanggal WIB × Platform`) dan modal detail post. `syncContentFlowSummary` mencocokkan `(video_id = $4 OR id = $4)`.
 8. Penjadwalan ke `platform = 'tiktok'` (`schedulePublishingJobs` dan `createPublishingJobs`) melewati sanitizer akhir untuk menghapus ajakan ke `"bio"` dan URL eksternal dari `caption_snapshot` tanpa menghapus kata berawalan `bio-` seperti `"biologis"`, dan mencatat audit sanitasi di `provider_state_json`.
+9. **Card Metrik CF Scheduling (`/content-flow?view=publishing`):** `metricsQuery` di `lib/publishing-repository.js` mengikuti filter aktif (`brand`, `platform`, `accountId`, `search`) tanpa terpotong oleh tab `view` atau filter `status`, menghitung `Published Hari Ini` dalam zona WIB (`Asia/Jakarta`), mencocokkan brand lintas OPC & non-OPC via token alfanumerik (`COALESCE(c.brand_profile_id, pc.brand_profile_id)`), dan tersinkron dua arah antara tab brand atas dengan dropdown `PublishingScheduler`.
 
 ## Belum ada / batasan
 - Kalender belum menampilkan konten dari platform lain yang posting manual (hanya yang lewat sistem ini).
