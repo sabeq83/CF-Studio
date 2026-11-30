@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 30 November 2026
+Terakhir diperbarui: 1 Desember 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md](usulan/USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md) | Analisa & usulan hotfix `/content-flow?view=publishing`: 4 card metrik (**Terjadwal**, **Published Hari Ini**, **Menunggu Retry**, **Perlu Tindakan**) dan tab `Antrean (N)` tidak berubah saat berganti brand karena `metricsQuery` di `lib/publishing-repository.js` mengabaikan filter, pencocokan token brand/JOIN `brand_profile_id`, timezone WIB, serta sinkronisasi dua arah dropdown vs tab brand atas |
 | [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md) | Audit & usulan perbaikan CF Performance (`/performance`): scoping pengambilan data per tenant/brand/RBAC, penjadwalan pagi hari (`00:30–01:30 WIB`) anti-lonjakan multi-tenant, dan redesain UI statistik per post, per platform, & per brand |
 | [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md) | Usulan Halaman Statistik Produksi (`/production-stats`) lintas engine & brand, serta analisis akar masalah + perbaikan timezone tanggal GMT+0 ke WIB (`GMT+7`) di Pillar & Multiplier (`pg` OID `1114` + `lib/date-wib.js`) |
 | [USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md](usulan/USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md) | Analisa infinite loop Remotion item `#2479` di Staging (`417` file MP4 / `425 MB`), 5 akar masalah (absolute path vs `public/`, PostgreSQL BIGINT `"0" === 0`, preset/template hardcoded, missing `await`, symlink `public/rendered`), & usulan mitigasi + hotfix |

@@ -71,6 +71,7 @@ export default function PublishingScheduler({
   onBackToLibrary = null,
   modalOnly = false,
   controlledBrandProfileId = null,
+  onBrandChange = null,
   controlledAccountName = null,
   controlledContentRunIds = null,
   controlledProgramId = null
@@ -295,19 +296,50 @@ export default function PublishingScheduler({
       .catch(() => {});
   }, []);
 
+  const normalizeBrandToken = useCallback((val) => {
+    return String(val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }, []);
+
   // Combined Brand Options (Strictly scoped to active tenant brand profiles & active tenant jobs)
   const allBrandOptions = useMemo(() => {
-    const names = new Set();
+    const byToken = new Map();
+    const addOption = (rawName) => {
+      const name = String(rawName || '').trim();
+      if (!name || name === 'all') return;
+      const token = normalizeBrandToken(name);
+      const key = token || name.toLowerCase();
+      if (!byToken.has(key)) {
+        byToken.set(key, { brand_name: name, token });
+      }
+    };
     // 1. Profil brand resmi milik tenant aktif
-    availableBrands.forEach(b => {
-      if (b.brand_name && b.brand_name.trim()) names.add(b.brand_name.trim());
-    });
+    availableBrands.forEach(b => addOption(b.brand_name));
     // 2. Brand yang terdapat pada item publishing aktif di tenant ini
-    jobs.forEach(j => {
-      if (j.brand_profile && j.brand_profile.trim()) names.add(j.brand_profile.trim());
-    });
-    return Array.from(names).sort().map(name => ({ brand_name: name }));
-  }, [availableBrands, jobs]);
+    jobs.forEach(j => addOption(j.brand_profile));
+    // 3. Brand terpilih dari tab atas ContentFlow jika belum masuk daftar
+    if (controlledBrandProfileId && controlledBrandProfileId !== 'all') {
+      addOption(controlledBrandProfileId);
+    }
+    return Array.from(byToken.values()).sort((a, b) => a.brand_name.localeCompare(b.brand_name));
+  }, [availableBrands, jobs, controlledBrandProfileId, normalizeBrandToken]);
+
+  const selectedBrandOptionValue = useMemo(() => {
+    if (!filterBrandProfile || filterBrandProfile === 'all') return 'all';
+    const targetToken = normalizeBrandToken(filterBrandProfile);
+    const matched = allBrandOptions.find(opt =>
+      opt.brand_name.toLowerCase() === filterBrandProfile.toLowerCase() ||
+      (targetToken && opt.token === targetToken)
+    );
+    return matched ? matched.brand_name : filterBrandProfile;
+  }, [filterBrandProfile, allBrandOptions, normalizeBrandToken]);
+
+  const handleBrandSelectChange = (nextBrand) => {
+    const val = nextBrand || 'all';
+    setFilterBrandProfile(val);
+    if (typeof onBrandChange === 'function') {
+      onBrandChange(val);
+    }
+  };
 
   // Load Settings for Cloud Base Domain & Check Google OAuth Return Draft
   useEffect(() => {
@@ -1347,8 +1379,8 @@ export default function PublishingScheduler({
         {/* Filters */}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <select
-            value={filterBrandProfile}
-            onChange={(e) => setFilterBrandProfile(e.target.value)}
+            value={selectedBrandOptionValue}
+            onChange={(e) => handleBrandSelectChange(e.target.value)}
             style={{ background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 7, fontSize: 12 }}
             title="Filter berdasarkan Brand Profile"
           >

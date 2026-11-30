@@ -851,6 +851,18 @@ function ContentFlowHubPageContent() {
               initialPreloadItem={schedulePreloadItem}
               initialPreloadItems={bulkPreloadItems}
               controlledBrandProfileId={accountQuery !== 'all' ? accountQuery : null}
+              onBrandChange={(nextBrand) => {
+                if (!nextBrand || nextBrand === 'all') {
+                  handleSelectBrandTab('all');
+                  return;
+                }
+                const nextToken = String(nextBrand).toLowerCase().replace(/[^a-z0-9]/g, '');
+                const matchedTabAcc = availableAccounts.find(acc =>
+                  acc.toLowerCase() === String(nextBrand).toLowerCase() ||
+                  (nextToken && acc.toLowerCase().replace(/[^a-z0-9]/g, '') === nextToken)
+                );
+                handleSelectBrandTab(matchedTabAcc || nextBrand);
+              }}
               onBackToLibrary={() => {
                 handleSwitchView('library');
                 setSchedulePreloadItem(null);
@@ -1130,7 +1142,8 @@ function ContentFlowHubPageContent() {
                   ? availableAccounts
                   : availableAccounts.filter(acc => userAssigned.map(b => b.toLowerCase()).includes(acc.toLowerCase()));
                 return displayAccs.map((acc) => {
-                  const isSelected = accountFilter.toLowerCase() === acc.toLowerCase();
+                  const isSelected = accountFilter.toLowerCase() === acc.toLowerCase() ||
+                    (accountFilter !== 'all' && accountFilter.toLowerCase().replace(/[^a-z0-9]/g, '') === acc.toLowerCase().replace(/[^a-z0-9]/g, ''));
                   return (
                     <button
                       className={`contentflow-brand-tab ${isSelected ? 'contentflow-brand-tab-active' : ''}`}
