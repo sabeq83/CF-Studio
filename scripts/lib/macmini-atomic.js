@@ -69,7 +69,7 @@ echo "mode=dry-run"
 test -d "$legacy"
 test -f "$legacy/.env.local"
 git ls-remote "$repo" HEAD >/dev/null
-for rel in data logs public/uploads public/temp; do
+for rel in data logs public/uploads public/temp public/rendered; do
   if test -e "$legacy/$rel"; then du -sh "$legacy/$rel"; else echo "missing $rel"; fi
 done
 echo "atomic_root=$root"
@@ -85,7 +85,7 @@ if test ! -d "$source_root/.git"; then
 else
   git -C "$source_root" remote set-url origin "$repo"
 fi
-for rel in data logs public/uploads public/temp; do
+for rel in data logs public/uploads public/temp public/rendered; do
   mkdir -p "$shared/$rel"
   if test -d "$legacy/$rel"; then rsync -a "$legacy/$rel/" "$shared/$rel/"; fi
 done
@@ -94,7 +94,7 @@ find "$legacy/public" -maxdepth 1 -type f -name '*logs*.txt' -exec cp -p {} "$sh
 chmod 600 "$shared/.env.local"
 git -C "$source_root" fetch --prune --tags origin
 echo "bootstrap_ready=true"
-for rel in data logs public/uploads public/temp; do
+for rel in data logs public/uploads public/temp public/rendered; do
   printf '%s files=' "$rel"; find "$shared/$rel" -type f | wc -l | tr -d ' '; echo
 done`;
 }
@@ -163,12 +163,14 @@ rollback_pre_activation() {
   git -C "$source_root" worktree remove --force "$release" 2>/dev/null || true
 }
 trap 'rollback_pre_activation; cleanup' ERR
-rm -rf "$release/data" "$release/logs" "$release/public/uploads" "$release/public/temp"
+rm -rf "$release/data" "$release/logs" "$release/public/uploads" "$release/public/temp" "$release/public/rendered"
 ln -s "$shared/data" "$release/data"
 ln -s "$shared/logs" "$release/logs"
 mkdir -p "$release/public"
 ln -s "$shared/public/uploads" "$release/public/uploads"
 ln -s "$shared/public/temp" "$release/public/temp"
+mkdir -p "$shared/public/rendered"
+ln -s "$shared/public/rendered" "$release/public/rendered"
 ln -s "$shared/.env.local" "$release/.env.local"
 for log_file in "$shared/public-runtime-logs"/*logs*.txt; do
   test -e "$log_file" || continue
@@ -182,7 +184,7 @@ DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=${shellQuote(c.schema)} npm run buil
 printf '{"environment":"${c.environment}","release_id":"%s","git_sha":"%s","previous":"%s","built_at":"%s"}\n' \
   "$release_id" "$sha" "$previous" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$release/deployment-manifest.json"
 if test -z "$previous"; then
-  for rel in data logs public/uploads public/temp; do
+  for rel in data logs public/uploads public/temp public/rendered; do
     if test -d "$legacy/$rel"; then rsync -a "$legacy/$rel/" "$shared/$rel/"; fi
   done
   find "$legacy/public" -maxdepth 1 -type f -name '*logs*.txt' -exec cp -p {} "$shared/public-runtime-logs/" \\; 2>/dev/null || true

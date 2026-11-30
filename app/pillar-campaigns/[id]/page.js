@@ -11,6 +11,7 @@ import { FINISHING_TEMPLATE_REGISTRY, getFinishingTemplateMeta, getEffectiveFini
 import FinishingTemplatePreview from '../../components/FinishingTemplatePreview';
 import { isPillarItemBlocked, getPillarItemBlockInfo, getPillarItemStatusInfo } from '@/lib/vo-status-ui';
 import { stripInternalVisualPromptTags } from '@/lib/scene-brief';
+import { formatWibDateTime } from '@/lib/date-wib';
 
 const writeToClipboard = (text) => {
   if (typeof window !== 'undefined') {
@@ -747,10 +748,12 @@ export default function PillarCampaignDetailPage() {
               border = '1px solid rgba(16, 185, 129, 0.5)';
               label = `✓ ${stage.label}`;
             } else if (stage.status === 'skipped') {
-              color = 'rgba(255, 255, 255, 0.4)';
+              color = 'var(--text-muted)';
               bg = 'var(--surface-interactive)';
               border = '1px dashed var(--border-subtle)';
-              label = `⚡ ${stage.label}`;
+              label = stage.key === 'tts' && campaign?.audio_engine_mode === 'no_vo'
+                ? '🔇 Tanpa VO (Skipped)'
+                : `⚡ ${stage.label}`;
             } else if (stage.status === 'danger') {
               color = 'var(--text-primary)';
               bg = 'var(--status-danger-soft)';
@@ -1655,7 +1658,10 @@ export default function PillarCampaignDetailPage() {
         setWorkflowSettings(prev => ({
           ...prev,
           [item.id]: {
-            enable_tts: campaign.enable_tts !== 0,
+            audio_engine_mode: campaign.audio_engine_mode || (campaign.enable_tts === 0 ? 'native_veo' : 'minimax_tts'),
+            no_vo_audio_bed: campaign.no_vo_audio_bed || 'native_sfx_ambience',
+            on_screen_text_mode: campaign.on_screen_text_mode || 'short_caption_overlay',
+            enable_tts: campaign.enable_tts !== 0 && campaign.audio_engine_mode !== 'no_vo' && campaign.audio_engine_mode !== 'native_veo',
             enable_glabs: campaign.enable_glabs !== 0,
             enable_ffmpeg: campaign.enable_ffmpeg !== 0,
             voice_provider: campaign.voice_provider || 'minimax',
@@ -1867,7 +1873,7 @@ export default function PillarCampaignDetailPage() {
         }
       }
 
-      if (settings.enable_tts) {
+      if (settings.enable_tts && settings.audio_engine_mode !== 'no_vo' && settings.audio_engine_mode !== 'native_veo') {
         const missingVoClips = [];
         plan.forEach((p, idx) => {
           if (!p.new_vo || p.new_vo.trim() === '') {
@@ -1893,7 +1899,10 @@ export default function PillarCampaignDetailPage() {
             ig_caption: sc.ig_caption,
             yt_title: sc.yt_title,
             yt_desc: sc.yt_desc,
-            enable_tts: settings.enable_tts,
+            audio_engine_mode: settings.audio_engine_mode || 'minimax_tts',
+            no_vo_audio_bed: settings.no_vo_audio_bed || 'native_sfx_ambience',
+            on_screen_text_mode: settings.on_screen_text_mode || 'short_caption_overlay',
+            enable_tts: settings.audio_engine_mode === 'minimax_tts' && settings.enable_tts,
             enable_glabs: settings.enable_glabs,
             enable_ffmpeg: settings.enable_ffmpeg,
             voice_provider: settings.voice_provider,
@@ -1954,7 +1963,10 @@ export default function PillarCampaignDetailPage() {
             ig_caption: sc.ig_caption,
             yt_title: sc.yt_title,
             yt_desc: sc.yt_desc,
-            enable_tts: settings.enable_tts,
+            audio_engine_mode: settings.audio_engine_mode || 'minimax_tts',
+            no_vo_audio_bed: settings.no_vo_audio_bed || 'native_sfx_ambience',
+            on_screen_text_mode: settings.on_screen_text_mode || 'short_caption_overlay',
+            enable_tts: settings.audio_engine_mode === 'minimax_tts' && settings.enable_tts,
             enable_glabs: settings.enable_glabs,
             enable_ffmpeg: settings.enable_ffmpeg,
             voice_provider: settings.voice_provider,
@@ -3220,14 +3232,54 @@ export default function PillarCampaignDetailPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <label className="switch">
-                      <input type="checkbox" checked={!!settings.enable_tts} disabled={isReadOnly} onChange={() => toggleSetting('enable_tts')} />
-                      <span className="slider round"></span>
-                    </label>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>Generate TTS (Audio Voiceover)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>Mode Audio / VO:</span>
+                    <select
+                      disabled={isReadOnly}
+                      value={settings.audio_engine_mode || (settings.enable_tts ? 'minimax_tts' : 'native_veo')}
+                      onChange={(e) => {
+                        const mode = e.target.value;
+                        updateSettingField('audio_engine_mode', mode);
+                        updateSettingField('enable_tts', mode === 'minimax_tts');
+                      }}
+                      style={{ padding: '6px 10px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', borderRadius: '6px', fontSize: '0.78rem' }}
+                    >
+                      <option value="minimax_tts">🎙️ Generate TTS (Audio Voiceover)</option>
+                      <option value="native_veo">🔊 Native Veo 3.1 Audio (Tanpa TTS Eksternal)</option>
+                      <option value="no_vo">🔇 Tanpa VO (ASMR / Visual / Teks Layar)</option>
+                    </select>
                   </div>
-                  {settings.enable_tts && (
+                  {settings.audio_engine_mode === 'no_vo' && (
+                    <div style={{ background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)', borderRadius: '6px', padding: '10px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary)', marginBottom: '4px', fontWeight: 600 }}>Bed Audio Non-VO</label>
+                        <select
+                          disabled={isReadOnly}
+                          value={settings.no_vo_audio_bed || 'native_sfx_ambience'}
+                          onChange={(e) => updateSettingField('no_vo_audio_bed', e.target.value)}
+                          style={{ width: '100%', padding: '6px 8px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', borderRadius: '4px', fontSize: '0.75rem' }}
+                        >
+                          <option value="native_sfx_ambience">SFX &amp; Ambience Ruangan Alami</option>
+                          <option value="bgm_only">Musik BGM Saja</option>
+                          <option value="native_sfx_plus_bgm">SFX Ruangan + BGM</option>
+                          <option value="silent">Senyap Total</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary)', marginBottom: '4px', fontWeight: 600 }}>Teks Layar Cerita</label>
+                        <select
+                          disabled={isReadOnly}
+                          value={settings.on_screen_text_mode || 'short_caption_overlay'}
+                          onChange={(e) => updateSettingField('on_screen_text_mode', e.target.value)}
+                          style={{ width: '100%', padding: '6px 8px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', borderRadius: '4px', fontSize: '0.75rem' }}
+                        >
+                          <option value="short_caption_overlay">Aktif — Teks Singkat 3-6 Kata</option>
+                          <option value="off">Nonaktif — Visual Murni</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                  {settings.audio_engine_mode === 'minimax_tts' && settings.enable_tts && (
                     <div style={{ background: 'var(--overlay-subtle)', border: '1px solid var(--surface-interactive)', borderRadius: '6px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>Voice Provider</label>
@@ -3712,7 +3764,7 @@ export default function PillarCampaignDetailPage() {
                 <span style={{ opacity: 0.3 }}>|</span>
                 <span>🏷️ Brand: <strong>{campaign.account_name || campaign.brand_name || 'Tidak Ditentukan'}</strong></span>
                 <span style={{ opacity: 0.3 }}>|</span>
-                <span>📅 Dibuat: <strong>{new Date(campaign.created_at).toLocaleString('id-ID')}</strong></span>
+                <span>📅 Dibuat: <strong>{formatWibDateTime(campaign.created_at)}</strong></span>
                 <span style={{ opacity: 0.3 }}>|</span>
                 {campaign?.execution_mode === 'full_autopilot' ? (
                   <span style={{ fontSize: '0.72rem', background: 'var(--status-success)', color: 'var(--text-primary)', padding: '3px 8px', borderRadius: 4, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -3778,310 +3830,6 @@ export default function PillarCampaignDetailPage() {
               )}
             </div>
           </div>
-
-          {/* 4. Accordion Info Konfigurasi */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '24px', marginBottom: '24px' }}>
-
-            {/* Accordion A: Info Konfigurasi Basic Creative Strategy */}
-            <details open style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-              <summary style={{ padding: '16px 20px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
-                <span>📂 Info Konfigurasi Basic Creative Strategy</span>
-              </summary>
-              <div style={{ padding: '20px', borderTop: '1px solid var(--border)', background: 'var(--overlay-subtle)', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>🏷️ Nama Akun (Brand Account)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.account_name || campaign.brand_name || 'Tidak Ditentukan'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Parent Folder Nextcloud</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.nextcloud_parent_folder || 'Default Parent Folder'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Bahasa Naskah Voiceover (Script Language)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.target_language || 'id-ID'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>🎯 Target Demografi & Tone Bahasa</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{getDemographicLabel(campaign.target_demographic, campaign.target_demographic_custom)}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>🎙 Audio Segment (per Klip)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Provider: {campaign.voice_provider || 'minimax'} | Persona: {campaign.voice_persona || 'reporter_vv2'} | Speed: {campaign.voice_speed || 1.0}x</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>SFX Setting</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.sfx_setting === 'without_sfx' ? 'Tanpa SFX' : 'Dengan SFX'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Audit Kepatuhan Voiceover (TikTok Safe)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.compliance_audit || 'Aktif (TikTok Safe)'}</span>
-                </div>
-                {campaign.custom_instruction && (
-                  <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Custom Instruction (Opsional)</span>
-                    <pre style={{ margin: 0, padding: '12px', background: 'var(--overlay-subtle)', borderRadius: '6px', border: '1px solid var(--surface-interactive)', fontSize: '0.82rem', fontFamily: 'monospace', whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>
-                      {campaign.custom_instruction}
-                    </pre>
-                  </div>
-                )}
-                {campaign.brand_profile_desc && (
-                  <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>🧬 Brand Profile (Opsional)</span>
-                    <span style={{ fontSize: '0.95rem', fontWeight: 500 }}>{campaign.brand_profile_desc}</span>
-                  </div>
-                )}
-              </div>
-            </details>
-
-            {/* Accordion B: Info Konfigurasi Aesthetics & Visual Settings */}
-            <details style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-              <summary style={{ padding: '16px 20px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
-                <span>🎬 Info Konfigurasi Aesthetics & Visual Settings</span>
-              </summary>
-              <div style={{ padding: '20px', borderTop: '1px solid var(--border)', background: 'var(--overlay-subtle)', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Narrative Mode</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.narrative_mode || 'Storytelling / Casual'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Aspect Ratio</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.aspect_ratio || '9:16'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Target AI</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.target_ai || 'Google Gemini 3.6-flash'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Video Model</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.video_model || 'Google Veo'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Face Visibility</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.face_visibility || 'Faceless'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Jumlah Klip Video (N)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.target_clips_count || 3} clips</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Jumlah Kata Per Klip</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.words_per_clip || '15 - 20 Kata'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Visual Style</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.visual_style || 'Cinematic'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Visual Mode</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.visual_mode || 'T2V & I2V'}</span>
-                </div>
-              </div>
-            </details>
-
-            {/* Accordion C: Info Konfigurasi Product Bridging Settings */}
-            <details style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-              <summary style={{ padding: '16px 20px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
-                <span>🌉 Info Konfigurasi Product Bridging Settings</span>
-              </summary>
-              <div style={{ padding: '20px', borderTop: '1px solid var(--border)', background: 'var(--overlay-subtle)', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Bridging Promosi Produk</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.is_bridging_active === 1 ? 'Aktif' : 'Nonaktif'}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Klip Target Promosi</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                    {(() => {
-                      const infoPlan = resolveBridgePlan(readBridgeInputs(campaign || {}, {}, { defaultActive: Boolean(campaign?.is_bridging_active === 1 || campaign?.is_bridging_active === true) }));
-                      return infoPlan.active ? describeBridgePlan(infoPlan) : `Klip Ke-${campaign.bridge_at_clip || 2}`;
-                    })()}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Durasi Bridge</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                    {(() => {
-                      const infoPlan = resolveBridgePlan(readBridgeInputs(campaign || {}, {}, { defaultActive: Boolean(campaign?.is_bridging_active === 1 || campaign?.is_bridging_active === true) }));
-                      if (infoPlan.active && infoPlan.segments.length > 1) return `${infoPlan.productClips.length} Klip (${infoPlan.segments.length} Segmen)`;
-                      return `${campaign.bridge_duration_clips !== undefined ? campaign.bridge_duration_clips : 1} Klip`;
-                    })()}
-                  </span>
-                </div>
-                <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Instruksi Transisi Bridge</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{campaign.bridge_instruction || 'Default transition layout'}</span>
-                </div>
-              </div>
-            </details>
-
-            {/* Accordion D: Info Konfigurasi Visual Swap Overrides */}
-            <details style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-              <summary style={{ padding: '16px 20px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
-                <span>🎭 Info Konfigurasi Visual Identity</span>
-              </summary>
-              <div style={{ padding: '20px', borderTop: '1px solid var(--border)', background: 'var(--overlay-subtle)', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                {visualOverrides.identity_ref && (
-                  <div style={{ gridColumn: 'span 2', padding: '8px 12px', background: 'var(--status-info-soft)', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-primary)' }}>
-                    <span>🧬 <strong>Visual Lineage:</strong> {visualOverrides.identity_ref.id === 'custom' ? 'Inline Customization' : `Preset: ${visualOverrides.identity_ref.id} (v${visualOverrides.identity_ref.version})`}</span>
-                    <span style={{ textTransform: 'uppercase', fontSize: '0.7rem', fontWeight: 700, opacity: 0.8 }}>Source: {visualOverrides.identity_ref.source}</span>
-                  </div>
-                )}
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Konsep Karakter (Framing)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{getVisualOverrideLabel('character', visualOverrides.character_concept)}</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Demografi Subjek / Model</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{getVisualOverrideLabel('subject', visualOverrides.subject_demographic)}</span>
-                </div>
-                <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Pencahayaan & Gaya Sinematik (Lighting Ambiance)</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{getVisualOverrideLabel('lighting', visualOverrides.lighting_style)}</span>
-                </div>
-
-                {visualOverrides.resolved && (
-                  <div style={{ gridColumn: 'span 2', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Resolved Subject Prompt</span>
-                      <code style={{ fontSize: '0.8rem', background: 'var(--surface-interactive)', padding: '6px', borderRadius: '4px', wordBreak: 'break-all' }}>{visualOverrides.resolved.subject_prompt}</code>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Resolved Wardrobe Prompt</span>
-                      <code style={{ fontSize: '0.8rem', background: 'var(--surface-interactive)', padding: '6px', borderRadius: '4px', wordBreak: 'break-all' }}>{visualOverrides.resolved.wardrobe_prompt}</code>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Resolved Lighting Prompt</span>
-                      <code style={{ fontSize: '0.8rem', background: 'var(--surface-interactive)', padding: '6px', borderRadius: '4px', wordBreak: 'break-all' }}>{visualOverrides.resolved.lighting_prompt}</code>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </details>
-
-            {/* Accordion E: Finishing Pass Override & Live Preview (F3-T2 + R19) */}
-            {(() => {
-              const effBaseline = getEffectiveFinishingOverride(campaign);
-              const changedPatch = buildFinishingOverridePatch(campaign, finishingOverride);
-              const isDirty = Object.keys(changedPatch).length > 0;
-              const selectedMeta = getFinishingTemplateMeta(finishingOverride.finishing_template || 'none');
-              const cKind = campaign?.campaign_kind || 'brand_editorial';
-              const compat = selectedMeta?.compatibilityCampaignKinds || [];
-              const isCompat = selectedMeta?.id === 'none' || compat.length === 0 || compat.includes(cKind);
-              return (
-            <details open style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
-              <summary style={{ padding: '16px 20px', fontWeight: 600, fontSize: '0.92rem', cursor: 'pointer', outline: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
-                <span>🎬 Finishing Pass Override &amp; Live Preview (7 Templates)</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '999px', background: 'var(--status-info-soft)', color: 'var(--status-info)' }}>
-                  {finishingOverride.finishing_template} • {finishingOverride.caption_mode}{effBaseline.caption_mode_is_default && finishingOverride.caption_mode === effBaseline.caption_mode ? ' (default)' : ''} • {finishingOverride.loudness_target} LUFS
-                </span>
-              </summary>
-              <div style={{ padding: '20px', borderTop: '1px solid var(--border)', background: 'var(--overlay-subtle)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                      Template Finishing {effBaseline.finishing_template_is_default && <span style={{ fontWeight: 500, textTransform: 'none', color: 'var(--text-muted)' }}>· default</span>}
-                    </label>
-                    <select
-                      value={finishingOverride.finishing_template}
-                      onChange={(e) => {
-                        finishingDirtyRef.current = true;
-                        setFinishingOverride((prev) => ({ ...prev, finishing_template: e.target.value }));
-                      }}
-                      style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }}
-                    >
-                      {FINISHING_TEMPLATE_REGISTRY.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                      Caption Mode {effBaseline.caption_mode_is_default && <span style={{ fontWeight: 500, textTransform: 'none', color: 'var(--status-info)' }}>· default (campaign lama)</span>}
-                    </label>
-                    <select
-                      value={finishingOverride.caption_mode}
-                      onChange={(e) => {
-                        finishingDirtyRef.current = true;
-                        setFinishingOverride((prev) => ({ ...prev, caption_mode: e.target.value }));
-                      }}
-                      style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }}
-                    >
-                      <option value="hybrid">hybrid — 1 Baris Karaoke + Keyword Punch</option>
-                      <option value="keyword_only">keyword_only — Hook &amp; Keyword Punch Saja</option>
-                      <option value="full">full — Subtitle Kalimat Penuh</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
-                      Target Loudness (LUFS) {effBaseline.loudness_target_is_default && <span style={{ fontWeight: 500, textTransform: 'none', color: 'var(--text-muted)' }}>· default</span>}
-                    </label>
-                    <select
-                      value={String(finishingOverride.loudness_target)}
-                      onChange={(e) => {
-                        finishingDirtyRef.current = true;
-                        setFinishingOverride((prev) => ({ ...prev, loudness_target: Number(e.target.value) }));
-                      }}
-                      style={{ width: '100%', padding: '9px 10px', borderRadius: '6px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: '0.84rem' }}
-                    >
-                      <option value="-14">-14 LUFS (Standar TikTok &amp; Reels)</option>
-                      <option value="-16">-16 LUFS (Editorial Calm / Shorts)</option>
-                      <option value="-12">-12 LUFS (Punchy Promo)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '8px', background: isCompat ? 'var(--status-info-soft)' : 'var(--status-warning-soft)', border: `1px solid ${isCompat ? 'var(--status-info)' : 'var(--status-warning)'}`, fontSize: '0.78rem', color: 'var(--text-primary)' }}>
-                  <div>
-                    {isCompat ? (
-                      <span>✅ Template <code>{selectedMeta?.id}</code> kompatibel dengan <code>{cKind}</code>.</span>
-                    ) : (
-                      <span>⚠️ Template <code>{selectedMeta?.id}</code> disarankan untuk <code>{compat.join(', ')}</code>; layer kosong disembunyikan otomatis.</span>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {isDirty && (
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}>
-                        Perubahan belum disimpan
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={savingFinishing || !isDirty}
-                      onClick={handleSaveFinishingOverride}
-                      style={{ padding: '7px 14px', fontSize: '0.8rem', fontWeight: 700 }}
-                    >
-                      {savingFinishing ? 'Menyimpan...' : '💾 Simpan Override'}
-                    </button>
-                  </div>
-                </div>
-
-                <FinishingTemplatePreview
-                  finishingTemplate={finishingOverride.finishing_template}
-                  captionMode={finishingOverride.caption_mode}
-                  loudnessTarget={finishingOverride.loudness_target}
-                  targetLanguage={campaign?.target_language || 'id-ID'}
-                  brandName={campaign?.brand_name || campaign?.account_name || ''}
-                  brandTagline={campaign?.brand_profile_desc || ''}
-                  hookTitle={campaign?.campaign_name || ''}
-                  productName={campaign?.product_name || ''}
-                  productSpec={campaign?.product_usp || ''}
-                  motionStyle={campaign?.motion_text_style || 'floating_white_yellow'}
-                  motionPosition={campaign?.motion_text_position || 'bottom'}
-                />
-              </div>
-            </details>
-              );
-            })()}
-
-          </div>
-
-
 
           {/* CAMPAIGN ITEMS GENERATION DETAIL SECTION */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, margin: '32px 0 16px 0' }}>
@@ -4206,7 +3954,7 @@ export default function PillarCampaignDetailPage() {
                                   <div>
                                     <strong style={{ fontSize: '1.1rem' }}>Video Item #{index + 1} Workspace</strong>
                                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: 8 }}>
-                                      (ID: #{item.id}) | Dibuat: {new Date(item.created_at).toLocaleString('id-ID')}
+                                      (ID: #{item.id}) | Dibuat: {formatWibDateTime(item.created_at)}
                                     </span>
                                   </div>
                                   <span className={`badge ${getStageBadgeClass(item.workflow_status === 'completed' ? 'completed' : item.workflow_status === 'production_processing' ? 'processing' : 'pending')}`}>

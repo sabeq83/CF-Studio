@@ -5,6 +5,8 @@ import path from 'path';
 import { 
   getMultiplierTasks, 
   getMultiplierTasksByBatchId,
+  getMultiplierTaskById,
+  listMultiplierCampaignSummaries,
   createMultiplierTask,
   getSetting,
   setSetting,
@@ -12,6 +14,11 @@ import {
 } from '@/lib/db';
 import { generateCampaignId } from '@/lib/id-generator';
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
+import {
+  IN_PROGRESS_STUCK_STATUSES,
+  inspectMultiplierTaskArtifacts,
+  resolveMultiplierStageRetryTarget,
+} from '@/lib/multiplier-artifacts';
 
 function applyNormalizedBridgingConfig(bridgingConfig, vsoConfig) {
   const defaultActive = bridgingConfig?.campaign_type !== 'pure_storytelling' && bridgingConfig?.is_bridging_active !== false;
@@ -25,6 +32,10 @@ function applyNormalizedBridgingConfig(bridgingConfig, vsoConfig) {
   const updated = {
     ...(bridgingConfig || {}),
     is_bridging_active: normalized.active,
+    bridging_mode: normalized.bridgingMode,
+    bridgingMode: normalized.bridgingMode,
+    vo_product_mention: normalized.voProductMention,
+    voProductMention: normalized.voProductMention,
     bridge_at_clip: normalized.legacy.bridge_at_clip,
     bridge_duration_clips: normalized.legacy.bridge_duration_clips
   };
@@ -41,6 +52,23 @@ import { withTenantContext } from '@/lib/auth';
 export const GET = withTenantContext(async (request) => {
   try {
     const { searchParams } = new URL(request.url);
+    const mode = searchParams.get('mode');
+    if (mode === 'summary') {
+      const limit = Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 200);
+      const offset = Math.max(Number(searchParams.get('offset') || 0), 0);
+      const brandId = searchParams.get('brandId') || 'all';
+      const status = searchParams.get('status') || 'all';
+      const q = searchParams.get('q') || '';
+      const { campaigns, total, hasMore } = await listMultiplierCampaignSummaries({ limit, offset, brandId, status, q });
+      const isSchedulerActive = await getSetting('multiplier_scheduler_active') !== 'false';
+      return NextResponse.json({
+        success: true,
+        campaigns,
+        pagination: { total, limit, offset, hasMore },
+        isSchedulerActive
+      });
+    }
+
     const batchId = searchParams.get('batchId');
     let tasks = [];
     if (batchId) {
@@ -69,6 +97,19 @@ export const GET = withTenantContext(async (request) => {
         if (cf.id) syncedMap[cf.id] = cf;
       }
     }
+    const productIds = [...new Set(tasks.map(t => t.target_product_id).filter(Boolean))];
+    const productMap = {};
+    if (productIds.length > 0) {
+      const prodPlaceholders = productIds.map(() => '?').join(',');
+      const prodRows = await dbAll(
+        `SELECT id, product_name, active_photo, photo_status, clean_photo_url, cleaned_photo_url, raw_photo_url, generated_photo_url, photo_url
+         FROM product_extractions WHERE id IN (${prodPlaceholders})`,
+        productIds
+      );
+      for (const p of prodRows) {
+        productMap[p.id] = p;
+      }
+    }
     for (const task of tasks) {
       const glabsTasks = await dbAll('SELECT * FROM glabs_tasks WHERE campaign_id = ? ORDER BY item_id ASC', [task.id]);
       task.glabs_tasks = glabsTasks.map(gt => ({
@@ -80,6 +121,8 @@ export const GET = withTenantContext(async (request) => {
       task.is_synced_to_contentflow = Boolean(matchedCf);
       task.content_flow_item_id = matchedCf ? matchedCf.id : null;
       task.content_flow_video_id = matchedCf ? matchedCf.video_id : null;
+      task.product_ref = task.target_product_id ? (productMap[task.target_product_id] || null) : null;
+      task.artifacts = inspectMultiplierTaskArtifacts(task, glabsTasks);
     }
     const isSchedulerActive = await getSetting('multiplier_scheduler_active') !== 'false';
     return NextResponse.json({ success: true, tasks, isSchedulerActive });
@@ -116,14 +159,64 @@ export const PATCH = withTenantContext(async (request) => {
       if (!targetTaskId) {
         return NextResponse.json({ success: false, error: 'taskId wajib disertakan untuk aksi retry_task' }, { status: 400 });
       }
-      const result = await dbRun(`
-        UPDATE re_multiplier_tasks 
-        SET status = 'pending_resolution', error_message = NULL 
-        WHERE id = ? AND status = 'failed'
-      `, [targetTaskId]);
-      return NextResponse.json({ 
-        success: true, 
-        message: `Task ${targetTaskId} berhasil dimasukkan kembali ke antrean pemrosesan.`,
+
+      const task = await getMultiplierTaskById(targetTaskId);
+      if (!task) {
+        return NextResponse.json({ success: false, error: 'Task tidak ditemukan' }, { status: 404 });
+      }
+
+      const force = Boolean(body.force);
+      const canRecoverStuck = force && IN_PROGRESS_STUCK_STATUSES.has(task.status);
+      if (task.status !== 'failed' && !canRecoverStuck) {
+        return NextResponse.json({
+          success: false,
+          error: `Task ${targetTaskId} berstatus '${task.status}', hanya task 'failed' (atau task in-progress macet dengan force=true) yang bisa di-retry.`
+        }, { status: 409 });
+      }
+
+      const requestedStage = typeof body.stage === 'string' && body.stage.trim() ? body.stage.trim() : null;
+      const mode = body.mode === 'restart_all' ? 'restart_all' : 'smart_resume';
+      let nextStatus = 'pending_resolution';
+      let resumedLabel = 'Dari Awal';
+      let artifacts = null;
+
+      if (requestedStage) {
+        const glabsTasks = await dbAll('SELECT task_id, status, video_url FROM glabs_tasks WHERE campaign_id = ? ORDER BY item_id ASC', [targetTaskId]);
+        const target = resolveMultiplierStageRetryTarget(task, requestedStage, glabsTasks);
+        if (!target.ok) {
+          return NextResponse.json({ success: false, error: target.error, artifacts: target.artifacts || null }, { status: target.statusCode || 400 });
+        }
+        nextStatus = target.nextStatus;
+        resumedLabel = target.label;
+        artifacts = target.artifacts;
+      } else if (mode === 'smart_resume') {
+        const glabsTasks = await dbAll('SELECT task_id, status, video_url FROM glabs_tasks WHERE campaign_id = ? ORDER BY item_id ASC', [targetTaskId]);
+        artifacts = inspectMultiplierTaskArtifacts(task, glabsTasks);
+        nextStatus = artifacts.recommended_resume_stage || 'pending_resolution';
+        resumedLabel = artifacts.recommended_resume_label || nextStatus;
+      }
+
+      const sql = nextStatus === 'ffmpeg_muxing'
+        ? `UPDATE re_multiplier_tasks
+           SET status = ?, error_message = NULL, failed_stage = NULL, ffmpeg_output_path = NULL
+           WHERE id = ? AND status = ?`
+        : `UPDATE re_multiplier_tasks
+           SET status = ?, error_message = NULL, failed_stage = NULL
+           WHERE id = ? AND status = ?`;
+      const result = await dbRun(sql, [nextStatus, targetTaskId, task.status]);
+
+      return NextResponse.json({
+        success: true,
+        resumed_stage: nextStatus,
+        resumed_label: resumedLabel,
+        mode: requestedStage ? `stage:${requestedStage}` : mode,
+        forced: canRecoverStuck,
+        artifacts,
+        message: requestedStage
+          ? `Task ${targetTaskId} ditrigger ulang pada tahap ${resumedLabel} (${nextStatus}).`
+          : (mode === 'restart_all'
+              ? `Task ${targetTaskId} diulang dari awal (pending_resolution).`
+              : `Task ${targetTaskId} dilanjutkan langsung dari tahap ${resumedLabel} (${nextStatus}).`),
         affected: result.changes || result.rowCount || 0
       });
     }

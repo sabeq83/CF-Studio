@@ -1,6 +1,6 @@
 # Peta Menu CF Studio
 
-Terakhir dicek: 17 November 2026 · Versi aplikasi: v2.51.0
+Terakhir dicek: 25 November 2026 · Versi aplikasi: v2.64.0
 Sumber daftar menu: `lib/sidebar-nav.js`
 
 **Cara pakai (untuk agent):** cari menu yang dibahas di tabel, buka kartunya saja. Dokumen lengkap hanya dibuka jika kartu tidak cukup.
@@ -11,6 +11,7 @@ Sumber daftar menu: `lib/sidebar-nav.js`
 |---|---|---|---|---|
 | Content Planner | `/content-planner` | Menyusun baris rencana konten strategis berbasis decision tree | ✅ [kartu](kartu/content-planner.md) | `content-planner.md` |
 | Radar Produk | `/product-radar` | Kurasi kandidat riset TeleRadar sebelum masuk ke katalog produk | ✅ [kartu](kartu/product-radar.md) | [usulan](../../catatan-kerja/usulan/USULAN_RADAR_PRODUK_TELERADAR_CFSTUDIO.md) |
+| Product Research | `/research` | Orkestrasi batch riset Shopee & Tokopedia via bridge ekstensi Chrome v2 | ✅ [kartu](kartu/research.md) | — |
 | Product Database | `/products` | Katalog DNA produk, ekstraksi AI, cropping, dan foto studio | ✅ [kartu](kartu/products.md) | `products.md` |
 | Recipe Library | `/recipe-library` | Perpustakaan resep terkurasi untuk video resep dan artikel | ✅ [kartu](kartu/recipe-library.md) | `recipe-labs.md` |
 | Deconstruct Lab | `/deconstruct` | Membedah video viral kompetitor menjadi blueprint terstruktur | ✅ [kartu](kartu/deconstruct.md) | `deconstruct.md` |
@@ -54,6 +55,7 @@ Sumber daftar menu: `lib/sidebar-nav.js`
 | Settings | `/settings` | Pengaturan sistem, kunci layanan AI, Google Drive, dan webhook | ✅ [kartu](kartu/settings.md) | — |
 | User Management | `/settings/users` | Pengelolaan hak akses menu dan alokasi brand pengguna (admin) | ✅ [kartu](kartu/users-tenants.md) | — |
 | Tenant Management | `/settings/tenants` | Pengelolaan organisasi mandiri dan isolasi modul (superadmin) | ✅ [kartu](kartu/users-tenants.md) | — |
+| Akses MCP & Operator | `/settings/mcp-access` | Manajemen token MCP per-PC, allowlist tenant terbatas, & scope (superadmin) | ✅ [kartu](kartu/mcp-access.md) | — |
 
 ## Catatan
 

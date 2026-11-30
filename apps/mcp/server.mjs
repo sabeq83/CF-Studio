@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -22,9 +24,9 @@ export function createHttpApp({ request, baseUrl, bearerToken, allowedHosts = ['
 
   app.use(express.json({ limit: '15mb' }));
 
-  // Helper untuk menjalankan sesi MCP Streamable HTTP
+  // Helper untuk menjalankan sesi MCP Streamable HTTP (mode remote memblokir pembacaan file host)
   const handleMcpSession = async (req, res, clientRequest) => {
-    const server = createCfStudioServer(clientRequest);
+    const server = createCfStudioServer(clientRequest, { isRemoteHttp: true });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { void transport.close(); void server.close(); });
     try {
@@ -45,15 +47,23 @@ export function createHttpApp({ request, baseUrl, bearerToken, allowedHosts = ['
     await handleMcpSession(req, res, clientRequest);
   });
 
-  // 2. Endpoint Standard /mcp (dengan Bearer token atau ?token=...)
+  // 2. Endpoint Standard /mcp (mendukung Bearer statis server, Bearer token per-operator, atau ?token=...)
   app.use('/mcp', (req, res, next) => {
-    if (req.query.token && req.query.token.length >= 16) {
-      req.clientToken = req.query.token;
+    if (req.query.token && String(req.query.token).length >= 16) {
+      req.clientToken = String(req.query.token);
       return next();
     }
-    if (bearerToken && req.headers.authorization && crypto.timingSafeEqual(digest(req.headers.authorization), digest(`Bearer ${bearerToken}`))) {
-      req.clientToken = null;
-      return next();
+    const authHeader = String(req.headers.authorization || '').trim();
+    if (authHeader.startsWith('Bearer ')) {
+      const suppliedBearer = authHeader.slice(7).trim();
+      if (bearerToken && crypto.timingSafeEqual(digest(`Bearer ${suppliedBearer}`), digest(`Bearer ${bearerToken}`))) {
+        req.clientToken = null;
+        return next();
+      }
+      if (suppliedBearer.startsWith('cfop_') || suppliedBearer.length >= 24) {
+        req.clientToken = suppliedBearer;
+        return next();
+      }
     }
     res.set('WWW-Authenticate', 'Bearer realm="cf-studio-mcp"');
     return res.sendStatus(401);
@@ -90,4 +100,20 @@ async function main() {
   const http = app.listen(port, host, () => console.error(`CF Studio MCP listening on ${host}:${port}`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => http.close());
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(err => { console.error('CF Studio MCP startup failed:', err); process.exitCode = 1; });
+function resolveSafePath(targetPath) {
+  if (!targetPath) return null;
+  try {
+    return fs.realpathSync(targetPath);
+  } catch {
+    return path.resolve(targetPath);
+  }
+}
+
+const currentModulePath = resolveSafePath(fileURLToPath(import.meta.url));
+const invokedPaths = [process.argv[1], process.env.pm_exec_path].map(resolveSafePath).filter(Boolean);
+if (invokedPaths.includes(currentModulePath)) {
+  main().catch(err => {
+    console.error('CF Studio MCP startup failed:', err);
+    process.exitCode = 1;
+  });
+}

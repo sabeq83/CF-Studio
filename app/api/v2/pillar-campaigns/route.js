@@ -4,6 +4,8 @@ import path from 'path';
 import { 
   createPillarCampaignBundle,
   listPillarCampaigns,
+  listPillarCampaignsPaginated,
+  getPillarCampaignStatsMap,
   getDb,
   getSetting
 } from '../../../../lib/db';
@@ -24,25 +26,41 @@ export const GET = withTenantContext(async (request, _context, user) => {
     const { startCampaignScheduler } = await import('../../../../lib/campaign-scheduler.js');
     startCampaignScheduler();
 
-    const campaigns = await listPillarCampaigns();
-    const db = getDb();
-    const withStats = await Promise.all(campaigns.map(async c => {
-      const stats = await db.prepare(`
-        SELECT
-          COUNT(*) as total,
-          SUM(CASE WHEN generation_status = 'completed' THEN 1 ELSE 0 END) as generated,
-          SUM(CASE WHEN generation_status = 'failed' THEN 1 ELSE 0 END) as generate_failed,
-          SUM(CASE WHEN tts_status = 'completed' THEN 1 ELSE 0 END) as tts_completed,
-          SUM(CASE WHEN visual_status = 'completed' THEN 1 ELSE 0 END) as visual_completed,
-          SUM(CASE WHEN tts_status = 'paused_compliance' OR review_state = 'vo_claim_blocked' THEN 1 ELSE 0 END) as claim_blocked,
-          SUM(CASE WHEN review_state = 'vo_quality_blocked' THEN 1 ELSE 0 END) as quality_blocked
-        FROM pillar_campaign_items WHERE campaign_id = ?
-      `).get(c.id);
-      return { ...c, stats };
+    const { searchParams } = new URL(request.url);
+    const hasPagingParams = searchParams.has('limit') || searchParams.has('offset') || searchParams.has('brandId') || searchParams.has('status') || searchParams.has('q');
+    const limit = hasPagingParams ? Math.min(Math.max(Number(searchParams.get('limit') || 20), 1), 200) : null;
+    const offset = hasPagingParams ? Math.max(Number(searchParams.get('offset') || 0), 0) : 0;
+    const brandId = searchParams.get('brandId') || 'all';
+    const status = searchParams.get('status') || 'all';
+    const q = searchParams.get('q') || '';
+
+    const { campaigns, total, hasMore } = await listPillarCampaignsPaginated({ limit, offset, brandId, status, q });
+    const statsMap = await getPillarCampaignStatsMap(campaigns.map(c => c.id));
+    const emptyStats = {
+      total: 0,
+      generated: 0,
+      generate_failed: 0,
+      tts_completed: 0,
+      visual_completed: 0,
+      claim_blocked: 0,
+      quality_blocked: 0
+    };
+    const withStats = campaigns.map(c => ({
+      ...c,
+      stats: statsMap[c.id] || emptyStats
     }));
-    
+
     const isSchedulerActive = await getSetting('opc_campaigns_scheduler_active') !== 'false';
-    return NextResponse.json({ campaigns: withStats, isSchedulerActive });
+    return NextResponse.json({
+      campaigns: withStats,
+      pagination: {
+        total,
+        limit: limit ?? withStats.length,
+        offset,
+        hasMore
+      },
+      isSchedulerActive
+    });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
@@ -87,6 +105,9 @@ export const POST = withTenantContext(async (request, _context, user) => {
         visual_overrides_json: formData.get('visual_overrides_json') || null,
         visual_identity_preset_id: formData.get('visual_identity_preset_id') || null,
         visual_identity_inline_config: formData.get('visual_identity_inline_config') || null,
+        audio_engine_mode: formData.get('audio_engine_mode') || (Number(formData.get('enable_tts') || 0) === 0 ? 'native_veo' : 'minimax_tts'),
+        no_vo_audio_bed: formData.get('no_vo_audio_bed') || 'native_sfx_ambience',
+        on_screen_text_mode: formData.get('on_screen_text_mode') || 'short_caption_overlay',
         enable_tts: Number(formData.get('enable_tts') || 0),
         enable_glabs: Number(formData.get('enable_glabs') || 0),
         enable_ffmpeg: Number(formData.get('enable_ffmpeg') || 0),
@@ -209,6 +230,9 @@ export const POST = withTenantContext(async (request, _context, user) => {
       visual_overrides_json,
       visual_identity_preset_id,
       visual_identity_inline_config,
+      audio_engine_mode,
+      no_vo_audio_bed,
+      on_screen_text_mode,
       enable_tts,
       enable_glabs,
       enable_ffmpeg,
@@ -314,7 +338,10 @@ export const POST = withTenantContext(async (request, _context, user) => {
       visual_overrides_json: identityResult.snapshot ? JSON.stringify(identityResult.snapshot) : null,
       visual_identity_preset_id: identityResult.ref?.id || null,
       visual_identity_preset_version: identityResult.ref?.version || null,
-      enable_tts: enable_tts !== undefined ? Number(enable_tts) : 0,
+      audio_engine_mode: audio_engine_mode || (enable_tts === 0 ? 'native_veo' : 'minimax_tts'),
+      no_vo_audio_bed: no_vo_audio_bed || 'native_sfx_ambience',
+      on_screen_text_mode: on_screen_text_mode || 'short_caption_overlay',
+      enable_tts: (audio_engine_mode === 'no_vo' || audio_engine_mode === 'native_veo') ? 0 : (enable_tts !== undefined ? Number(enable_tts) : 0),
       enable_glabs: enable_glabs !== undefined ? Number(enable_glabs) : 0,
       enable_ffmpeg: enable_ffmpeg !== undefined ? Number(enable_ffmpeg) : 0,
       enable_social_post: enable_social_post !== undefined ? Number(enable_social_post) : 0,

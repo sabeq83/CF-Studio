@@ -27,6 +27,7 @@ test('discovery of all CF Studio tools across 7 studio pillars and legacy aliase
 
   const toolNames = new Set(tools.map(x => x.name));
   assert.ok(toolNames.has('cf_cancel_storyboard'));
+  assert.ok(toolNames.has('cf_retry_pipeline_job'));
   // 6 Auto Pipeline dedicated tools
   assert.ok(toolNames.has('cf_create_product_video'));
   assert.ok(toolNames.has('cf_create_editorial_video'));
@@ -76,6 +77,7 @@ test('discovery of all CF Studio tools across 7 studio pillars and legacy aliase
 
   // Pilar 4: Viral Deconstruction
   assert.ok(toolNames.has('cf_ingest_viral_video'));
+  assert.ok(toolNames.has('cf_start_deconstruct'));
   assert.ok(toolNames.has('cf_list_deconstructed_assets'));
   assert.ok(toolNames.has('cf_search_blueprints'));
   assert.ok(toolNames.has('cf_get_deconstructed_blueprint'));
@@ -204,16 +206,17 @@ test('schedule tools dispatch to /api/v2/recipes/auto-pipeline-schedules', async
     return { success: true, schedule_id: 'sched-456' };
   });
 
-  // List schedules
+  // List schedules (including publish_date filter)
   await client.callTool({
     name: 'cf_list_schedules',
-    arguments: { status: 'active', pipeline_type: 'recipe_campaign' }
+    arguments: { status: 'active', pipeline_type: 'recipe_campaign', publish_date: '2026-11-26' }
   });
   assert.ok(calls[0].path.startsWith('/api/v2/recipes/auto-pipeline-schedules?'));
   assert.ok(calls[0].path.includes('status=active'));
   assert.ok(calls[0].path.includes('pipeline_type=recipe_campaign'));
+  assert.ok(calls[0].path.includes('publish_date=2026-11-26'));
 
-  // Create schedule with full publish accounts, recipe toggle, Shopee affiliate link, and blueprint
+  // Create schedule with full publish accounts, recipe toggle, Shopee affiliate link, blueprint, and split production/publish dates
   await client.callTool({
     name: 'cf_create_schedule',
     arguments: {
@@ -221,8 +224,11 @@ test('schedule tools dispatch to /api/v2/recipes/auto-pipeline-schedules', async
       pipeline_type: 'recipe_campaign',
       brand_id: 'brand-1',
       topic: 'Masakan Sehari-hari',
-      generation_time: '06:00',
-      publish_time: '10:00',
+      generation_date: '2026-11-25',
+      generation_time: '15:00',
+      publish_date: '2026-11-26',
+      publish_time: '07:15',
+      publish_day_offset: 0,
       repliz_account_ids: ['acc_fb_1', 'acc_ig_1'],
       generate_recipe: true,
       post_link_affiliate: true,
@@ -232,20 +238,27 @@ test('schedule tools dispatch to /api/v2/recipes/auto-pipeline-schedules', async
   });
   assert.equal(calls[1].path, '/api/v2/recipes/auto-pipeline-schedules');
   assert.equal(calls[1].opts.body.name, 'Resep Harian Pagi');
-  assert.equal(calls[1].opts.body.generation_time, '06:00');
+  assert.equal(calls[1].opts.body.schedule_mode, 'specific_date');
+  assert.equal(calls[1].opts.body.target_date, '2026-11-25');
+  assert.equal(calls[1].opts.body.publish_date, '2026-11-26');
+  assert.equal(calls[1].opts.body.publish_day_offset, 0);
+  assert.equal(calls[1].opts.body.generation_time, '15:00');
+  assert.equal(calls[1].opts.body.publish_time, '07:15');
   assert.deepEqual(calls[1].opts.body.repliz_account_ids, ['acc_fb_1', 'acc_ig_1']);
   assert.equal(calls[1].opts.body.pipeline_config_json.generate_recipe, true);
   assert.equal(calls[1].opts.body.pipeline_config_json.post_link_affiliate, true);
   assert.equal(calls[1].opts.body.pipeline_config_json.blueprint_id, 'bp-uuid-12345');
   assert.equal(calls[1].opts.body.pipeline_config_json.execution_mode, 'full_autopilot');
 
-  // Update schedule
+  // Update schedule (including publish_day_offset)
   await client.callTool({
     name: 'cf_update_schedule',
     arguments: {
       schedule_id: 'sched-456',
       name: 'Resep Harian Update',
-      generation_time: '07:00',
+      generation_time: '20:00',
+      publish_time: '06:15',
+      publish_day_offset: 1,
       repliz_account_ids: ['acc_fb_updated'],
       generate_recipe: false
     }
@@ -253,6 +266,7 @@ test('schedule tools dispatch to /api/v2/recipes/auto-pipeline-schedules', async
   assert.equal(calls[2].path, '/api/v2/recipes/auto-pipeline-schedules/sched-456');
   assert.equal(calls[2].opts.method, 'PUT');
   assert.equal(calls[2].opts.body.name, 'Resep Harian Update');
+  assert.equal(calls[2].opts.body.publish_day_offset, 1);
   assert.deepEqual(calls[2].opts.body.repliz_account_ids, ['acc_fb_updated']);
   assert.equal(calls[2].opts.body.pipeline_config_json.generate_recipe, false);
 
@@ -896,4 +910,335 @@ test('Universe & Character Lock MVP: all 10 tools registered with schema, tenant
   assert.equal(calls[0].path, '/api/v2/reference-assets/character-lock-preflight');
   assert.equal(calls[0].opts.body.mode, 'required');
   assert.equal(calls[0].opts.body.sample_prompt, 'Maya in studio');
+});
+
+test('Remote HTTP MCP accepts per-operator Bearer token and blocks file_path / photo_file_path', async t => {
+  const backendSeenAuth = [];
+  const backendSeenTool = [];
+  const mockBackend = createHttpApp ? null : null;
+
+  // Spin up mock CF Studio backend HTTP server
+  const { createServer } = await import('node:http');
+  const backendServer = createServer((req, res) => {
+    backendSeenAuth.push(req.headers.authorization || '');
+    backendSeenTool.push(req.headers['x-mcp-tool'] || '');
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/api/operator/v1/whoami') {
+      res.end(JSON.stringify({
+        success: true,
+        operator: { id: 'op_pc_b', name: 'PC B', tenant_id: 'tnt_b', scopes: ['content:read'] }
+      }));
+      return;
+    }
+    if (req.url === '/api/v2/tenants') {
+      if (req.headers['x-tenant-override'] === 'default_tenant') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({
+          success: false,
+          code: 'TENANT_FORBIDDEN',
+          error_code: 'TENANT_FORBIDDEN',
+          error: 'Akses ke tenant ini tidak diizinkan untuk kredensial Anda.'
+        }));
+        return;
+      }
+      res.end(JSON.stringify({ success: true, active_tenant: 'tnt_b', is_master: false, tenants: [{ id: 'tnt_b' }] }));
+      return;
+    }
+    res.end(JSON.stringify({ success: true }));
+  });
+
+  await new Promise(resolve => backendServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => {
+    backendServer.closeAllConnections();
+    backendServer.close(resolve);
+  }));
+  const backendUrl = `http://127.0.0.1:${backendServer.address().port}`;
+
+  const app = createHttpApp({
+    baseUrl: backendUrl,
+    bearerToken: 'STATIC_MASTER_BEARER_TOKEN_32_CHARS_LONG',
+    request: async () => ({ success: true })
+  });
+  const mcpHttp = await new Promise((resolve, reject) => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+    listener.on('error', reject);
+  });
+  t.after(() => new Promise(resolve => {
+    mcpHttp.closeAllConnections();
+    mcpHttp.close(resolve);
+  }));
+
+  const mcpUrl = new URL(`http://127.0.0.1:${mcpHttp.address().port}/mcp`);
+  const perOperatorToken = 'cfop_SAMPLE_PER_PC_OPERATOR_TOKEN_0123456789abcdef';
+
+  const client = new Client({ name: 'remote-pc-test', version: '2' });
+  t.after(() => client.close());
+  await client.connect(
+    new StreamableHTTPClientTransport(mcpUrl, {
+      requestInit: { headers: { authorization: `Bearer ${perOperatorToken}` } }
+    })
+  );
+
+  // 1. Per-operator Bearer forwarded to backend along with x-mcp-tool
+  const whoami = await client.callTool({ name: 'cf_whoami' });
+  assert.equal(whoami.isError, undefined);
+  assert.equal(whoami.structuredContent.operator.id, 'op_pc_b');
+  assert.equal(backendSeenAuth[0], `Bearer ${perOperatorToken}`);
+  assert.equal(backendSeenTool[0], 'cf_whoami');
+
+  // 2. cf_switch_tenant propagates TENANT_FORBIDDEN when backend returns 403
+  const forbiddenSwitch = await client.callTool({
+    name: 'cf_switch_tenant',
+    arguments: { tenant: 'default_tenant' }
+  });
+  assert.equal(forbiddenSwitch.isError, true);
+  assert.equal(forbiddenSwitch.structuredContent.error_code, 'TENANT_FORBIDDEN');
+
+  // 3. Remote HTTP blocks file_path on cf_upload_reference_asset
+  const refReject = await client.callTool({
+    name: 'cf_upload_reference_asset',
+    arguments: {
+      owner_type: 'character',
+      owner_id: 'char_1',
+      role: 'identity',
+      file_path: '/etc/passwd'
+    }
+  });
+  assert.equal(refReject.isError, true);
+  assert.equal(refReject.structuredContent.error_code, 'VALIDATION_ERROR');
+
+  // 4. Remote HTTP blocks photo_file_path on cf_add_product & cf_upload_product_photo
+  const prodReject = await client.callTool({
+    name: 'cf_add_product',
+    arguments: {
+      product_name: 'Sample Product',
+      photo_file_path: '/etc/passwd'
+    }
+  });
+  assert.equal(prodReject.isError, true);
+  assert.equal(prodReject.structuredContent.error_code, 'VALIDATION_ERROR');
+
+  const photoReject = await client.callTool({
+    name: 'cf_upload_product_photo',
+    arguments: {
+      product_id: 'prod_1',
+      photo_file_path: '/etc/passwd'
+    }
+  });
+  assert.equal(photoReject.isError, true);
+  assert.equal(photoReject.structuredContent.error_code, 'VALIDATION_ERROR');
+
+  // 5. Static master bearer token still works when supplied
+  const masterClient = new Client({ name: 'master-test', version: '2' });
+  t.after(() => masterClient.close());
+  await masterClient.connect(
+    new StreamableHTTPClientTransport(mcpUrl, {
+      requestInit: { headers: { authorization: 'Bearer STATIC_MASTER_BEARER_TOKEN_32_CHARS_LONG' } }
+    })
+  );
+  const masterTools = await masterClient.listTools();
+  assert.ok(masterTools.tools.length >= 61);
+});
+
+test('createCfStudioServer enforces allowedTools allowlist locally when provided or returned by whoami', async t => {
+  const client = await connected(
+    t,
+    async path => {
+      if (path === '/api/operator/v1/whoami') {
+        return { success: true, operator: { id: 'op_1', tenant_id: 'tnt_a', allowed_tools: ['cf_whoami', 'cf_list_tenants'] } };
+      }
+      return { success: true };
+    }
+  );
+  const whoami = await client.callTool({ name: 'cf_whoami' });
+  assert.equal(whoami.isError, undefined);
+
+  const denied = await client.callTool({ name: 'cf_create_schedule', arguments: { name: 'Test' } });
+  assert.equal(denied.isError, true);
+  assert.equal(denied.structuredContent.error_code, 'TOOL_FORBIDDEN');
+});
+
+test('cf_approve_job supports mul_* Multiplier tasks, cf_retry_multiplier_task passes force & stage, and cf_list_publishing_jobs supports needs_review & scheduled', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    return { success: true };
+  });
+
+  await client.callTool({
+    name: 'cf_approve_job',
+    arguments: { job_id: 'mul_261125_h6c6p0' }
+  });
+  assert.equal(calls[0].path, '/api/v2/multiplier/mul_261125_h6c6p0/approve');
+  assert.deepEqual(calls[0].opts.body, {});
+
+  await client.callTool({
+    name: 'cf_retry_multiplier_task',
+    arguments: { task_id: 'mul_261125_pa2dv7', force: true, stage: 't2i' }
+  });
+  assert.equal(calls[1].path, '/api/v2/multiplier');
+  assert.equal(calls[1].opts.method, 'PATCH');
+  assert.deepEqual(calls[1].opts.body, {
+    action: 'retry_task',
+    taskId: 'mul_261125_pa2dv7',
+    force: true,
+    stage: 't2i'
+  });
+
+  await client.callTool({
+    name: 'cf_list_publishing_jobs',
+    arguments: { status: 'needs_review', limit: 10 }
+  });
+  assert.ok(calls[2].path.startsWith('/api/v2/publishing/jobs?'));
+  assert.ok(calls[2].path.includes('status=needs_review'));
+
+  await client.callTool({
+    name: 'cf_list_publishing_jobs',
+    arguments: { status: 'scheduled', limit: 10 }
+  });
+  assert.ok(calls[3].path.includes('status=scheduled'));
+});
+
+test('cf_link_product_brand saves a per-brand affiliate link, verifies it, and never silently overwrites', async t => {
+  const calls = [];
+  let rows = [];
+  let ignoreWrite = false;
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    if (opts.method === 'PUT') {
+      if (!ignoreWrite) {
+        rows = [{ brand_profile_id: 'brand-1', brand_name: 'snacklab', affiliate_link: opts.body.affiliateLink, is_active: true }];
+      }
+      return { success: true, data: rows[0] || null };
+    }
+    return { success: true, data: rows };
+  });
+  const link = args => client.callTool({
+    name: 'cf_link_product_brand',
+    arguments: { brand_id: 'brand-1', product_id: 'pe-123', affiliate_link: 'https://s.shopee.co.id/aaa', ...args }
+  });
+  const writes = () => calls.filter(c => c.opts.method === 'PUT');
+
+  // 1. Link baru: tulis ke endpoint brand, lalu baca ulang
+  const created = (await link({ tracking_code: 'SnackLab' })).structuredContent;
+  assert.equal(created.success, true);
+  assert.equal(created.verified, true);
+  assert.equal(writes()[0].path, '/api/v2/brand-profiles/brand-1/products');
+  assert.deepEqual(writes()[0].opts.body, { productId: 'pe-123', affiliateLink: 'https://s.shopee.co.id/aaa', trackingCode: 'SnackLab' });
+  assert.equal(calls.at(-1).path, '/api/v2/products/pe-123/brands');
+
+  // 2. Link sama tanpa tracking_code: tidak menulis ulang
+  const same = (await link({})).structuredContent;
+  assert.equal(same.changed, false);
+  assert.equal(writes().length, 1);
+
+  // 3. Link berbeda ditahan kecuali replace_existing
+  const blocked = await link({ affiliate_link: 'https://s.shopee.co.id/bbb' });
+  assert.equal(blocked.isError, true);
+  assert.equal(blocked.structuredContent.error_code, 'BRAND_LINK_EXISTS');
+  assert.equal(writes().length, 1);
+  const replaced = (await link({ affiliate_link: 'https://s.shopee.co.id/bbb', replace_existing: true })).structuredContent;
+  assert.equal(replaced.brand_link.affiliate_link, 'https://s.shopee.co.id/bbb');
+  assert.equal(writes().length, 2);
+
+  // 4. Tulisan yang tidak terbaca ulang dilaporkan gagal
+  rows = [];
+  ignoreWrite = true;
+  assert.equal((await link({})).structuredContent.error_code, 'BRAND_LINK_NOT_VERIFIED');
+
+  // 5. URL bukan http(s) ditolak sebelum ada permintaan
+  const count = calls.length;
+  assert.equal((await link({ affiliate_link: 'javascript:alert(1)' })).isError, true);
+  assert.equal(calls.length, count);
+});
+
+test('cf_link_product_brand stops when the product cannot be read', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    return { success: false, status: 403, error: 'Akses ke tenant ini tidak diizinkan.' };
+  });
+  const result = await client.callTool({
+    name: 'cf_link_product_brand',
+    arguments: { brand_id: 'brand-1', product_id: 'pe-123', affiliate_link: 'https://s.shopee.co.id/aaa' }
+  });
+  assert.equal(result.isError, true);
+  assert.equal(calls.length, 1);
+});
+
+test('cf_add_product: usp_approved mengunci USP via raw_response.usp_source=manual dan memvalidasi USP wajib', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    return { success: true, id: 'pe-usp-1' };
+  });
+
+  // 1. Dengan usp_approved=true dan USP -> raw_response JSON berisi usp_source='manual', usp_approved tidak dikirim
+  await client.callTool({
+    name: 'cf_add_product',
+    arguments: {
+      product_name: 'Sikat Elektrik',
+      unique_selling_point: 'Tahan air IPX7\nPutaran 350 RPM',
+      usp_approved: true
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/api/v2/products');
+  assert.equal('usp_approved' in calls[0].opts.body, false);
+  const parsedRaw = JSON.parse(calls[0].opts.body.raw_response);
+  assert.equal(parsedRaw.usp_source, 'manual');
+  assert.equal(parsedRaw.source, 'manual');
+
+  // 2. Tanpa usp_approved -> tidak ada raw_response
+  calls.length = 0;
+  await client.callTool({
+    name: 'cf_add_product',
+    arguments: {
+      product_name: 'Sikat Biasa',
+      unique_selling_point: 'Ringan'
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal('raw_response' in calls[0].opts.body, false);
+
+  // 3. usp_approved=true tanpa USP (kosong / spasi) -> USP_REQUIRED dan tidak ada permintaan tulis
+  calls.length = 0;
+  const missingUsp = await client.callTool({
+    name: 'cf_add_product',
+    arguments: {
+      product_name: 'Produk Tanpa USP',
+      unique_selling_point: '   ',
+      usp_approved: true
+    }
+  });
+  assert.equal(missingUsp.isError, true);
+  assert.equal(missingUsp.structuredContent.error_code, 'USP_REQUIRED');
+  assert.equal(calls.length, 0);
+});
+
+test('cf_retry_pipeline_job is registered as non-readOnly and delegates queue/pillar retries cleanly', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    if (path === '/api/v2/recipes/autonomous-pipeline/queue') {
+      return { success: true, action: 'requeued', pipeline_type: 'recipe_campaign', job: { id: opts.body.job_id, status: 'queued' } };
+    }
+    return { success: true, campaign_id: 'cst_1', resumed_stage: 'ffmpeg' };
+  });
+
+  const tools = (await client.listTools()).tools;
+  const retryTool = tools.find(x => x.name === 'cf_retry_pipeline_job');
+  assert.ok(retryTool);
+  assert.equal(retryTool.annotations?.readOnlyHint, false);
+
+  const uuid = '12345678-1234-1234-1234-1234567890ab';
+  const res = await client.callTool({
+    name: 'cf_retry_pipeline_job',
+    arguments: { target_id: uuid, force: true }
+  });
+  assert.equal(res.isError, undefined);
+  assert.equal(res.structuredContent.resumed_stage, 'queued');
+  assert.equal(res.structuredContent.forced, true);
+  assert.equal(calls[0].path, '/api/v2/recipes/autonomous-pipeline/queue');
+  assert.deepEqual(calls[0].opts.body, { action: 'retry', job_id: uuid, force: true });
 });

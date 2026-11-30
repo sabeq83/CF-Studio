@@ -1,6 +1,6 @@
 # Kartu Menu: Auto Pipeline
 
-Terakhir dicek: 17 November 2026 · Versi aplikasi: v2.51.0
+Terakhir dicek: 28 November 2026 · Versi aplikasi: v2.68.0 (branch `fitur/recipe-labs-infografis`)
 Alamat: `/auto-pipeline` · Kelompok: WORKFLOW · Kunci izin menu: `auto_pipeline`
 
 ## Fungsi
@@ -29,7 +29,7 @@ Pabrik konten otomatis. Dari satu masukan (produk, topik, resep, atau blueprint)
 ## Terhubung dengan
 - Butuh data dari: Brand Profile Manager, Preset Manager, Visual Identity, Product Database, Recipe Library, Deconstruct Lab (blueprint).
 - Hasilnya dipakai oleh: ContentFlow Hub dan penjadwal publish (akun Repliz).
-- Perintah MCP: `cf_run_auto_pipeline`, `cf_create_product_video`, `cf_create_editorial_video`, `cf_create_recipe_video`, `cf_create_multiplier_video`, `cf_create_recipe_labs_post`, `cf_create_threads_series`, `cf_get_pipeline_queue`, `cf_cancel_pipeline_job`, `cf_get_job_status`, dan keluarga jadwal `cf_list/create/update/delete_schedule`, `cf_toggle_schedule_pause`, `cf_trigger_schedule_now`.
+- Perintah MCP: `cf_run_auto_pipeline`, `cf_create_product_video`, `cf_create_editorial_video`, `cf_create_recipe_video`, `cf_create_multiplier_video`, `cf_create_recipe_labs_post`, `cf_create_threads_series`, `cf_get_pipeline_queue`, `cf_cancel_pipeline_job`, `cf_retry_pipeline_job`, `cf_get_job_status`, dan keluarga jadwal `cf_list/create/update/delete_schedule`, `cf_toggle_schedule_pause`, `cf_trigger_schedule_now`.
 
 ## Lokasi (untuk agent)
 - Halaman: `app/auto-pipeline/page.js` (± 9.200 baris — **jangan dibaca utuh**, cari dengan kata kunci), `app/auto-pipeline/ThreadsSeriesForm.js`
@@ -44,6 +44,13 @@ Pabrik konten otomatis. Dari satu masukan (produk, topik, resep, atau blueprint)
 3. **Publish otomatis aktif secara bawaan** pada jadwal baru (`auto_publish_enabled`). Matikan jika ingin tinjau dulu.
 4. Status antrean: `queued` → `processing` → `completed` / `failed` / `cancelled`. Status jadwal: `active`, `paused`, `archived`.
 5. Jadwal CF Autopipeline (CFA) versi skill Claude adalah sistem **terpisah** dari tab Schedules di menu ini; jangan dicampur saat menganalisa.
+6. Dropdown preset Video Multiplier (`multiplier_campaign`) hanya menampilkan preset dengan `campaign_kinds` memuat `multiplier_campaign` (bisa ditambah dengan meng-clone atau mencentang `Campaign Multiplier` di Preset Manager).
+7. Mode jadwal `selection_mode: 'auto_smart_match'` pada `multiplier_campaign` otomatis memilih pasangan `(blueprint, product)` dari `blueprint_product_matches` sesuai `target_promo_role` (`alat_dapur` / `bahan_resep`) sambil menghindari pengulangan blueprint 14 hari & produk 4 hari (`pickNextSmartMatchPair`), serta tersedia aksi `setup_multiplier_2plus2_quota` pada `POST /api/v2/recipes/auto-pipeline-schedules`.
+8. Eksekusi 1-klik (`POST /api/v2/recipes/autonomous-pipeline`) melakukan isolasi tenant yang konsisten pada aset blueprint Multiplier, menampilkan feedback validasi inline saat prasyarat belum lengkap, dan polling progress `recipe_labs` dilayani oleh `GET /api/v2/recipes/autonomous-pipeline/status`.
+9. Pemilihan produk Video Multiplier di tab Pipeline & Schedule menampilkan thumbnail foto aktif sesuai `active_photo` (`resolveCampaignProductPhotoPath`), status tinjauan (`photo_status`), serta kartu pratinjau `BridgingProductReferenceCard` beserta tautan cepat ke Product Database.
+10. Tab Pipeline & Schedule meneruskan konfigurasi `audio_engine_mode` (`minimax_tts` / `no_vo`), `no_vo_audio_bed`, dan `on_screen_text_mode` untuk mode produksi tanpa voice-over serta mendukung Visual Identity `zero_human`.
+11. Penjadwalan mendukung pemisahan tanggal produksi (`target_date` / alias `generation_date`) dan tanggal publish (`publish_date` pada mode `specific_date`, atau `publish_day_offset` H+0 s.d. H+14 pada mode `recurring`), dengan penguncian `last_run_target_date` agar render lintas tengah malam tidak menggeser jadwal tayang.
+12. Pipeline `recipe_labs` mendukung mode **Poster Infografis Resep (`output_style: 'recipe_infographic'`)** dengan pilihan sumber resep (`ai_generated` vs `recipe_library` dari `curated_recipes` / auto-rotasi jadwal), **9 variasi template layout HTML-to-Image + mode `auto_rotate`** dengan kuota foto adaptif, watermark nama brand, produk opsional dari katalog, paket caption adaptif FB/IG, serta pengiriman `media_type: 'image'` ke Repliz. Saat `recipe_labs` dipilih di tab Pipeline maupun Modal Jadwal, seluruh pengaturan khusus video otomatis disembunyikan agar UI ringkas.
 
 ## Belum ada / batasan
 - Jumlah dan isi jadwal aktif berubah-ubah; jangan mengutip daftar jadwal dari dokumen, cek langsung lewat `cf_list_schedules`.

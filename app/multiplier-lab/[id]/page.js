@@ -1,12 +1,31 @@
 'use client';
 
 import Sidebar from '../../components/Sidebar';
+import BridgingProductReferenceCard from '../../components/BridgingProductReferenceCard';
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { normalizeAudioConfig, syncAudioConfigKeyValue } from '@/lib/multiplier-audio-config';
 import { GEMINI_VOICES, MINIMAX_VOICES, MINIMAX_ENGLISH_VOICES } from '@/lib/voice-constants';
 import { resolveBridgePlan, readBridgeInputs } from '@/lib/bridging/bridge-plan';
 import { getMultiplierWaitingBadge } from '@/lib/vo-status-ui';
+import { extractSceneVoText } from '@/lib/tts-text-sanitizer';
+import {
+  getMultiplierAudioEngineMode,
+  getMultiplierResumeInfo,
+  isMultiplierTtsOptional,
+  resolveMultiplierFailedStage
+} from '@/lib/multiplier-resume';
+import { formatWibDateTime } from '@/lib/date-wib';
+
+function safeJsonParse(raw, fallback) {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
 
 function renderPhaseBadge(task) {
   let text = '⚡ Fase 1 : Pending';
@@ -287,7 +306,7 @@ function CampaignDetailPageContent() {
               const p = prompts[idx] || {};
               return {
                 ...scene,
-                narration: scene.narration_transcript || scene.voiceover || scene.narration || '',
+                narration: extractSceneVoText(scene, { preferEdited: true }),
                 t2i_prompt: p.t2i_prompt || '',
                 i2v_prompt: p.i2v_prompt || p.t2v_prompt || ''
               };
@@ -315,7 +334,25 @@ function CampaignDetailPageContent() {
           });
 
           setEditedAudioConfigs(prev => {
-            if (prev[t.id]) return prev;
+            if (prev[t.id]) {
+              const serverAudio = normalizeAudioConfig(t.audio_config_json);
+              const nextCombined = serverAudio.combined_audio_path || prev[t.id].combined_audio_path;
+              const nextSkipped = serverAudio.tts_skipped_reason || prev[t.id].tts_skipped_reason;
+              if (
+                nextCombined !== prev[t.id].combined_audio_path ||
+                nextSkipped !== prev[t.id].tts_skipped_reason
+              ) {
+                return {
+                  ...prev,
+                  [t.id]: {
+                    ...prev[t.id],
+                    ...(nextCombined ? { combined_audio_path: nextCombined } : {}),
+                    ...(nextSkipped ? { tts_skipped_reason: nextSkipped } : {})
+                  }
+                };
+              }
+              return prev;
+            }
             return { ...prev, [t.id]: normalizeAudioConfig(t.audio_config_json) };
           });
         });
@@ -430,8 +467,8 @@ function CampaignDetailPageContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           storyboard: editedStoryboards[taskId],
-          vsoConfig: JSON.parse(task.vso_config_json || '{}'),
-          bridgingConfig: JSON.parse(task.bridging_config_json || '{}'),
+          vsoConfig: safeJsonParse(task.vso_config_json, {}),
+          bridgingConfig: safeJsonParse(task.bridging_config_json, {}),
           audioConfig: currentAudio,
           newCaption: editedCaptions[taskId],
           ytTitle: editedYtTitles[taskId]
@@ -543,13 +580,17 @@ function CampaignDetailPageContent() {
     }
   };
 
-  const handleRetryTask = async (taskId) => {
+  const handleRetryTask = async (taskId, mode = 'smart_resume') => {
+    if (mode === 'restart_all') {
+      const confirmed = confirm('Ulangi baris ini dari awal (resolving, Gemini storyboard, start frame T2I, dan video G-Labs)? Aset yang sudah jadi pada tahap awal akan dibuat ulang.');
+      if (!confirmed) return;
+    }
     setRetryingTask(prev => ({ ...prev, [taskId]: true }));
     try {
       const res = await fetch('/api/v2/multiplier', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'retry_task', taskId })
+        body: JSON.stringify({ action: 'retry_task', taskId, mode })
       });
       const data = await res.json();
       if (data.success) {
@@ -566,9 +607,9 @@ function CampaignDetailPageContent() {
   };
 
   const firstTask = tasks[0];
-  const bridging = firstTask ? JSON.parse(firstTask.bridging_config_json || '{}') : {};
-  const aesthetics = firstTask ? JSON.parse(firstTask.vso_config_json || '{}') : {};
-  const audio = firstTask ? JSON.parse(firstTask.audio_config_json || '{}') : {};
+  const bridging = firstTask ? safeJsonParse(firstTask.bridging_config_json, {}) : {};
+  const aesthetics = firstTask ? safeJsonParse(firstTask.vso_config_json, {}) : {};
+  const audio = firstTask ? safeJsonParse(firstTask.audio_config_json, {}) : {};
 
   // Calculate campaign status
   let overallStatus = 'draft';
@@ -588,6 +629,9 @@ function CampaignDetailPageContent() {
 
   const getStageStatus = (task, stageName) => {
     const taskStatus = task.status;
+    const audioCfg = safeJsonParse(task.audio_config_json, {});
+    const vsoCfg = safeJsonParse(task.vso_config_json, {});
+    const ttsOptional = isMultiplierTtsOptional(audioCfg, vsoCfg);
     let activeStage = 'resolving';
 
     if (taskStatus === 'pending_resolution' || taskStatus === 'resolving_product') {
@@ -604,49 +648,26 @@ function CampaignDetailPageContent() {
       activeStage = 'visuals';
     } else if (taskStatus === 'ffmpeg_muxing') {
       activeStage = 'ffmpeg';
+    } else if (taskStatus === 'uploading_assets') {
+      activeStage = 'cloud';
     } else if (taskStatus === 'completed') {
       activeStage = 'completed';
     } else if (taskStatus === 'failed') {
-      if (!task.remake_storyboard_json || task.remake_storyboard_json === '[]') {
-        activeStage = 'remaking_failed';
-      } else {
-        let hasT2i = false;
-        try {
-          const t2iImgs = JSON.parse(task.t2i_images_json || '[]');
-          hasT2i = Array.isArray(t2iImgs) && t2iImgs.length > 0 && t2iImgs.some(img => img !== null);
-        } catch (_) {}
-
-        if (!hasT2i) {
-          activeStage = 't2i_failed';
-        } else {
-          let hasAudio = false;
-          try {
-            const audioConfig = JSON.parse(task.audio_config_json || '{}');
-            hasAudio = !!audioConfig.combined_audio_path;
-          } catch (_) {}
-
-          if (!hasAudio) {
-            activeStage = 'tts_failed';
-          } else if (!task.video_paths_json || task.video_paths_json === '[]') {
-            activeStage = 'visuals_failed';
-          } else if (!task.ffmpeg_output_path) {
-            activeStage = 'ffmpeg_failed';
-          } else {
-            activeStage = 'cloud_failed';
-          }
-        }
-      }
+      activeStage = `${resolveMultiplierFailedStage(task, task.artifacts)}_failed`;
     }
 
     const stages = ['resolving', 'remaking', 't2i', 'tts', 'visuals', 'ffmpeg', 'cloud'];
     const targetIdx = stages.indexOf(stageName);
 
-    if (activeStage === 'completed') return 'success';
+    if (activeStage === 'completed') {
+      return stageName === 'tts' && ttsOptional ? 'skipped' : 'success';
+    }
 
     if (activeStage.endsWith('_failed')) {
       const failedStage = activeStage.replace('_failed', '');
       const failedIdx = stages.indexOf(failedStage);
       if (targetIdx === failedIdx) return 'danger';
+      if (stageName === 'tts' && ttsOptional && failedIdx > 3) return 'skipped';
       if (targetIdx < failedIdx) return 'success';
       return 'pending';
     }
@@ -657,12 +678,14 @@ function CampaignDetailPageContent() {
     }
 
     const currentIdx = stages.indexOf(activeStage);
+    if (stageName === 'tts' && ttsOptional && currentIdx > 3) return 'skipped';
     if (targetIdx === currentIdx) return 'active';
     if (targetIdx < currentIdx) return 'success';
     return 'pending';
   };
 
   const renderPipelineStatus = (task) => {
+    const audioEngineMode = getMultiplierAudioEngineMode(task);
     const stages = [
       { label: 'Resolving', name: 'resolving' },
       { label: 'Storyboard', name: 'remaking' },
@@ -687,10 +710,17 @@ function CampaignDetailPageContent() {
             bg = 'var(--status-success-soft)';
             border = '1px solid var(--status-success-soft)';
             labelText = `✓ ${stage.label}`;
+          } else if (status === 'skipped') {
+            color = 'var(--text-muted)';
+            bg = 'var(--surface-interactive)';
+            border = '1px dashed var(--border-subtle)';
+            labelText = stage.name === 'tts' && audioEngineMode === 'no_vo'
+              ? '🔇 Tanpa VO (Skipped)'
+              : '⚡ Native Veo (Skipped)';
           } else if (status === 'danger') {
             color = 'var(--text-primary)';
             bg = 'var(--status-danger-soft)';
-            border = '1px solid var(--status-danger-soft)';
+            border = '1px solid var(--status-danger)';
             labelText = `✗ ${stage.label} (Gagal)`;
           } else if (status === 'active') {
             color = 'var(--text-primary)';
@@ -704,13 +734,13 @@ function CampaignDetailPageContent() {
               <span style={{ fontSize: '0.72rem', fontWeight: 600, padding: '4px 10px', borderRadius: 6, background: bg, color, border }}>
                 {labelText}
               </span>
-              {(status === 'success' || status === 'danger') && (
+              {(status === 'success' || status === 'danger' || status === 'skipped') && (
                 <button
                   type="button"
                   onClick={() => handleTriggerRetry(task.id, stage.name)}
                   style={{
-                    background: status === 'danger' ? 'var(--danger)' : 'var(--surface-interactive)',
-                    color: status === 'danger' ? 'var(--text-primary)' : 'var(--text-muted)',
+                    background: status === 'danger' ? 'var(--status-danger)' : 'var(--surface-interactive)',
+                    color: status === 'danger' ? 'var(--on-action-primary)' : 'var(--text-muted)',
                     border: status === 'danger' ? 'none' : '1px solid var(--border-subtle)',
                     borderRadius: 4,
                     padding: '2px 8px',
@@ -761,7 +791,7 @@ function CampaignDetailPageContent() {
               <span style={{ opacity: 0.3 }}>|</span>
               <span>🏷️ Brand: <strong>{firstTask?.account_name || firstTask?.brand_name || bridging.account_name || bridging.brandName || audio.accountName || 'Tanpa Akun'}</strong></span>
               <span style={{ opacity: 0.3 }}>|</span>
-              <span>📅 Dibuat: <strong>{firstTask?.created_at ? new Date(firstTask.created_at).toLocaleString('id-ID') : '-'}</strong></span>
+              <span>📅 Dibuat: <strong>{firstTask?.created_at ? formatWibDateTime(firstTask.created_at) : '-'}</strong></span>
               <span style={{ opacity: 0.3 }}>|</span>
               <span style={{ fontSize: '0.72rem', background: 'var(--action-primary)', color: 'var(--on-action-primary)', padding: '3px 8px', borderRadius: 4, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 🧬 1 BLUEPRINT TO {tasks.length} MULTI-ANGLES
@@ -881,131 +911,6 @@ function CampaignDetailPageContent() {
           </div>
         </div>
 
-        {/* 4. Accordion Info Konfigurasi (Selaras Pillar Campaign, 1 Kolom Penuh) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 28, width: '100%' }}>
-          
-          {/* Accordion A: Info Konfigurasi Basic Creative Strategy */}
-          <details open style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-color)', borderRadius: 8, overflow: 'hidden' }}>
-            <summary style={{ padding: '14px 20px', fontWeight: 700, cursor: 'pointer', background: 'var(--surface-interactive)', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>📂 Info Konfigurasi Basic Creative Strategy</span>
-            </summary>
-            <div style={{ padding: 20, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>🏷️ Nama Akun (Brand Account)</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{firstTask?.account_name || firstTask?.brand_name || bridging.account_name || bridging.brandName || audio.accountName || 'Tanpa Akun'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Parent Folder Nextcloud</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{audio.nextcloudParentFolder || '/MAKNA_Assets/Multiplier'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Bahasa Naskah Voiceover</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{audio.targetLanguage || 'Bahasa Indonesia (id-ID)'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>🎯 Target Demografi & Tone Bahasa</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{audio.targetDemographic || aesthetics.targetDemographic || 'Dewasa Muda (20–35 th) • Santai, Informatif & Relatable'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>🎙 Audio Segment (per Klip)</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>Provider: {audio.voiceProvider || audio.voice_provider || 'minimax'} | Persona: {audio.voicePersona || audio.voice_persona || 'Indonesian_casual_reporter_vv2'} | Speed: {audio.voiceSpeed || audio.voice_speed || '1.0'}x</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>SFX Setting</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>Tanpa SFX (Volume: 0.0x - Staging Standard)</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Audit Kepatuhan Voiceover (TikTok Safe)</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{firstTask?.enable_vo_audit === 1 ? 'Aktif (TikTok Safe Compliance Checker)' : 'Nonaktif'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>🧬 Resep & High-CTR Mandate</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{firstTask?.generate_recipe === 1 ? 'Aktif (Mandatory Viral Hook & Persona Hook Formula)' : 'Nonaktif'}</span>
-              </div>
-            </div>
-          </details>
-
-          {/* Accordion B: Info Konfigurasi Aesthetics & Visual Settings */}
-          <details style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-color)', borderRadius: 8, overflow: 'hidden' }}>
-            <summary style={{ padding: '14px 20px', fontWeight: 700, cursor: 'pointer', background: 'var(--surface-interactive)', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>🎬 Info Konfigurasi Aesthetics & Visual Settings</span>
-            </summary>
-            <div style={{ padding: 20, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Narrative Mode</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.narrativeMode || 'Storytelling / Casual Vlog'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Aspect Ratio</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.aspectRatio || '9:16 (Vertical Shorts / Reels / TikTok)'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Target AI Engine</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.targetAi || 'Google Veo / Gemini 2.5 Flash'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Video Model</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.videoModel || 'veo_31_lite'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Face Visibility</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.faceVisibility || 'Faceless (Focus on hands, food macro, and cooking actions)'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Visual Style</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.visualStyle || 'Cinematic Macro & Lifestyle'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Visual Mode</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{bridging.visualMode || 'hybrid_lock (T2I Start Frame + I2V Motion)'}</span>
-              </div>
-            </div>
-          </details>
-
-          {/* Accordion C: Info Konfigurasi Product Bridging Settings */}
-          <details style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-color)', borderRadius: 8, overflow: 'hidden' }}>
-            <summary style={{ padding: '14px 20px', fontWeight: 700, cursor: 'pointer', background: 'var(--surface-interactive)', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>🌉 Info Konfigurasi Product Bridging Settings</span>
-            </summary>
-            <div style={{ padding: 20, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Bridging Promosi Produk</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{bridging.isBridgingActive ? 'Aktif' : 'Nonaktif (Pure Organic Storytelling)'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Tipe Kampanye</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{bridging.campaignType || 'Edukasi Kesehatan & Resep Sehari-hari'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Instruksi Transisi</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>Transisi mulus antar tips tanpa interupsi penjualan langsung, pertahankan retensi audiens tinggi.</span>
-              </div>
-            </div>
-          </details>
-
-          {/* Accordion D: Info Konfigurasi Visual Identity */}
-          <details style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-color)', borderRadius: 8, overflow: 'hidden' }}>
-            <summary style={{ padding: '14px 20px', fontWeight: 700, cursor: 'pointer', background: 'var(--surface-interactive)', color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>🎭 Info Konfigurasi Visual Identity</span>
-            </summary>
-            <div style={{ padding: 20, borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Konsep Karakter (Framing)</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.characterConcept || 'POV Orang Pertama (First-Person Perspective)'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Demografi Model</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.subjectDemographic || 'Tangan perempuan Asia usia 25-30 tahun, kasual bersih'}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Pencahayaan & Gaya Sinematik</span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{aesthetics.lightingStyle || 'Warm afternoon sunlight through kitchen window, soft shadows, warm natural colors'}</span>
-              </div>
-            </div>
-          </details>
-
-        </div>
-
         {/* CAMPAIGN ITEMS GENERATION DETAIL SECTION (Selaras Pillar Campaign) */}
         <div className="card" style={{ padding: 0, overflow: 'hidden', border: '1px solid var(--border-color)', background: 'var(--surface-raised)', borderRadius: 'var(--radius-sm)' }}>
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--surface-interactive)' }}>
@@ -1026,21 +931,35 @@ function CampaignDetailPageContent() {
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task, idx) => {
-                let snap = {};
-                try {
-                  snap = task.product_snapshot_json ? (typeof task.product_snapshot_json === 'string' ? JSON.parse(task.product_snapshot_json) : task.product_snapshot_json) : {};
-                } catch (_) {}
-
-                let bridgingConfig = {};
-                try {
-                  bridgingConfig = task.bridging_config_json ? (typeof task.bridging_config_json === 'string' ? JSON.parse(task.bridging_config_json) : task.bridging_config_json) : {};
-                } catch (_) {}
-
-                let audioConfig = {};
-                try {
-                  audioConfig = task.audio_config_json ? (typeof task.audio_config_json === 'string' ? JSON.parse(task.audio_config_json) : task.audio_config_json) : {};
-                } catch (_) {}
+              {loading ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                    Memuat detail kampanye Multiplier Lab...
+                  </td>
+                </tr>
+              ) : tasks.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: '32px 20px', textAlign: 'center' }}>
+                    <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 10, maxWidth: 520, padding: '16px 20px', borderRadius: 'var(--radius-sm)', background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)', color: 'var(--text-primary)' }}>
+                      <strong style={{ fontSize: '0.92rem' }}>Kampanye <code>{id}</code> tidak ditemukan di server/environment ini.</strong>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                        Pastikan Anda membuka server yang sesuai (Dev vs Staging) atau kembali ke daftar Multiplier Lab.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => router.push('/multiplier-lab')}
+                        className="btn btn-secondary btn-sm"
+                        style={{ marginTop: 4 }}
+                      >
+                        ← Kembali ke Multiplier Lab
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : tasks.map((task, idx) => {
+                const snap = safeJsonParse(task.product_snapshot_json, {});
+                const bridgingConfig = safeJsonParse(task.bridging_config_json, {});
+                const audioConfig = safeJsonParse(task.audio_config_json, {});
 
                 const isEnglish = (audioConfig.targetLanguage === 'en-US' || audioConfig.target_language === 'en-US' || task.target_language === 'en-US');
 
@@ -1141,26 +1060,30 @@ function CampaignDetailPageContent() {
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                         <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
-                          {task.status === 'failed' && (
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              disabled={retryingTask[task.id]}
-                              onClick={() => handleRetryTask(task.id)}
-                              style={{
-                                background: 'var(--status-warning-soft)',
-                                color: 'var(--status-warning)',
-                                border: '1px solid rgba(245, 158, 11, 0.3)',
-                                padding: '4px 8px',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                borderRadius: 4,
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {retryingTask[task.id] ? '⏳...' : '🔄 Retry Baris'}
-                            </button>
-                          )}
+                          {task.status === 'failed' && (() => {
+                            const resumeInfo = getMultiplierResumeInfo(task, task.artifacts);
+                            return (
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={retryingTask[task.id]}
+                                onClick={() => handleRetryTask(task.id, 'smart_resume')}
+                                title={`Lanjutkan langsung dari tahap ${resumeInfo.label}`}
+                                style={{
+                                  background: 'var(--status-warning-soft)',
+                                  color: 'var(--status-warning)',
+                                  border: '1px solid var(--status-warning)',
+                                  padding: '4px 8px',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 600,
+                                  borderRadius: 4,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {retryingTask[task.id] ? '⏳...' : `▶️ Lanjutkan (${resumeInfo.shortLabel})`}
+                              </button>
+                            );
+                          })()}
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
@@ -1179,11 +1102,67 @@ function CampaignDetailPageContent() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                             
                             {/* Pipeline status */}
-                            <div style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: 8, padding: '16px 20px' }}>
-                              <div style={{ fontWeight: 700, fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                                ⚙️ Pipeline Rendering Status
+                            <div style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '16px 20px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                <div style={{ fontWeight: 700, fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                                  ⚙️ Pipeline Rendering Status
+                                </div>
+                                {task.status === 'failed' && (() => {
+                                  const resumeInfo = getMultiplierResumeInfo(task, task.artifacts);
+                                  return (
+                                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                      <button
+                                        type="button"
+                                        disabled={retryingTask[task.id]}
+                                        onClick={() => handleRetryTask(task.id, 'smart_resume')}
+                                        style={{
+                                          background: 'var(--status-warning-soft)',
+                                          color: 'var(--status-warning)',
+                                          border: '1px solid var(--status-warning)',
+                                          borderRadius: 6,
+                                          padding: '4px 10px',
+                                          fontSize: '0.72rem',
+                                          fontWeight: 700,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        {retryingTask[task.id] ? '⏳...' : `▶️ Lanjutkan (${resumeInfo.label})`}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={retryingTask[task.id]}
+                                        onClick={() => handleRetryTask(task.id, 'restart_all')}
+                                        style={{
+                                          background: 'var(--surface)',
+                                          color: 'var(--text-muted)',
+                                          border: '1px solid var(--border-subtle)',
+                                          borderRadius: 6,
+                                          padding: '4px 10px',
+                                          fontSize: '0.72rem',
+                                          fontWeight: 600,
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        🔁 Ulang dari Awal
+                                      </button>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                               {renderPipelineStatus(task)}
+                              {task.status === 'failed' && task.error_message && (
+                                <div style={{
+                                  marginTop: 10,
+                                  padding: '8px 12px',
+                                  borderRadius: 6,
+                                  background: 'var(--status-danger-soft)',
+                                  border: '1px solid var(--status-danger)',
+                                  color: 'var(--text-primary)',
+                                  fontSize: '0.75rem'
+                                }}>
+                                  <strong>Error:</strong> {task.error_message}
+                                </div>
+                              )}
                             </div>
 
                             {task.status === 'waiting_approval' && task.error_message && (() => {
@@ -1275,7 +1254,7 @@ function CampaignDetailPageContent() {
                                         📖 Alur Storyboard Dekonstruksi Asli
                                       </div>
                                       {(() => {
-                                        const originalStoryboard = task.original_storyboard_json ? JSON.parse(task.original_storyboard_json) : [];
+                                        const originalStoryboard = safeJsonParse(task.original_storyboard_json, []);
                                         if (originalStoryboard.length === 0) {
                                           return <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', fontStyle: 'italic' }}>Tidak ada data storyboard dekonstruksi asli.</div>;
                                         }
@@ -1401,9 +1380,12 @@ function CampaignDetailPageContent() {
                                     )}
 
                                     {/* Start Frame Grid Preview */}
-                                    {bridging.visualMode === 'hybrid_lock' && (
-                                      <div style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: 8, padding: 20 }}>
-                                         <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    {(bridgingConfig?.visualMode || bridging?.visualMode) === 'hybrid_lock' && (() => {
+                                      const sfBridgePlan = resolveBridgePlan(readBridgeInputs(bridgingConfig, { target_clips_count: storyboard.length || 4 }, { defaultActive: true }));
+                                      const hasBridgingProduct = Boolean(task.target_product_id || task.product_ref || snap?.product_image_url || bridgingConfig?.productRefImagePath);
+                                      return (
+                                      <div style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border)', borderRadius: 8, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                         <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                                            <span style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                                              🖼️ Grid Preview Start Frame Gambar (T2I)
                                            </span>
@@ -1418,8 +1400,8 @@ function CampaignDetailPageContent() {
                                                  style={{
                                                    fontSize: '0.72rem',
                                                    padding: '4px 10px',
-                                                   background: isBatchRunning ? 'rgba(155, 89, 182, 0.4)' : 'rgba(155, 89, 182, 0.15)',
-                                                   borderColor: 'rgba(155, 89, 182, 0.3)',
+                                                   background: isBatchRunning ? 'var(--status-purple-soft)' : 'var(--surface-raised)',
+                                                   borderColor: 'var(--status-purple)',
                                                    color: 'var(--text-primary)',
                                                    cursor: isBatchRunning ? 'not-allowed' : 'pointer'
                                                  }}
@@ -1432,20 +1414,59 @@ function CampaignDetailPageContent() {
                                              );
                                            })()}
                                          </div>
-                                        
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 16, marginTop: 12 }}>
+
+                                         {hasBridgingProduct && sfBridgePlan.active && (
+                                           <BridgingProductReferenceCard
+                                             compact
+                                             product={task.product_ref || (snap?.product_image_url ? { product_name: snap.product_name, photo_url: snap.product_image_url } : null)}
+                                             fallbackPath={bridgingConfig?.productRefImagePath || snap?.product_image_url}
+                                             bridgeSegments={bridgingConfig?.bridge_segments}
+                                             isBridgingActive={sfBridgePlan.active}
+                                           />
+                                         )}
+
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 14 }}>
                                           {storyboard.map((clip, cidx) => {
-                                            const t2iImagesList = task.t2i_images_json ? JSON.parse(task.t2i_images_json) : [];
-                                            const imgPath = t2iImagesList[cidx];
+                                            const t2iImagesList = safeJsonParse(task.t2i_images_json, []);
+                                            const imgPath = Array.isArray(t2iImagesList) ? t2iImagesList[cidx] : null;
                                             const taskKey = `${task.id}_${cidx + 1}`;
                                             const isRegening = regeneratingT2I[taskKey];
                                             const isReplacing = replacingSF[taskKey];
                                             const isBatchRunning = task.regenerate_start_frames_status === 'running' || !!batchRegeneratingSF[task.id];
+                                            const isBridge = sfBridgePlan.isProductClip(cidx + 1);
+                                            const segRole = sfBridgePlan.zoneOf(cidx + 1);
 
                                             return (
-                                              <div key={cidx} style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--overlay-subtle)', padding: 10, borderRadius: 6, border: '1px solid var(--border)' }}>
-                                                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--accent-light)' }}>
-                                                  Klip #{cidx + 1}
+                                              <div
+                                                key={cidx}
+                                                style={{
+                                                  display: 'flex',
+                                                  flexDirection: 'column',
+                                                  gap: 8,
+                                                  background: isBridge ? 'var(--surface)' : 'var(--overlay-subtle)',
+                                                  padding: 10,
+                                                  borderRadius: 6,
+                                                  border: isBridge ? '1.5px solid var(--status-purple)' : '1px solid var(--border)'
+                                                }}
+                                              >
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: isBridge ? 'var(--status-purple)' : 'var(--accent-light)' }}>
+                                                    Klip #{cidx + 1}
+                                                  </span>
+                                                  <span style={{
+                                                    fontSize: '0.62rem',
+                                                    fontWeight: 700,
+                                                    padding: '1px 6px',
+                                                    borderRadius: 999,
+                                                    background: isBridge ? 'var(--status-purple-soft)' : 'var(--status-info-soft)',
+                                                    color: isBridge ? 'var(--status-purple)' : 'var(--status-info)',
+                                                    border: `1px solid ${isBridge ? 'var(--status-purple)' : 'var(--status-info)'}`
+                                                  }}>
+                                                    {isBridge ? (segRole === 'recall' ? 'Bridge Recall' : 'Bridge Intro') : 'Non-Bridging'}
+                                                  </span>
+                                                </div>
+                                                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                                                  {isBridge ? 'category: subject + Identity Lock' : 'Tanpa foto produk (bebas kemasan)'}
                                                 </div>
                                                 <div style={{ width: '100%', height: 160, borderRadius: 4, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface)' }}>
                                                   {imgPath ? (
@@ -1498,7 +1519,8 @@ function CampaignDetailPageContent() {
                                           })}
                                         </div>
                                       </div>
-                                    )}
+                                      );
+                                    })()}
 
                                     {/* Bulk Copy Toolbar */}
                                     <div style={{
@@ -1694,7 +1716,13 @@ function CampaignDetailPageContent() {
                                                 value={clip.narration || ''}
                                                 onChange={(e) => {
                                                   const updated = [...storyboard];
-                                                  updated[cidx].narration = e.target.value;
+                                                  const val = e.target.value;
+                                                  updated[cidx] = {
+                                                    ...updated[cidx],
+                                                    narration: val,
+                                                    narration_transcript: val,
+                                                    ...(typeof updated[cidx]?.voiceover === 'string' ? { voiceover: val } : {})
+                                                  };
                                                   setEditedStoryboards(prev => ({ ...prev, [task.id]: updated }));
                                                 }}
                                                 rows={2}
@@ -2254,8 +2282,8 @@ function CampaignDetailPageContent() {
                                       </thead>
                                       <tbody>
                                         {storyboard.map((clip, cidx) => {
-                                          const t2iImagesList = task.t2i_images_json ? JSON.parse(task.t2i_images_json) : [];
-                                          const startFrame = t2iImagesList[cidx];
+                                          const t2iImagesList = safeJsonParse(task.t2i_images_json, []);
+                                          const startFrame = Array.isArray(t2iImagesList) ? t2iImagesList[cidx] : null;
                                           const glabsTask = task.glabs_tasks?.find(gt => gt.clip_index === cidx + 1);
 
                                           return (

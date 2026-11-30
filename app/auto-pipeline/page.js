@@ -6,11 +6,15 @@ import ScheduleTableView from '../components/ScheduleTableView';
 import ThreadsSeriesForm from './ThreadsSeriesForm';
 import AutoPipelineQueueDrawer from '../components/AutoPipelineQueueDrawer';
 import RecipeProductBridgingControl from '../components/RecipeProductBridgingControl';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { GRID_LAYOUT_COORDINATES } from '@/lib/core/GridCoordinates';
 import { buildMultiplierSchedulePairs } from '@/lib/multiplier-pairing';
 import { buildRecipeProductSubmitFields } from '@/lib/recipe-product-matcher-shared';
+import BridgingProductReferenceCard from '../components/BridgingProductReferenceCard';
+import RecipeInfographicControls from '../components/campaign-forms/RecipeInfographicControls';
+import { resolveCampaignProductPhotoPath } from '@/lib/product-photo-policy';
+import { resolvePhotoStatusBadge } from '@/lib/product-card-photo-view';
 
 const LAYOUT_PRESET_METADATA = {
   3: [
@@ -250,13 +254,16 @@ export default function AutoPipelinePage() {
   const [instantMultiplierBridgingMode, setInstantMultiplierBridgingMode] = useState('select_existing'); // 'none' | 'select_existing'
   const [instantMultiplierProductId, setInstantMultiplierProductId] = useState('');
   const [instantMultiplierProductSearch, setInstantMultiplierProductSearch] = useState('');
+  const [instantMultiplierBpRoleFilter, setInstantMultiplierBpRoleFilter] = useState('all'); // 'all' | 'alat_dapur' | 'bahan_resep'
+  const [instantBlueprintMatches, setInstantBlueprintMatches] = useState({ alat_dapur: [], bahan_resep: [], loading: false });
+  const [schedMultiplierAutoRole, setSchedMultiplierAutoRole] = useState('alat_dapur'); // 'alat_dapur' | 'bahan_resep'
 
-  // Recipe Labs (Text & Photo Composite Grid) State (Tab 1)
-  const [instantTargetLanguage, setInstantTargetLanguage] = useState('en_US');
-  const [instantRecipeClassification, setInstantRecipeClassification] = useState('Quick & Easy Weeknight Dinners (Under 20 Mins)');
-  const [recipeLabsTopic, setRecipeLabsTopic] = useState('Crispy Honey Garlic Air Fryer Chicken Bites');
-  const [recipeLabsCategory, setRecipeLabsCategory] = useState('Quick & Easy Weeknight Dinners (Under 20 Mins)');
-  const [instantRecipeAspectRatio, setInstantRecipeAspectRatio] = useState('3:4');
+  // Recipe Labs (Text & Photo Composite Grid / Infographic) State (Tab 1)
+  const [instantTargetLanguage, setInstantTargetLanguage] = useState('id_ID');
+  const [instantRecipeClassification, setInstantRecipeClassification] = useState('Menu Hidangan Utama & Lauk Pauk (Main Course)');
+  const [recipeLabsTopic, setRecipeLabsTopic] = useState('');
+  const [recipeLabsCategory, setRecipeLabsCategory] = useState('Menu Hidangan Utama & Lauk Pauk (Main Course)');
+  const [instantRecipeAspectRatio, setInstantRecipeAspectRatio] = useState('4:5');
   const [recipeLabsVisualStyle, setRecipeLabsVisualStyle] = useState('Modern Minimalist Nordic Studio');
   const [imagesPerRecipe, setImagesPerRecipe] = useState(4);
   const [selectedLayoutId, setSelectedLayoutId] = useState('4_editorial_split');
@@ -264,7 +271,35 @@ export default function AutoPipelinePage() {
   const [gridBorderRadius, setGridBorderRadius] = useState(16);
   const [gridOuterPadding, setGridOuterPadding] = useState(16);
   const [gridBgColor, setGridBgColor] = useState('#0d0d12');
-  const [postToFacebook, setPostToFacebook] = useState(true);
+  const [postToFacebook, setPostToFacebook] = useState(false);
+  const [curatedRecipes, setCuratedRecipes] = useState([]);
+  const [loadingCuratedRecipes, setLoadingCuratedRecipes] = useState(false);
+  const [instantInfographicCfg, setInstantInfographicCfg] = useState({
+    outputStyle: 'recipe_infographic',
+    infographicTemplate: 'step_grid_classic',
+    infographicTheme: 'warm_cream',
+    infographicAspectRatio: '3:4',
+    handMode: 'objects_only',
+    recipeSource: 'ai_generated',
+    curatedRecipeId: '',
+    librarySelectionMode: 'manual',
+    showBrandWatermark: true,
+    brandWatermarkText: '',
+    productId: ''
+  });
+  const [schedInfographicCfg, setSchedInfographicCfg] = useState({
+    outputStyle: 'recipe_infographic',
+    infographicTemplate: 'auto_rotate',
+    infographicTheme: 'warm_cream',
+    infographicAspectRatio: '3:4',
+    handMode: 'objects_only',
+    recipeSource: 'ai_generated',
+    curatedRecipeId: '',
+    librarySelectionMode: 'auto_library_rotation',
+    showBrandWatermark: true,
+    brandWatermarkText: '',
+    productId: ''
+  });
 
   // CEP (Category Entry Point) & Promotion Context State
   const [selectedCep, setSelectedCep] = useState('auto');
@@ -300,6 +335,12 @@ export default function AutoPipelinePage() {
   const [schedReplizAccountIds, setSchedReplizAccountIds] = useState([]);
   const [schedAutoPublish, setSchedAutoPublish] = useState(true);
   const [schedPostAffiliateLink, setSchedPostAffiliateLink] = useState(true);
+  const [instantAudioModeOverride, setInstantAudioModeOverride] = useState('preset'); // 'preset' | 'minimax_tts' | 'native_veo' | 'no_vo'
+  const [instantNoVoAudioBed, setInstantNoVoAudioBed] = useState('native_sfx_ambience');
+  const [instantOnScreenTextMode, setInstantOnScreenTextMode] = useState('short_caption_overlay');
+  const [schedAudioModeOverride, setSchedAudioModeOverride] = useState('preset'); // 'preset' | 'minimax_tts' | 'native_veo' | 'no_vo'
+  const [schedNoVoAudioBed, setSchedNoVoAudioBed] = useState('native_sfx_ambience');
+  const [schedOnScreenTextMode, setSchedOnScreenTextMode] = useState('short_caption_overlay');
   const [instantPostAffiliateLink, setInstantPostAffiliateLink] = useState(true);
   const [instantGenerateRecipe, setInstantGenerateRecipe] = useState(true);
   const [schedGenerateRecipe, setSchedGenerateRecipe] = useState(true);
@@ -323,11 +364,38 @@ export default function AutoPipelinePage() {
   const [schedLayoutId, setSchedLayoutId] = useState('4_editorial_split');
   const [schedRecipeAspectRatio, setSchedRecipeAspectRatio] = useState('3:4');
   const [schedVisualStyle, setSchedVisualStyle] = useState('Modern Minimalist Nordic Studio');
-  const [schedPostToFacebook, setSchedPostToFacebook] = useState(true);
+  const [schedPostToFacebook, setSchedPostToFacebook] = useState(false);
   const [schedTargetLanguage, setSchedTargetLanguage] = useState('en_US');
   const [schedRecipeClassification, setSchedRecipeClassification] = useState('Quick & Easy Weeknight Dinners (Under 20 Mins)');
   const [currentUser, setCurrentUser] = useState(null);
   const [isTenantLocked, setIsTenantLocked] = useState(false);
+
+  useEffect(() => {
+    if (instantCampaignType !== 'multiplier_campaign' || !instantBlueprintId) {
+      setInstantBlueprintMatches({ alat_dapur: [], bahan_resep: [], loading: false });
+      return;
+    }
+    let cancelled = false;
+    setInstantBlueprintMatches(prev => ({ ...prev, loading: true }));
+    fetch(`/api/v2/deconstruct/matches?blueprint_id=${encodeURIComponent(instantBlueprintId)}&brand_id=${encodeURIComponent(selectedBrandId || '')}`)
+      .then(r => r.json())
+      .then(d => {
+        if (cancelled) return;
+        if (d.success && d.grouped) {
+          setInstantBlueprintMatches({
+            alat_dapur: d.grouped.alat_dapur || [],
+            bahan_resep: d.grouped.bahan_resep || [],
+            loading: false
+          });
+        } else {
+          setInstantBlueprintMatches({ alat_dapur: [], bahan_resep: [], loading: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setInstantBlueprintMatches({ alat_dapur: [], bahan_resep: [], loading: false });
+      });
+    return () => { cancelled = true; };
+  }, [instantCampaignType, instantBlueprintId, selectedBrandId]);
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -375,6 +443,12 @@ export default function AutoPipelinePage() {
     d.setDate(d.getDate() + 1);
     return d.toISOString().slice(0, 10);
   });
+  const [schedPublishDate, setSchedPublishDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  });
+  const [schedPublishDayOffset, setSchedPublishDayOffset] = useState(0);
   const [schedStaggerCalendar, setSchedStaggerCalendar] = useState(true);
   const [scheduleModeFilter, setScheduleModeFilter] = useState('all'); // 'all' | 'recurring' | 'specific_date'
   const [scheduleViewMode, setScheduleViewMode] = useState(() => {
@@ -404,8 +478,13 @@ export default function AutoPipelinePage() {
   const videoModelName = rawVideoModel === 'veo_31_lite' ? 'Google Veo (8s)' : 'Veo Omni Flash (4s)';
   const bs = activePresetConfig?.basic_strategy || {};
   const wf = activePresetConfig?.workflow || {};
-  const audioEngineMode = wf.audio_engine_mode || bs.audio_engine_mode || 'minimax_tts';
+  const presetAudioEngineMode = wf.audio_engine_mode || bs.audio_engine_mode || 'minimax_tts';
+  const audioEngineMode = instantAudioModeOverride !== 'preset' ? instantAudioModeOverride : presetAudioEngineMode;
   const isNativeVeo = audioEngineMode === 'native_veo';
+  const isNoVoMode = audioEngineMode === 'no_vo';
+  const effectiveNoVoAudioBed = instantAudioModeOverride === 'no_vo'
+    ? instantNoVoAudioBed
+    : (wf.no_vo_audio_bed || bs.no_vo_audio_bed || 'native_sfx_ambience');
   const googleVoicePersona = wf.google_voice_persona || bs.google_voice_persona || 'Kore';
   const rawVoicePersona = bs.voice_persona || activePresetConfig?.voice_persona || 'English_causual_narrator_vv1';
   const voicePersonaName = rawVoicePersona.replace(/_/g, ' ');
@@ -742,6 +821,9 @@ export default function AutoPipelinePage() {
   const [loadingCampaigns, setLoadingCampaigns] = useState(true);
   const [batchesFilterType, setBatchesFilterType] = useState('all');
   const [toast, setToast] = useState(null);
+  const [launchError, setLaunchError] = useState('');
+  const toastTimerRef = useRef(null);
+  const blueprintSearchMountedRef = useRef(false);
 
   // Factual Visualizer State
   const [activeCampaignId, setActiveCampaignId] = useState(null);
@@ -753,7 +835,13 @@ export default function AutoPipelinePage() {
 
   function showToast(msg, type = 'success') {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 4500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
+  }
+
+  function reportLaunchError(msg) {
+    setLaunchError(msg);
+    showToast(msg, 'error');
   }
 
   // Factual Pipeline Status Poller
@@ -869,6 +957,21 @@ export default function AutoPipelinePage() {
       }
     }
 
+    async function fetchCuratedRecipesList() {
+      setLoadingCuratedRecipes(true);
+      try {
+        const res = await fetch('/api/v2/recipes/curated/import-batch?limit=100');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.data)) {
+          setCuratedRecipes(data.data);
+        }
+      } catch (e) {
+        console.warn('[AutoPipeline] Error fetching curated recipes:', e);
+      } finally {
+        setLoadingCuratedRecipes(false);
+      }
+    }
+
     fetchBrands();
     fetchRecentCampaigns();
     fetchSchedules();
@@ -876,6 +979,7 @@ export default function AutoPipelinePage() {
     fetchProductsList();
     fetchBlueprints();
     fetchThreadsSeriesPosts();
+    fetchCuratedRecipesList();
   }, []);
 
   async function fetchBlueprints(searchQuery = '') {
@@ -899,6 +1003,10 @@ export default function AutoPipelinePage() {
 
   // Server-Side Search Debounce untuk Deconstruct Blueprint (Tab 1 Launcher)
   useEffect(() => {
+    if (!blueprintSearchMountedRef.current) {
+      blueprintSearchMountedRef.current = true;
+      return;
+    }
     const handler = setTimeout(() => {
       fetchBlueprints(blueprintSearchQuery);
     }, 350);
@@ -962,25 +1070,30 @@ export default function AutoPipelinePage() {
   // 2. Fetch Presets dynamically when selected brand or instantCampaignType changes
   useEffect(() => {
     if (!selectedBrandId) return;
+    let cancelled = false;
     async function fetchPresets() {
       try {
         const url = `/api/v2/recipes/autonomous-pipeline?brand=${encodeURIComponent(selectedBrandId)}&pipeline_type=${encodeURIComponent(instantCampaignType)}`;
         const res = await fetch(url);
         const data = await res.json();
+        if (cancelled) return;
         if (data.success) {
           const opList = data.operator_presets || [];
           setOperatorPresets(opList);
 
-          let effectiveKey = opList[0]?.key || (instantCampaignType === 'product_campaign' ? 'product_campaign' : (instantCampaignType === 'editorial_campaign' ? 'brand_editorial_campaign' : 'recipe_campaign_default'));
-          setSelectedPresetKey(prevKey => {
-            if (prevKey && opList.some(p => p.key === prevKey)) {
-              effectiveKey = prevKey;
-              return prevKey;
-            }
-            const brandMatch = opList.find(p => p.is_brand_match);
-            effectiveKey = brandMatch ? brandMatch.key : effectiveKey;
-            return effectiveKey;
-          });
+          const fallbackKeyByType = {
+            product_campaign: 'product_campaign',
+            editorial_campaign: 'brand_editorial_campaign',
+            multiplier_campaign: 'multiplier_deconstruct_remix',
+            recipe_labs: 'recipe_labs_editorial_food',
+            recipe_campaign: 'recipe_campaign'
+          };
+          const brandMatch = opList.find(p => p.is_brand_match);
+          const hasPrevInList = selectedPresetKey && opList.some(p => p.key === selectedPresetKey);
+          const effectiveKey = hasPrevInList
+            ? selectedPresetKey
+            : (brandMatch?.key || opList[0]?.key || fallbackKeyByType[instantCampaignType] || 'recipe_campaign');
+          setSelectedPresetKey(effectiveKey);
 
           const matchedPreset = opList.find(p => p.key === effectiveKey);
           const initialConfig = matchedPreset?.config || matchedPreset || opList[0]?.config || opList[0] || data.default_preset || null;
@@ -999,10 +1112,11 @@ export default function AutoPipelinePage() {
           setPresetHint(`Terfilter khusus brand ${currentBrandObj?.brand_name || selectedBrandId}`);
         }
       } catch (e) {
-        console.warn('[AutoPipeline] Error fetching presets:', e);
+        if (!cancelled) console.warn('[AutoPipeline] Error fetching presets:', e);
       }
     }
     fetchPresets();
+    return () => { cancelled = true; };
   }, [selectedBrandId, instantCampaignType, brands]);
 
   function handlePresetKeyChange(newKey) {
@@ -1039,6 +1153,7 @@ export default function AutoPipelinePage() {
   // 4. Trigger 1-Click Pipeline (Support Product, Editorial, and Recipe Campaigns)
   async function handleLaunchPipeline(e) {
     e.preventDefault();
+    setLaunchError('');
 
     let targetTopic = topic;
     let targetCategory = category || 'makanan_utama';
@@ -1050,7 +1165,7 @@ export default function AutoPipelinePage() {
     if (instantCampaignType === 'product_campaign') {
       const effectiveProdId = instantProductId || (catalogProducts[0]?.id || null);
       if (!effectiveProdId) {
-        showToast('Pilih produk dari katalog terlebih dahulu.', 'error');
+        reportLaunchError('Pilih produk dari katalog terlebih dahulu.');
         return;
       }
       const prod = catalogProducts.find(p => p.id === effectiveProdId);
@@ -1061,7 +1176,7 @@ export default function AutoPipelinePage() {
       if (instantEditorialMode === 'keyword') {
         const kw = instantEditorialKeyword.trim();
         if (!kw) {
-          showToast('Masukkan kata kunci target editorial terlebih dahulu.', 'error');
+          reportLaunchError('Masukkan kata kunci target editorial terlebih dahulu.');
           return;
         }
         targetTopic = kw;
@@ -1070,7 +1185,7 @@ export default function AutoPipelinePage() {
       } else {
         const effectivePillar = instantPillar || (modalAvailablePillars[0] || 'Eat Better, Not Perfect');
         if (!effectivePillar) {
-          showToast('Pilih pilar brand terlebih dahulu.', 'error');
+          reportLaunchError('Pilih pilar brand terlebih dahulu.');
           return;
         }
         targetTopic = effectivePillar;
@@ -1078,49 +1193,74 @@ export default function AutoPipelinePage() {
         targetPillar = effectivePillar;
       }
     } else if (instantCampaignType === 'multiplier_campaign') {
-      targetDeconstructId = instantBlueprintId || (blueprints[0]?.id || null);
-      if (!targetDeconstructId) {
-        showToast('Pilih Blueprint video referensi Deconstruct Lab terlebih dahulu.', 'error');
+      if (loadingBlueprints) {
+        reportLaunchError('Daftar blueprint masih dimuat. Tunggu sebentar lalu coba lagi.');
         return;
+      }
+      if (blueprints.length === 0) {
+        reportLaunchError('Belum ada blueprint di Deconstruct Lab untuk akun/tenant ini.');
+        return;
+      }
+      if (filteredInstantBlueprints.length === 0) {
+        reportLaunchError('Tidak ada blueprint yang cocok dengan filter pencarian atau bridging saat ini. Reset filter terlebih dahulu.');
+        return;
+      }
+      const matchedBp = filteredInstantBlueprints.find(b => b.id === instantBlueprintId) || filteredInstantBlueprints[0];
+      targetDeconstructId = matchedBp?.id || null;
+      if (!targetDeconstructId) {
+        reportLaunchError('Pilih Blueprint video referensi Deconstruct Lab terlebih dahulu.');
+        return;
+      }
+      if (targetDeconstructId !== instantBlueprintId) {
+        setInstantBlueprintId(targetDeconstructId);
       }
       if (instantMultiplierBridgingMode === 'select_existing') {
         targetProductId = instantMultiplierProductId || (catalogProducts[0]?.id || null);
         if (!targetProductId) {
-          showToast('Pilih produk dari katalog atau ganti mode ke Tanpa Produk Spesifik.', 'error');
+          reportLaunchError('Pilih produk dari katalog atau ganti mode ke Tanpa Produk Spesifik.');
           return;
         }
       }
       if (executionMode === 'manual_review' && multiplierAngles.length > 0) {
         targetChosenAngle = multiplierAngles[selectedAngleIndex] || multiplierAngles[0];
       }
-      const bpObj = blueprints.find(b => b.id === targetDeconstructId);
+      const bpObj = matchedBp;
       const prodObj = targetProductId ? catalogProducts.find(p => p.id === targetProductId) : null;
       const baseTitle = targetChosenAngle?.title || bpObj?.core_problem || 'Multiplier Remix Hook';
       targetTopic = prodObj ? `${baseTitle} × ${prodObj.product_name}` : baseTitle;
       targetCategory = 'multiplier';
     } else if (instantCampaignType === 'recipe_labs') {
-      if (!recipeLabsTopic || !recipeLabsTopic.trim()) {
-        showToast('Topik / Nama menu resep wajib diisi.', 'error');
-        return;
+      if (instantInfographicCfg.recipeSource === 'recipe_library') {
+        if (!instantInfographicCfg.curatedRecipeId) {
+          reportLaunchError('Pilih resep dari Recipe Library atau ubah sumber ke AI Bikin Sendiri.');
+          return;
+        }
+        const selectedLib = curatedRecipes.find(r => r.id === instantInfographicCfg.curatedRecipeId);
+        targetTopic = selectedLib ? (selectedLib.polished_title || selectedLib.original_title) : 'Resep Terkurasi';
+      } else {
+        if (!recipeLabsTopic || !recipeLabsTopic.trim()) {
+          reportLaunchError('Topik / Nama menu resep wajib diisi.');
+          return;
+        }
+        targetTopic = recipeLabsTopic.trim();
       }
-      targetTopic = recipeLabsTopic.trim();
       targetCategory = instantRecipeClassification || recipeLabsCategory || 'Makanan';
     } else if (instantCampaignType === 'threads_series') {
       if (threadsObjective === 'personal_product') {
         if (!threadsPersonalProductName.trim()) {
-          showToast('Nama produk / jasa pribadi wajib diisi.', 'error');
+          reportLaunchError('Nama produk / jasa pribadi wajib diisi.');
           return;
         }
         targetTopic = threadsPersonalProductName.trim();
       } else if (threadsObjective === 'affiliate_shopee') {
         if (!threadsAffiliateProductTitle.trim()) {
-          showToast('Judul produk affiliate Shopee wajib diisi.', 'error');
+          reportLaunchError('Judul produk affiliate Shopee wajib diisi.');
           return;
         }
         targetTopic = threadsAffiliateProductTitle.trim();
       } else {
         if (!threadsPureOrganicTopic.trim()) {
-          showToast('Topik cerita murni / edukasi wajib diisi.', 'error');
+          reportLaunchError('Topik cerita murni / edukasi wajib diisi.');
           return;
         }
         targetTopic = threadsPureOrganicTopic.trim();
@@ -1128,11 +1268,11 @@ export default function AutoPipelinePage() {
       targetCategory = 'threads_series';
     } else {
       if (!topic || !topic.trim()) {
-        showToast('Topik resep wajib diisi.', 'error');
+        reportLaunchError('Topik resep wajib diisi.');
         return;
       }
       if (instantRecipeProductMode === 'manual' && !instantRecipeProductId) {
-        showToast('Pilih produk dari katalog atau ubah mode ke Auto Katalog / Tanpa Produk.', 'error');
+        reportLaunchError('Pilih produk dari katalog atau ubah mode ke Auto Katalog / Tanpa Produk.');
         return;
       }
       targetTopic = topic.trim();
@@ -1175,17 +1315,40 @@ export default function AutoPipelinePage() {
           execution_mode: executionMode,
           visual_identity_preset_id: selectedPresetId || activePresetConfig?.visual_swap?.visual_identity_preset_id || null,
           auto_sync_contentflow: 1,
-          // Parameter khusus Recipe Labs Grid Komposit
+          // Parameter khusus Recipe Labs Infografis & Grid Komposit
+          output_style: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.outputStyle : undefined,
+          infographic_template: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.infographicTemplate : undefined,
+          infographic_theme: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.infographicTheme : undefined,
+          infographic_aspect_ratio: instantCampaignType === 'recipe_labs' ? (instantInfographicCfg.infographicAspectRatio || '3:4') : undefined,
+          hand_mode: instantCampaignType === 'recipe_labs' ? (instantInfographicCfg.handMode || 'objects_only') : undefined,
+          recipe_source: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.recipeSource : undefined,
+          curated_recipe_id: instantCampaignType === 'recipe_labs' ? (instantInfographicCfg.curatedRecipeId || null) : undefined,
+          library_selection_mode: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.librarySelectionMode : undefined,
+          show_brand_watermark: instantCampaignType === 'recipe_labs' ? instantInfographicCfg.showBrandWatermark : undefined,
+          brand_watermark_text: instantCampaignType === 'recipe_labs' ? (instantInfographicCfg.brandWatermarkText || null) : undefined,
+          product_id: instantCampaignType === 'recipe_labs' ? (instantInfographicCfg.productId || null) : targetProductId,
           images_per_recipe: imagesPerRecipe,
           selected_layout_id: selectedLayoutId,
           grid_gap_size: gridGapSize,
           grid_border_radius: gridBorderRadius,
           grid_outer_padding: gridOuterPadding,
           grid_bg_color: gridBgColor,
-          aspect_ratio: instantRecipeAspectRatio,
+          aspect_ratio: instantCampaignType === 'recipe_labs' && instantInfographicCfg.outputStyle === 'recipe_infographic'
+            ? (instantInfographicCfg.infographicAspectRatio || '3:4')
+            : instantRecipeAspectRatio,
           visual_style: recipeLabsVisualStyle,
           post_to_facebook: postToFacebook,
           post_link_affiliate: instantPostAffiliateLink,
+          ...(instantAudioModeOverride !== 'preset' ? {
+            audio_engine_mode: instantAudioModeOverride,
+            no_vo_audio_bed: instantNoVoAudioBed,
+            on_screen_text_mode: instantOnScreenTextMode,
+            overrides: {
+              audio_engine_mode: instantAudioModeOverride,
+              no_vo_audio_bed: instantNoVoAudioBed,
+              on_screen_text_mode: instantOnScreenTextMode
+            }
+          } : {}),
           generate_recipe: (instantCampaignType === 'multiplier_campaign' || instantCampaignType === 'recipe_campaign') ? instantGenerateRecipe : undefined,
           // Parameter Khusus Threads Series Utas Berseri
           post_objective: threadsObjective,
@@ -1200,9 +1363,16 @@ export default function AutoPipelinePage() {
         })
       });
 
-      const data = await res.json();
+      const rawBody = await res.text();
+      let data = {};
+      try {
+        data = rawBody ? JSON.parse(rawBody) : {};
+      } catch {
+        data = { success: false, error: `Respons server tidak valid (HTTP ${res.status})` };
+      }
 
-      if (data.success) {
+      if (res.ok && data.success) {
+        setLaunchError('');
         if (instantCampaignType === 'threads_series') {
           showToast(`Utas Berseri Threads ("${data.theme || targetTopic}") berhasil dibuat (${data.series?.length || 5} Part)! 🧵✨`);
           fetchThreadsSeriesPosts();
@@ -1222,10 +1392,10 @@ export default function AutoPipelinePage() {
         showToast(`Kampanye ${typeLabel} (${data.campaign_id || data.task_id}) berhasil diluncurkan! Melacak progres produksi faktual... 🚀`);
         fetchRecentCampaigns();
       } else {
-        showToast('Gagal meluncurkan pipeline: ' + (data.error || 'Terjadi kesalahan sistem'), 'error');
+        reportLaunchError('Gagal meluncurkan pipeline: ' + (data.error || `HTTP ${res.status} - Terjadi kesalahan sistem`));
       }
     } catch (err) {
-      showToast('Error request: ' + err.message, 'error');
+      reportLaunchError('Error request: ' + err.message);
     } finally {
       setIsLaunching(false);
     }
@@ -1431,13 +1601,35 @@ export default function AutoPipelinePage() {
     });
   }
 
+  function addDaysIso(dateStr, offsetDays = 0) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).slice(0, 10))) return dateStr;
+    const [y, m, d] = String(dateStr).slice(0, 10).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + Number(offsetDays || 0)));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function diffDaysIso(startStr, endStr) {
+    if (!startStr || !endStr) return 0;
+    const a = Date.parse(`${String(startStr).slice(0, 10)}T00:00:00Z`);
+    const b = Date.parse(`${String(endStr).slice(0, 10)}T00:00:00Z`);
+    return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0;
+  }
+
   function setQuickDatePreset(offsetDays) {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const dd = String(d.getDate()).padStart(2, '0');
-    setSchedTargetDate(`${yyyy}-${mm}-${dd}`);
+    const nextProd = `${yyyy}-${mm}-${dd}`;
+    const currentGap = Math.max(0, diffDaysIso(schedTargetDate, schedPublishDate));
+    setSchedTargetDate(nextProd);
+    setSchedPublishDate(addDaysIso(nextProd, currentGap));
+  }
+
+  function setPublishDateOffsetPreset(offsetDays) {
+    const base = schedTargetDate || new Date().toISOString().slice(0, 10);
+    setSchedPublishDate(addDaysIso(base, offsetDays));
   }
 
   function toggleReplizAccountSelection(accId) {
@@ -1470,7 +1662,11 @@ export default function AutoPipelinePage() {
     setSchedCampaignType(initialType);
     setSchedName(computeFormattedScheduleName(initialType, currentBrand, replizAccounts, ''));
     setSchedBrandId(currentBrand?.id || '');
-    setSchedPresetKey(selectedPresetKey || 'habitfolk_6clips_quick');
+    setSchedPresetKey(
+      instantCampaignType === 'multiplier_campaign' && selectedPresetKey
+        ? selectedPresetKey
+        : 'multiplier_deconstruct_remix'
+    );
     setSchedGenTime('05:00');
     setSchedPubTime('09:00');
     setSchedTopic(initialTopic);
@@ -1486,12 +1682,16 @@ export default function AutoPipelinePage() {
     if (hasValidDate) {
       setSchedMode('specific_date');
       setSchedTargetDate(initialTargetDate);
+      setSchedPublishDate(initialTargetDate);
     } else {
       setSchedMode('recurring');
       const defaultDate = new Date();
       defaultDate.setDate(defaultDate.getDate() + 1);
-      setSchedTargetDate(defaultDate.toISOString().slice(0, 10));
+      const tomorrowStr = defaultDate.toISOString().slice(0, 10);
+      setSchedTargetDate(tomorrowStr);
+      setSchedPublishDate(tomorrowStr);
     }
+    setSchedPublishDayOffset(0);
     setSchedStaggerCalendar(true);
     setSchedAutoPublish(true);
     setSchedPostAffiliateLink(true);
@@ -1501,8 +1701,8 @@ export default function AutoPipelinePage() {
     setSchedRecipeClassification('Main Courses & Entrees');
     setSchedImagesPerRecipe(4);
     setSchedLayoutId('4_editorial_split');
-    setSchedVisualStyle('Food Porn');
-    setSchedPostToFacebook(true);
+    setSchedVisualStyle('Modern Minimalist Nordic Studio');
+    setSchedPostToFacebook(false);
 
     // Reset item selections
     setSelectedProductIds([]);
@@ -1531,6 +1731,9 @@ export default function AutoPipelinePage() {
       fetchProducts();
     }
     setSchedPostAffiliateLink(true);
+    setSchedAudioModeOverride('preset');
+    setSchedNoVoAudioBed('native_sfx_ambience');
+    setSchedOnScreenTextMode('short_caption_overlay');
     setSchedGenerateRecipe(true);
     setSchedRecipeProductMode('auto');
     setSchedRecipeProductId('');
@@ -1553,7 +1756,10 @@ export default function AutoPipelinePage() {
     setIsSchedCategoryManual(true);
     setSchedDays(Array.isArray(sched.days_of_week) ? sched.days_of_week : [0, 1, 2, 3, 4, 5, 6]);
     setSchedMode(sched.schedule_mode || 'recurring');
-    setSchedTargetDate(sched.target_date ? String(sched.target_date).slice(0, 10) : new Date().toISOString().slice(0, 10));
+    const resolvedTarget = sched.target_date ? String(sched.target_date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    setSchedTargetDate(resolvedTarget);
+    setSchedPublishDate(sched.publish_date ? String(sched.publish_date).slice(0, 10) : resolvedTarget);
+    setSchedPublishDayOffset(Number(sched.publish_day_offset || 0));
     setSchedStaggerCalendar(true);
     setSchedReplizAccountIds(Array.isArray(sched.repliz_account_ids) ? sched.repliz_account_ids : []);
     setSchedAutoPublish(sched.auto_publish_enabled !== false);
@@ -1616,6 +1822,9 @@ export default function AutoPipelinePage() {
 
     setSchedSelectedCep(schedCfg.selected_cep || 'auto');
     setSchedPostAffiliateLink(schedCfg.post_link_affiliate !== false);
+    setSchedAudioModeOverride(schedCfg.audio_engine_mode || 'preset');
+    setSchedNoVoAudioBed(schedCfg.no_vo_audio_bed || 'native_sfx_ambience');
+    setSchedOnScreenTextMode(schedCfg.on_screen_text_mode || 'short_caption_overlay');
     setSchedGenerateRecipe(schedCfg.generate_recipe !== false);
     if (pType === 'recipe_campaign') {
       const initMode = schedCfg.product_mode
@@ -1632,11 +1841,24 @@ export default function AutoPipelinePage() {
     if (pType === 'recipe_labs') {
       setSchedImagesPerRecipe(schedCfg.images_per_recipe || 4);
       setSchedLayoutId(schedCfg.selected_layout_id || '4_editorial_split');
-      setSchedRecipeAspectRatio(schedCfg.aspect_ratio || '3:4');
+      setSchedRecipeAspectRatio(schedCfg.aspect_ratio || '4:5');
       setSchedVisualStyle(schedCfg.visual_style || 'Modern Minimalist Nordic Studio');
-      setSchedPostToFacebook(schedCfg.post_to_facebook !== false);
-      setSchedTargetLanguage(schedCfg.target_language || 'en_US');
-      setSchedRecipeClassification(schedCfg.recipe_classification || schedCfg.category || sched.category || 'Main Courses & Entrees');
+      setSchedPostToFacebook(schedCfg.post_to_facebook === true);
+      setSchedTargetLanguage(schedCfg.target_language || 'id_ID');
+      setSchedRecipeClassification(schedCfg.recipe_classification || schedCfg.category || sched.category || 'Menu Hidangan Utama & Lauk Pauk (Main Course)');
+      setSchedInfographicCfg({
+        outputStyle: schedCfg.output_style || 'recipe_infographic',
+        infographicTemplate: schedCfg.infographic_template || 'auto_rotate',
+        infographicTheme: schedCfg.infographic_theme || 'warm_cream',
+        infographicAspectRatio: schedCfg.infographic_aspect_ratio || '3:4',
+        handMode: schedCfg.hand_mode || 'objects_only',
+        recipeSource: schedCfg.recipe_source || 'ai_generated',
+        curatedRecipeId: schedCfg.curated_recipe_id || '',
+        librarySelectionMode: schedCfg.library_selection_mode || 'auto_library_rotation',
+        showBrandWatermark: schedCfg.show_brand_watermark !== false,
+        brandWatermarkText: schedCfg.brand_watermark_text || '',
+        productId: schedCfg.product_id || ''
+      });
     }
 
     setProductSearchQuery('');
@@ -1700,13 +1922,55 @@ export default function AutoPipelinePage() {
         return showToast('Pilih produk dari katalog atau ubah mode ke Auto Katalog / Tanpa Produk.', 'error');
       }
     } else if (schedCampaignType === 'multiplier_campaign') {
-      if (!editingSchedule && selectedBlueprintIds.length === 0) {
-        return showToast('Pilih minimal 1 blueprint acuan video untuk dijadwalkan.', 'error');
+      if (!editingSchedule && schedMultiplierPairMode !== 'auto_smart_match' && selectedBlueprintIds.length === 0) {
+        return showToast('Pilih minimal 1 blueprint acuan video untuk dijadwalkan (atau pakai Auto Smart Match).', 'error');
       }
-      if (!editingSchedule && schedMultiplierPairMode !== 'no_product' && schedMultiplierProductIds.length === 0) {
-        return showToast('Pilih minimal 1 produk dari katalog atau pilih mode Tanpa Produk Spesifik.', 'error');
+      if (!editingSchedule && !['no_product', 'auto_smart_match'].includes(schedMultiplierPairMode) && schedMultiplierProductIds.length === 0) {
+        return showToast('Pilih minimal 1 produk dari katalog atau pilih mode Tanpa Produk / Auto Smart Match.', 'error');
       }
     }
+
+    if (schedAutoPublish) {
+      if (schedMode === 'specific_date') {
+        if (!schedTargetDate || !schedPublishDate) {
+          return showToast('Tanggal produksi dan tanggal tayang wajib diisi.', 'error');
+        }
+        if (schedPublishDate < schedTargetDate) {
+          return showToast('Tanggal tayang tidak boleh lebih awal dari tanggal produksi.', 'error');
+        }
+        if (schedPublishDate === schedTargetDate && schedPubTime <= schedGenTime) {
+          return showToast('Pada tanggal yang sama, jam tayang harus lebih lambat dari jam produksi, atau klik +1 Hari (H+1).', 'error');
+        }
+      } else if (Number(schedPublishDayOffset || 0) === 0 && schedPubTime <= schedGenTime) {
+        return showToast('Jam tayang lebih awal atau sama dengan jam produksi. Pilih Hari Tayang: Besok / H+1.', 'error');
+      }
+    }
+
+    const computeBatchCadenceFields = (idx) => {
+      if (schedMode === 'specific_date') {
+        const shift = schedStaggerCalendar ? idx : 0;
+        const targetDate = schedTargetDate ? addDaysIso(schedTargetDate, shift) : null;
+        const publishBase = schedPublishDate || schedTargetDate;
+        const publishDate = publishBase ? addDaysIso(publishBase, shift) : null;
+        return {
+          days_of_week: schedDays,
+          schedule_mode: 'specific_date',
+          target_date: targetDate,
+          publish_date: publishDate,
+          publish_day_offset: 0
+        };
+      }
+      const itemDays = (schedStaggerDays && schedDays.length > 0)
+        ? [schedDays[idx % schedDays.length]]
+        : schedDays;
+      return {
+        days_of_week: itemDays,
+        schedule_mode: 'recurring',
+        target_date: null,
+        publish_date: null,
+        publish_day_offset: Number(schedPublishDayOffset || 0)
+      };
+    };
 
     setSavingSchedule(true);
     try {
@@ -1757,9 +2021,17 @@ export default function AutoPipelinePage() {
                 }
               : (schedCampaignType === 'multiplier_campaign'
                   ? {
-                      blueprint_id: targetId,
-                      product_id: schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null,
-                      bridging_mode: schedMultiplierPairMode !== 'no_product' && schedMultiplierProductIds[0] ? 'select_existing' : 'none',
+                      blueprint_id: schedMultiplierPairMode === 'auto_smart_match' ? null : targetId,
+                      product_id: schedMultiplierPairMode === 'auto_smart_match'
+                        ? 'auto'
+                        : (schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null),
+                      selection_mode: schedMultiplierPairMode === 'auto_smart_match' ? 'auto_smart_match' : 'manual',
+                      target_promo_role: schedMultiplierAutoRole,
+                      lookback_blueprint_days: 14,
+                      lookback_product_days: 4,
+                      bridging_mode: schedMultiplierPairMode === 'no_product'
+                        ? 'none'
+                        : (schedMultiplierPairMode === 'auto_smart_match' || schedMultiplierProductIds[0] ? 'select_existing' : 'none'),
                       product_aware_angle: true,
                       execution_mode: 'full_autopilot',
                       generate_recipe: schedGenerateRecipe,
@@ -1769,13 +2041,25 @@ export default function AutoPipelinePage() {
                       ? { 
                           images_per_recipe: schedImagesPerRecipe, 
                           selected_layout_id: schedLayoutId, 
-                          aspect_ratio: schedRecipeAspectRatio || '3:4',
+                          aspect_ratio: schedRecipeAspectRatio || '4:5',
                           visual_style: schedVisualStyle, 
                           post_to_facebook: schedPostToFacebook,
                           topic: schedTopicVal,
                           category: schedCategory,
                           recipe_classification: schedRecipeClassification,
-                          target_language: schedTargetLanguage || 'en_US'
+                          target_language: schedTargetLanguage || 'id_ID',
+                          aspect_ratio: schedInfographicCfg.outputStyle === 'recipe_infographic' ? (schedInfographicCfg.infographicAspectRatio || '3:4') : undefined,
+                          output_style: schedInfographicCfg.outputStyle,
+                          infographic_template: schedInfographicCfg.infographicTemplate,
+                          infographic_theme: schedInfographicCfg.infographicTheme,
+                          infographic_aspect_ratio: schedInfographicCfg.infographicAspectRatio || '3:4',
+                          hand_mode: schedInfographicCfg.handMode || 'objects_only',
+                          recipe_source: schedInfographicCfg.recipeSource,
+                          curated_recipe_id: schedInfographicCfg.curatedRecipeId || null,
+                          library_selection_mode: schedInfographicCfg.librarySelectionMode,
+                          show_brand_watermark: schedInfographicCfg.showBrandWatermark,
+                          brand_watermark_text: schedInfographicCfg.brandWatermarkText || null,
+                          product_id: schedInfographicCfg.productId || null
                         }
                       : (schedCampaignType === 'threads_series'
                           ? {
@@ -1790,6 +2074,10 @@ export default function AutoPipelinePage() {
                             }
                           : { visual_identity_preset_id: schedViId }))));
         editPipelineConfig.post_link_affiliate = schedPostAffiliateLink;
+        const schedAudioOverrideFields = schedAudioModeOverride !== 'preset'
+          ? { audio_engine_mode: schedAudioModeOverride, no_vo_audio_bed: schedNoVoAudioBed, on_screen_text_mode: schedOnScreenTextMode }
+          : {};
+        Object.assign(editPipelineConfig, schedAudioOverrideFields);
         if (schedCampaignType === 'multiplier_campaign' || schedCampaignType === 'recipe_campaign') {
           editPipelineConfig.generate_recipe = schedGenerateRecipe;
         }
@@ -1812,6 +2100,8 @@ export default function AutoPipelinePage() {
           days_of_week: schedDays,
           schedule_mode: schedMode,
           target_date: schedMode === 'specific_date' ? schedTargetDate : null,
+          publish_date: schedMode === 'specific_date' ? (schedPublishDate || schedTargetDate) : null,
+          publish_day_offset: schedMode === 'recurring' ? Number(schedPublishDayOffset || 0) : 0,
           repliz_account_ids: schedReplizAccountIds,
           auto_publish_enabled: schedAutoPublish,
           timezone: 'Asia/Jakarta',
@@ -1827,6 +2117,9 @@ export default function AutoPipelinePage() {
         if (!data.success) throw new Error(data.error || 'Gagal memperbarui jadwal');
         showToast('Jadwal berhasil diperbarui! ✅');
       } else {
+        const schedAudioOverrideFields = schedAudioModeOverride !== 'preset'
+          ? { audio_engine_mode: schedAudioModeOverride, no_vo_audio_bed: schedNoVoAudioBed, on_screen_text_mode: schedOnScreenTextMode }
+          : {};
         // Create mode: Cek apakah Batch atau Single
         if (schedCampaignType === 'product_campaign' && selectedProductIds.length > 1) {
           // BATCH PRODUK: 1 Produk = 1 Baris Jadwal Mandiri
@@ -1838,17 +2131,6 @@ export default function AutoPipelinePage() {
             const itemScheduleName = customNameBase
               ? (customNameBase.toLowerCase().includes(prodName.toLowerCase()) ? customNameBase : `${customNameBase} - ${prodName}`)
               : `${prodName} — ${schedGenTime} WIB`;
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             return {
               name: itemScheduleName,
               brand_id: schedBrandId,
@@ -1861,13 +2143,11 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
-              pipeline_config: { product_id: prodId, product_name: prodName, selected_cep: schedSelectedCep || 'auto', promotion_context: promoCtx, post_link_affiliate: schedPostAffiliateLink }
+              pipeline_config: { product_id: prodId, product_name: prodName, selected_cep: schedSelectedCep || 'auto', promotion_context: promoCtx, post_link_affiliate: schedPostAffiliateLink, ...schedAudioOverrideFields }
             };
           });
 
@@ -1886,17 +2166,6 @@ export default function AutoPipelinePage() {
 
           const customNameBase = schedName.trim();
           const items = keywords.map((kw, idx) => {
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             const itemScheduleName = customNameBase
               ? (customNameBase.toLowerCase().includes(kw.toLowerCase()) ? customNameBase : `${customNameBase} - ${kw}`)
               : `Keyword: ${kw} — ${schedGenTime} WIB`;
@@ -1912,9 +2181,7 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
@@ -1922,7 +2189,8 @@ export default function AutoPipelinePage() {
                 content_pillar: kw, 
                 keyword: kw, 
                 use_brand_pillars: false, 
-                post_link_affiliate: schedPostAffiliateLink 
+                post_link_affiliate: schedPostAffiliateLink,
+                ...schedAudioOverrideFields
               }
             };
           });
@@ -1942,17 +2210,6 @@ export default function AutoPipelinePage() {
             const itemScheduleName = customNameBase
               ? (customNameBase.toLowerCase().includes(pillar.toLowerCase()) ? customNameBase : `${customNameBase} - ${pillar}`)
               : `${pillar} — ${schedGenTime} WIB`;
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             return {
               name: itemScheduleName,
               brand_id: schedBrandId,
@@ -1965,13 +2222,11 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
-              pipeline_config: { content_pillar: pillar, post_link_affiliate: schedPostAffiliateLink }
+              pipeline_config: { content_pillar: pillar, post_link_affiliate: schedPostAffiliateLink, ...schedAudioOverrideFields }
             };
           });
 
@@ -1990,17 +2245,6 @@ export default function AutoPipelinePage() {
 
           const customNameBase = schedName.trim();
           const items = menus.map((menuTitle, idx) => {
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             const autoCat = detectCategoryFromTopic(menuTitle);
             const itemScheduleName = customNameBase
               ? (customNameBase.toLowerCase().includes(menuTitle.toLowerCase()) ? customNameBase : `${customNameBase} - ${menuTitle}`)
@@ -2017,15 +2261,14 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
               pipeline_config: {
                 generate_recipe: schedGenerateRecipe,
                 post_link_affiliate: schedPostAffiliateLink,
+                ...schedAudioOverrideFields,
                 ...buildRecipeProductSubmitFields(schedRecipeProductMode, schedRecipeProductId)
               }
             };
@@ -2055,17 +2298,6 @@ export default function AutoPipelinePage() {
             const prodObj = pair.productId ? catalogProducts.find(p => p.id === pair.productId) : null;
             const bpTitle = bpObj?.core_problem || bpObj?.original_caption || bpObj?.source_url || 'Winning Blueprint';
             const pairTitle = prodObj ? `${bpTitle} × ${prodObj.product_name}` : bpTitle;
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             const itemScheduleName = customNameBase
               ? (customNameBase.toLowerCase().includes(pairTitle.toLowerCase()) ? customNameBase : `${customNameBase} - ${pairTitle}`)
               : `Multiplier: ${pairTitle} — ${schedGenTime} WIB`;
@@ -2081,9 +2313,7 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
@@ -2094,7 +2324,8 @@ export default function AutoPipelinePage() {
                 product_aware_angle: true,
                 execution_mode: 'full_autopilot',
                 generate_recipe: schedGenerateRecipe,
-                post_link_affiliate: schedPostAffiliateLink
+                post_link_affiliate: schedPostAffiliateLink,
+                ...schedAudioOverrideFields
               }
             };
           });
@@ -2117,17 +2348,6 @@ export default function AutoPipelinePage() {
           const customNameBase = schedName.trim();
 
           const items = angles.map((angleText, idx) => {
-            let itemDays = schedDays;
-            let itemTargetDate = schedTargetDate;
-            if (schedMode === 'specific_date') {
-              if (schedStaggerCalendar && schedTargetDate) {
-                const d = new Date(schedTargetDate);
-                d.setDate(d.getDate() + idx);
-                itemTargetDate = d.toISOString().slice(0, 10);
-              }
-            } else if (schedStaggerDays && schedDays.length > 0) {
-              itemDays = [schedDays[idx % schedDays.length]];
-            }
             const itemScheduleName = customNameBase
               ? `${customNameBase} - ${angleText}`
               : `[${prodTitle}] ${angleText} — ${schedGenTime} WIB`;
@@ -2143,9 +2363,7 @@ export default function AutoPipelinePage() {
               recipe_count: 1,
               generation_time: schedGenTime,
               publish_time: schedPubTime,
-              days_of_week: itemDays,
-              schedule_mode: schedMode,
-              target_date: schedMode === 'specific_date' ? itemTargetDate : null,
+              ...computeBatchCadenceFields(idx),
               repliz_account_ids: schedReplizAccountIds,
               auto_publish_enabled: schedAutoPublish,
               timezone: 'Asia/Jakarta',
@@ -2153,7 +2371,8 @@ export default function AutoPipelinePage() {
                 product_id: prodId,
                 selected_cep: schedSelectedCep || 'auto',
                 promotion_context: angleText,
-                post_link_affiliate: schedPostAffiliateLink
+                post_link_affiliate: schedPostAffiliateLink,
+                ...schedAudioOverrideFields
               }
             };
           });
@@ -2199,20 +2418,37 @@ export default function AutoPipelinePage() {
               if (!finalName) finalName = `${pillar} — ${schedGenTime} WIB`;
             }
           } else if (schedCampaignType === 'multiplier_campaign') {
-            targetId = (selectedBlueprintIds.length > 0 ? selectedBlueprintIds[0] : schedBlueprintId) || (blueprints[0]?.id || null);
-            const singleProdId = schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null;
-            const bpObj = blueprints.find(b => b.id === targetId);
-            const prodObj = singleProdId ? catalogProducts.find(p => p.id === singleProdId) : null;
-            const bpTitle = bpObj?.core_problem || bpObj?.core_solution || bpObj?.original_caption || bpObj?.source_url || 'Winning Blueprint';
-            targetTitle = prodObj ? `${bpTitle} × ${prodObj.product_name}` : bpTitle;
-            finalTopic = targetTitle;
-            finalCategory = 'multiplier';
-            if (!finalName) finalName = `Multiplier: ${targetTitle} — ${schedGenTime} WIB`;
+            if (schedMultiplierPairMode === 'auto_smart_match') {
+              targetId = null;
+              targetTitle = `Auto Smart Match (${schedMultiplierAutoRole === 'alat_dapur' ? 'Alat Dapur' : 'Bahan Resep'})`;
+              finalTopic = targetTitle;
+              finalCategory = schedMultiplierAutoRole;
+              if (!finalName) finalName = `Multiplier Smart 2+2 (${schedMultiplierAutoRole}) — ${schedGenTime} WIB`;
+            } else {
+              targetId = (selectedBlueprintIds.length > 0 ? selectedBlueprintIds[0] : schedBlueprintId) || (blueprints[0]?.id || null);
+              const singleProdId = schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null;
+              const bpObj = blueprints.find(b => b.id === targetId);
+              const prodObj = singleProdId ? catalogProducts.find(p => p.id === singleProdId) : null;
+              const bpTitle = bpObj?.core_problem || bpObj?.core_solution || bpObj?.original_caption || bpObj?.source_url || 'Winning Blueprint';
+              targetTitle = prodObj ? `${bpTitle} × ${prodObj.product_name}` : bpTitle;
+              finalTopic = targetTitle;
+              finalCategory = 'multiplier';
+              if (!finalName) finalName = `Multiplier: ${targetTitle} — ${schedGenTime} WIB`;
+            }
           } else if (schedCampaignType === 'recipe_labs') {
-            targetTitle = schedTopic?.trim() || 'Culinary Recipe';
+            if (schedInfographicCfg.recipeSource === 'recipe_library') {
+              if (schedInfographicCfg.librarySelectionMode === 'manual' && schedInfographicCfg.curatedRecipeId) {
+                const picked = curatedRecipes.find(r => r.id === schedInfographicCfg.curatedRecipeId);
+                targetTitle = picked ? (picked.polished_title || picked.original_title) : 'Resep Recipe Library';
+              } else {
+                targetTitle = 'Auto-Rotasi Recipe Library';
+              }
+            } else {
+              targetTitle = schedTopic?.trim() || 'Resep Praktis Nusantara';
+            }
             finalTopic = targetTitle;
             finalCategory = schedRecipeClassification || (schedTargetLanguage === 'id_ID' ? 'Menu Hidangan Utama & Lauk Pauk (Main Course)' : 'Main Courses & Entrees');
-            if (!finalName) finalName = `Recipe: ${targetTitle} (${schedImagesPerRecipe}G) — ${schedGenTime} WIB`;
+            if (!finalName) finalName = `Recipe: ${targetTitle} (${schedInfographicCfg.outputStyle === 'recipe_infographic' ? 'Infografis' : `${schedImagesPerRecipe}G`}) — ${schedGenTime} WIB`;
           } else if (schedCampaignType === 'threads_series') {
             finalCategory = 'threads_series';
             const threadsTitle = threadsObjective === 'personal_product'
@@ -2239,9 +2475,17 @@ export default function AutoPipelinePage() {
                   }
                 : (schedCampaignType === 'multiplier_campaign'
                     ? {
-                        blueprint_id: targetId,
-                        product_id: schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null,
-                        bridging_mode: schedMultiplierPairMode !== 'no_product' && schedMultiplierProductIds[0] ? 'select_existing' : 'none',
+                        blueprint_id: schedMultiplierPairMode === 'auto_smart_match' ? null : targetId,
+                        product_id: schedMultiplierPairMode === 'auto_smart_match'
+                          ? 'auto'
+                          : (schedMultiplierPairMode !== 'no_product' ? (schedMultiplierProductIds[0] || null) : null),
+                        selection_mode: schedMultiplierPairMode === 'auto_smart_match' ? 'auto_smart_match' : 'manual',
+                        target_promo_role: schedMultiplierAutoRole,
+                        lookback_blueprint_days: 14,
+                        lookback_product_days: 4,
+                        bridging_mode: schedMultiplierPairMode === 'no_product'
+                          ? 'none'
+                          : (schedMultiplierPairMode === 'auto_smart_match' || schedMultiplierProductIds[0] ? 'select_existing' : 'none'),
                         product_aware_angle: true,
                         execution_mode: 'full_autopilot',
                         generate_recipe: schedGenerateRecipe,
@@ -2251,13 +2495,25 @@ export default function AutoPipelinePage() {
                         ? { 
                             images_per_recipe: schedImagesPerRecipe, 
                             selected_layout_id: schedLayoutId, 
-                            aspect_ratio: schedRecipeAspectRatio || '3:4',
+                            aspect_ratio: schedRecipeAspectRatio || '4:5',
                             visual_style: schedVisualStyle, 
                             post_to_facebook: schedPostToFacebook,
                             topic: finalTopic,
                             category: finalCategory,
                             recipe_classification: finalCategory,
-                            target_language: schedTargetLanguage || 'en_US'
+                            target_language: schedTargetLanguage || 'id_ID',
+                            aspect_ratio: schedInfographicCfg.outputStyle === 'recipe_infographic' ? (schedInfographicCfg.infographicAspectRatio || '3:4') : undefined,
+                            output_style: schedInfographicCfg.outputStyle,
+                            infographic_template: schedInfographicCfg.infographicTemplate,
+                            infographic_theme: schedInfographicCfg.infographicTheme,
+                            infographic_aspect_ratio: schedInfographicCfg.infographicAspectRatio || '3:4',
+                            hand_mode: schedInfographicCfg.handMode || 'objects_only',
+                            recipe_source: schedInfographicCfg.recipeSource,
+                            curated_recipe_id: schedInfographicCfg.curatedRecipeId || null,
+                            library_selection_mode: schedInfographicCfg.librarySelectionMode,
+                            show_brand_watermark: schedInfographicCfg.showBrandWatermark,
+                            brand_watermark_text: schedInfographicCfg.brandWatermarkText || null,
+                            product_id: schedInfographicCfg.productId || null
                           }
                         : (schedCampaignType === 'threads_series'
                             ? {
@@ -2272,6 +2528,7 @@ export default function AutoPipelinePage() {
                               }
                             : { visual_identity_preset_id: schedViIdSingle }))));
           pipelineConfigPayload.post_link_affiliate = schedPostAffiliateLink;
+          Object.assign(pipelineConfigPayload, schedAudioOverrideFields);
           if (schedCampaignType === 'multiplier_campaign' || schedCampaignType === 'recipe_campaign') {
             pipelineConfigPayload.generate_recipe = schedGenerateRecipe;
           }
@@ -2294,6 +2551,8 @@ export default function AutoPipelinePage() {
             days_of_week: schedDays,
             schedule_mode: schedMode,
             target_date: schedMode === 'specific_date' ? schedTargetDate : null,
+            publish_date: schedMode === 'specific_date' ? (schedPublishDate || schedTargetDate) : null,
+            publish_day_offset: schedMode === 'recurring' ? Number(schedPublishDayOffset || 0) : 0,
             repliz_account_ids: schedReplizAccountIds,
             auto_publish_enabled: schedAutoPublish,
             timezone: 'Asia/Jakarta',
@@ -2626,6 +2885,45 @@ export default function AutoPipelinePage() {
   const filteredInstantMultiplierProducts = filterProductsByQuery(catalogProducts, instantMultiplierProductSearch);
   const filteredSchedMultiplierProducts = filterProductsByQuery(catalogProducts, schedMultiplierProductSearch);
 
+  const filteredInstantBlueprints = blueprints.filter(bp => {
+    if (instantMultiplierBpRoleFilter !== 'all') {
+      if (bp.is_food_safe === false) return false;
+      const ms = bp.match_summary || {};
+      const brandEntry = Object.entries(ms).find(([bName, vals]) =>
+        vals?.brand_profile_id === selectedBrandId || bName.toLowerCase() === (brands.find(b => b.id === selectedBrandId)?.brand_name || '').toLowerCase()
+      )?.[1];
+      if (brandEntry) {
+        if (instantMultiplierBpRoleFilter === 'alat_dapur' && (brandEntry.alat_dapur || 0) === 0) return false;
+        if (instantMultiplierBpRoleFilter === 'bahan_resep' && (brandEntry.bahan_resep || 0) === 0) return false;
+      } else {
+        const hasRoleAnywhere = Object.values(ms).some(v =>
+          instantMultiplierBpRoleFilter === 'alat_dapur' ? (v?.alat_dapur || 0) > 0 : (v?.bahan_resep || 0) > 0
+        );
+        if (Object.keys(ms).length > 0 && !hasRoleAnywhere) return false;
+      }
+    }
+    if (!blueprintSearchQuery.trim()) return true;
+    const q = blueprintSearchQuery.toLowerCase().trim();
+    const reelId = extractReelId(bp.source_url);
+    return (
+      (reelId && reelId.includes(q)) ||
+      (bp.source_url && bp.source_url.toLowerCase().includes(q)) ||
+      (bp.core_problem && bp.core_problem.toLowerCase().includes(q)) ||
+      (bp.core_solution && bp.core_solution.toLowerCase().includes(q)) ||
+      (bp.niche && bp.niche.toLowerCase().includes(q)) ||
+      (bp.tags && (Array.isArray(bp.tags) ? bp.tags.join(' ') : String(bp.tags)).toLowerCase().includes(q)) ||
+      (bp.viral_pattern_summary && bp.viral_pattern_summary.toLowerCase().includes(q)) ||
+      (bp.original_caption && bp.original_caption.toLowerCase().includes(q))
+    );
+  });
+
+  useEffect(() => {
+    if (instantCampaignType !== 'multiplier_campaign') return;
+    if (filteredInstantBlueprints.length > 0 && !filteredInstantBlueprints.some(b => b.id === instantBlueprintId)) {
+      setInstantBlueprintId(filteredInstantBlueprints[0].id);
+    }
+  }, [instantCampaignType, filteredInstantBlueprints, instantBlueprintId]);
+
   function toggleSchedMultiplierProduct(prodId) {
     if (editingSchedule || schedMultiplierPairMode === 'one_product') {
       setSchedMultiplierProductIds([prodId]);
@@ -2742,22 +3040,51 @@ export default function AutoPipelinePage() {
             </div>
           )}
 
-          {/* Toast Notification */}
+          {/* Floating Toast Notification (always visible regardless of scroll depth) */}
           {toast && (
-            <div style={{
-              padding: '0.85rem 1.25rem',
-              borderRadius: 'var(--radius-md)',
-              background: toast.type === 'error' ? 'var(--status-danger-soft)' : 'var(--status-success-soft)',
-              color: toast.type === 'error' ? 'var(--status-danger)' : 'var(--status-success)',
-              border: `1px solid ${toast.type === 'error' ? 'var(--status-danger)' : 'var(--status-success)'}`,
-              fontSize: '0.88rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <span>{toast.type === 'error' ? '⚠️' : '✅'}</span>
-              <span>{toast.msg}</span>
+            <div
+              role="alert"
+              style={{
+                position: 'fixed',
+                top: '1.25rem',
+                right: '1.25rem',
+                zIndex: 9999,
+                maxWidth: 'min(480px, calc(100vw - 2rem))',
+                padding: '0.85rem 1.15rem',
+                borderRadius: 'var(--radius-md)',
+                background: toast.type === 'error' ? 'var(--status-danger-soft)' : 'var(--status-success-soft)',
+                color: toast.type === 'error' ? 'var(--status-danger)' : 'var(--status-success)',
+                border: `1.5px solid ${toast.type === 'error' ? 'var(--status-danger)' : 'var(--status-success)'}`,
+                boxShadow: 'var(--shadow-modal)',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span>{toast.type === 'error' ? '⚠️' : '✅'}</span>
+                <span>{toast.msg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                aria-label="Tutup notifikasi"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontSize: '0.9rem',
+                  fontWeight: 700,
+                  padding: '0 0.25rem',
+                  lineHeight: 1
+                }}
+              >
+                ✕
+              </button>
             </div>
           )}
 
@@ -2937,7 +3264,11 @@ export default function AutoPipelinePage() {
                     return (
                       <div
                         key={t.key}
-                        onClick={() => setInstantCampaignType(t.key)}
+                        onClick={() => {
+                          setLaunchError('');
+                          setSelectedPresetKey('');
+                          setInstantCampaignType(t.key);
+                        }}
                         style={{
                           background: isSelected ? 'var(--surface-interactive)' : 'var(--surface-raised)',
                           border: `1.5px solid ${isSelected ? t.color : 'var(--border-subtle)'}`,
@@ -3028,6 +3359,7 @@ export default function AutoPipelinePage() {
                   </select>
                 </div>
 
+                {instantCampaignType !== 'recipe_labs' && (<>
                 {/* 2. Preset Konfigurasi Video (Preset Manager) */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minWidth: 0, maxWidth: '100%', width: '100%' }}>
                   <label style={{
@@ -3119,6 +3451,14 @@ export default function AutoPipelinePage() {
                       ));
                     })()}
                   </select>
+                  {instantCampaignType === 'multiplier_campaign' && operatorPresets.length <= 1 && (
+                    <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                      Menampilkan preset bertag Campaign Multiplier. Untuk menambah preset brand Anda, clone atau centang &quot;Campaign Multiplier&quot; di{' '}
+                      <Link href="/settings/presets" style={{ color: 'var(--link)', fontWeight: 600 }}>
+                        Preset Manager
+                      </Link>.
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Mode Eksekusi */}
@@ -3153,9 +3493,11 @@ export default function AutoPipelinePage() {
                     <option value="manual_review">⏸️ Manual Review (Jeda di Storyboard Approval)</option>
                   </select>
                 </div>
+                </>)}
               </div>
 
               {/* READ-ONLY PRESET INSPECTOR CARD */}
+              {instantCampaignType !== 'recipe_labs' && (
               <div style={{
                 background: 'var(--surface-raised)',
                 border: '1px solid var(--border-subtle)',
@@ -3197,6 +3539,59 @@ export default function AutoPipelinePage() {
                 </div>
 
                 {/* 4 Specs Badges */}
+                <div style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.75rem 0.9rem',
+                  display: 'grid',
+                  gridTemplateColumns: instantAudioModeOverride === 'no_vo' ? '1.3fr 1fr 1fr' : '1fr',
+                  gap: '0.75rem',
+                  alignItems: 'end'
+                }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    <span>🔊 Override Mode Audio / VO (Opsional)</span>
+                    <select
+                      value={instantAudioModeOverride}
+                      onChange={e => setInstantAudioModeOverride(e.target.value)}
+                      style={{ padding: '0.45rem 0.6rem', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                    >
+                      <option value="preset">Ikuti Bawaan Preset ({presetAudioEngineMode})</option>
+                      <option value="minimax_tts">🎙️ Paksa Pakai TTS Voiceover</option>
+                      <option value="native_veo">🔊 Paksa Native Veo 3.1 Audio</option>
+                      <option value="no_vo">🔇 Paksa Mode Tanpa VO (ASMR / Visual)</option>
+                    </select>
+                  </label>
+                  {instantAudioModeOverride === 'no_vo' && (
+                    <>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                        <span>Bed Audio Non-VO</span>
+                        <select
+                          value={instantNoVoAudioBed}
+                          onChange={e => setInstantNoVoAudioBed(e.target.value)}
+                          style={{ padding: '0.45rem 0.6rem', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        >
+                          <option value="native_sfx_ambience">SFX Ruangan Alami</option>
+                          <option value="bgm_only">BGM Instrumental</option>
+                          <option value="native_sfx_plus_bgm">SFX + BGM</option>
+                          <option value="silent">Senyap Total</option>
+                        </select>
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                        <span>Teks Layar Cerita</span>
+                        <select
+                          value={instantOnScreenTextMode}
+                          onChange={e => setInstantOnScreenTextMode(e.target.value)}
+                          style={{ padding: '0.45rem 0.6rem', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '0.8rem' }}
+                        >
+                          <option value="short_caption_overlay">Teks Layar Singkat</option>
+                          <option value="off">Visual Murni (Off)</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </div>
+
                 <div className="auto-pipeline-specs-grid" style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
@@ -3232,7 +3627,9 @@ export default function AutoPipelinePage() {
                       Model AI & Voice-Over
                     </span>
                     <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {isNativeVeo ? (
+                      {isNoVoMode ? (
+                        <>🤖 {videoModelName} • <span style={{ color: 'var(--status-warning)' }}>🔇 Tanpa VO [{effectiveNoVoAudioBed}]</span></>
+                      ) : isNativeVeo ? (
                         <>🤖 {videoModelName} • <span style={{ color: 'var(--status-success)' }}>🔊 Native Veo [{googleVoicePersona}]</span> ({targetLanguage})</>
                       ) : (
                         <>🤖 {videoModelName} • 🎙️ {voicePersonaName} ({targetLanguage})</>
@@ -3428,6 +3825,7 @@ export default function AutoPipelinePage() {
                   );
                 })()}
               </div>
+              )}
 
               {/* STEP 3: ADAPTIVE CAMPAIGN CONTENT FORM */}
               {/* 3A: VIDEO PRODUK (Katalog Produk Selector) */}
@@ -4261,6 +4659,30 @@ export default function AutoPipelinePage() {
                           Reset
                         </button>
                       )}
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, marginLeft: '6px' }}>Bridging:</span>
+                      {[
+                        { key: 'all', label: 'Semua' },
+                        { key: 'alat_dapur', label: 'Cocok Alat Dapur' },
+                        { key: 'bahan_resep', label: 'Cocok Bahan Resep' }
+                      ].map(roleOpt => (
+                        <button
+                          key={roleOpt.key}
+                          type="button"
+                          onClick={() => setInstantMultiplierBpRoleFilter(roleOpt.key)}
+                          style={{
+                            background: instantMultiplierBpRoleFilter === roleOpt.key ? 'var(--action-primary)' : 'var(--surface)',
+                            color: instantMultiplierBpRoleFilter === roleOpt.key ? 'var(--on-action-primary)' : 'var(--text-secondary)',
+                            border: `1px solid ${instantMultiplierBpRoleFilter === roleOpt.key ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                            borderRadius: 'var(--radius-xs)',
+                            padding: '0.15rem 0.5rem',
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {roleOpt.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -4282,23 +4704,7 @@ export default function AutoPipelinePage() {
                         Belum ada video di Deconstruct Lab. Silakan lakukan dekonstruksi video di menu Deconstruct Lab terlebih dahulu.
                       </div>
                     ) : (() => {
-                      const filteredBlueprints = blueprints.filter(bp => {
-                        if (!blueprintSearchQuery.trim()) return true;
-                        const q = blueprintSearchQuery.toLowerCase().trim();
-                        const reelId = extractReelId(bp.source_url);
-                        return (
-                          (reelId && reelId.includes(q)) ||
-                          (bp.source_url && bp.source_url.toLowerCase().includes(q)) ||
-                          (bp.core_problem && bp.core_problem.toLowerCase().includes(q)) ||
-                          (bp.core_solution && bp.core_solution.toLowerCase().includes(q)) ||
-                          (bp.niche && bp.niche.toLowerCase().includes(q)) ||
-                          (bp.tags && (Array.isArray(bp.tags) ? bp.tags.join(' ') : String(bp.tags)).toLowerCase().includes(q)) ||
-                          (bp.viral_pattern_summary && bp.viral_pattern_summary.toLowerCase().includes(q)) ||
-                          (bp.original_caption && bp.original_caption.toLowerCase().includes(q))
-                        );
-                      });
-
-                      if (filteredBlueprints.length === 0) {
+                      if (filteredInstantBlueprints.length === 0) {
                         return (
                           <div style={{
                             textAlign: 'center',
@@ -4313,10 +4719,13 @@ export default function AutoPipelinePage() {
                             alignItems: 'center',
                             gap: '0.4rem'
                           }}>
-                            <span>🔍 Tidak ada blueprint yang cocok dengan "{blueprintSearchQuery}"</span>
+                            <span>🔍 Tidak ada blueprint yang cocok dengan filter saat ini.</span>
                             <button
                               type="button"
-                              onClick={() => setBlueprintSearchQuery('')}
+                              onClick={() => {
+                                setBlueprintSearchQuery('');
+                                setInstantMultiplierBpRoleFilter('all');
+                              }}
                               style={{
                                 background: 'var(--status-purple-soft)',
                                 color: 'var(--status-purple)',
@@ -4328,13 +4737,13 @@ export default function AutoPipelinePage() {
                                 cursor: 'pointer'
                               }}
                             >
-                              Reset Filter Pencarian
+                              Reset Filter Blueprint
                             </button>
                           </div>
                         );
                       }
 
-                      return filteredBlueprints.map(bp => {
+                      return filteredInstantBlueprints.map(bp => {
                         const isSelected = instantBlueprintId === bp.id;
                         const rId = extractReelId(bp.source_url);
                         const title = bp.core_problem || bp.core_solution || bp.original_caption || bp.source_url;
@@ -4510,6 +4919,70 @@ export default function AutoPipelinePage() {
 
                     {instantMultiplierBridgingMode === 'select_existing' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        {instantBlueprintId && (instantBlueprintMatches.loading || instantBlueprintMatches.alat_dapur.length > 0 || instantBlueprintMatches.bahan_resep.length > 0) && (
+                          <div style={{
+                            background: 'var(--surface-raised)',
+                            border: '1px solid var(--border-strong)',
+                            borderRadius: 'var(--radius-sm)',
+                            padding: '0.65rem 0.75rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.45rem'
+                          }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              Direkomendasikan untuk Blueprint Ini
+                            </div>
+                            {instantBlueprintMatches.loading ? (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Memuat produk paling cocok...</div>
+                            ) : (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.5rem' }}>
+                                {[
+                                  { key: 'alat_dapur', title: 'Alat Dapur Cocok', items: instantBlueprintMatches.alat_dapur, color: 'var(--status-info)', soft: 'var(--status-info-soft)' },
+                                  { key: 'bahan_resep', title: 'Bahan Resep Cocok', items: instantBlueprintMatches.bahan_resep, color: 'var(--status-success)', soft: 'var(--status-success-soft)' }
+                                ].map(grp => (
+                                  <div key={grp.key} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: grp.color }}>{grp.title} ({grp.items.length})</span>
+                                    {grp.items.slice(0, 3).map(rec => {
+                                      const activeRec = instantMultiplierProductId === rec.product_id;
+                                      return (
+                                        <button
+                                          key={rec.id}
+                                          type="button"
+                                          onClick={() => {
+                                            setInstantMultiplierProductId(rec.product_id);
+                                            if (executionMode === 'manual_review' && instantBlueprintId) {
+                                              generateMultiplierAnglesForBlueprint(instantBlueprintId, rec.product_id);
+                                            }
+                                          }}
+                                          style={{
+                                            textAlign: 'left',
+                                            padding: '0.4rem 0.55rem',
+                                            borderRadius: 'var(--radius-xs)',
+                                            background: activeRec ? 'var(--surface-interactive)' : 'var(--surface)',
+                                            border: `1px solid ${activeRec ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: '0.4rem'
+                                          }}
+                                        >
+                                          <span style={{ minWidth: 0 }}>
+                                            <span style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rec.product_name}</span>
+                                            <span style={{ display: 'block', fontSize: '0.66rem', color: 'var(--text-muted)' }}>{rec.match_reason}</span>
+                                          </span>
+                                          <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '1px 5px', borderRadius: 'var(--radius-xs)', background: grp.soft, color: grp.color, flexShrink: 0 }}>
+                                            {rec.match_score}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
                           <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                             Cari &amp; Pilih Produk Target ({catalogProducts.length} produk tersedia):
@@ -4561,7 +5034,8 @@ export default function AutoPipelinePage() {
                           ) : filteredInstantMultiplierProducts.map((prod) => {
                             const activeProdId = instantMultiplierProductId || catalogProducts[0]?.id;
                             const isSelected = activeProdId === prod.id;
-                            const imgUrl = prod.clean_photo_url || prod.photo_url;
+                            const imgUrl = resolveCampaignProductPhotoPath(prod);
+                            const photoStatusBadge = resolvePhotoStatusBadge(prod.photo_status);
                             return (
                               <div
                                 key={prod.id}
@@ -4605,8 +5079,23 @@ export default function AutoPipelinePage() {
                                   <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={prod.product_name}>
                                     {prod.product_name}
                                   </div>
-                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                    {prod.category || 'Produk Katalog'}
+                                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {prod.category || 'Produk Katalog'}
+                                    </span>
+                                    {photoStatusBadge && (
+                                      <span style={{
+                                        fontSize: '0.6rem',
+                                        fontWeight: 700,
+                                        padding: '0px 5px',
+                                        borderRadius: '999px',
+                                        background: photoStatusBadge.tone === 'success' ? 'var(--status-success-soft)' : 'var(--status-warning-soft)',
+                                        color: photoStatusBadge.tone === 'success' ? 'var(--status-success)' : 'var(--status-warning)',
+                                        border: `1px solid ${photoStatusBadge.tone === 'success' ? 'var(--status-success)' : 'var(--status-warning)'}`
+                                      }}>
+                                        {photoStatusBadge.shortLabel}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                                 <div style={{
@@ -4635,6 +5124,7 @@ export default function AutoPipelinePage() {
                           const selProd = catalogProducts.find(p => p.id === (instantMultiplierProductId || catalogProducts[0]?.id));
                           if (!selBp || !selProd) return null;
                           return (
+                            <>
                             <div style={{
                               background: 'var(--status-success-soft)',
                               border: '1px solid var(--status-success)',
@@ -4653,6 +5143,12 @@ export default function AutoPipelinePage() {
                               </span>
                               <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--status-success)' }}>Product-Aware Hook ON</span>
                             </div>
+                            <BridgingProductReferenceCard
+                              product={selProd}
+                              bridgeSegments={activePresetConfig?.product_bridging?.bridge_segments}
+                              isBridgingActive={activePresetConfig?.product_bridging?.is_bridging_active !== false}
+                            />
+                            </>
                           );
                         })()}
                       </div>
@@ -4903,18 +5399,19 @@ export default function AutoPipelinePage() {
                         }}
                       />
                     </div>
-                    {/* Orientasi Rasio Kolase Poster */}
+                    {/* Orientasi Rasio Poster */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                       <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>📐 Orientasi / Rasio Kolase Poster:</span>
+                        <span>📐 Orientasi / Rasio Poster:</span>
                         <span style={{ fontSize: '0.72rem', color: 'var(--status-rose)', fontWeight: 600 }}>
-                          {instantRecipeAspectRatio === '1:1' ? '1080x1080 (Square Feed)' : (instantRecipeAspectRatio === '3:4' ? '1080x1440 (Portrait Feed Optimal)' : '1080x1920 (Full Vertical)')}
+                          {instantRecipeAspectRatio === '4:5' ? '1080x1350 (Feed Optimal)' : (instantRecipeAspectRatio === '1:1' ? '1080x1080 (Square Feed)' : (instantRecipeAspectRatio === '3:4' ? '1080x1440 (Portrait)' : '1080x1920 (Full Vertical)'))}
                         </span>
                       </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
                         {[
+                          { key: '4:5', icon: '🖼️', label: '4:5 Feed', sub: 'Infografis' },
+                          { key: '3:4', icon: '📱', label: '3:4 Portrait', sub: 'Optimal' },
                           { key: '1:1', icon: '⏹️', label: '1:1 Square', sub: 'IG/FB Feed' },
-                          { key: '3:4', icon: '📱', label: '3:4 Portrait', sub: 'Feed Optimal' },
                           { key: '9:16', icon: '📜', label: '9:16 Vertical', sub: 'Stories/Pins' }
                         ].map(ratio => {
                           const isSelected = instantRecipeAspectRatio === ratio.key;
@@ -4964,15 +5461,27 @@ export default function AutoPipelinePage() {
                           outline: 'none'
                         }}
                       >
+                        <option value="Modern Minimalist Nordic Studio">⚪ Modern Minimalist Nordic Studio (Bright, Clean & Macro Default)</option>
                         <option value="Rustic Warm Tabletop & Artisanal Kitchen">🌿 Rustic Warm Tabletop & Artisanal Kitchen (Earthy & Cozy)</option>
-                        <option value="Modern Minimalist Nordic Studio">⚪ Modern Minimalist Nordic Studio (Bright, Clean & Scandinavian)</option>
                         <option value="Dark Moody Chiaroscuro & Atmospheric Smoke">🍷 Dark Moody Chiaroscuro & Atmospheric Smoke (Dramatic Fine Dining)</option>
                         <option value="Vibrant Alfresco Sunlit Patio">🍋 Vibrant Alfresco Sunlit Patio (Fresh Mediterranean Outdoors)</option>
                       </select>
                     </div>
                   </div>
 
+                  <RecipeInfographicControls
+                    value={instantInfographicCfg}
+                    onChange={(next) => setInstantInfographicCfg(prev => ({ ...prev, ...next }))}
+                    curatedRecipes={curatedRecipes}
+                    loadingRecipes={loadingCuratedRecipes}
+                    products={catalogProducts}
+                    isScheduleMode={false}
+                    defaultBrandName={brands.find(b => b.id === selectedBrandId)?.brand_name || ''}
+                  />
+
+
                   {/* Susunan Grid Komposit (Adopted 100% from Recipe Labs) */}
+                  {instantInfographicCfg.outputStyle === 'photo_grid' && (
                   <div style={{
                     background: 'var(--surface)',
                     border: '1px solid var(--border-subtle)',
@@ -5211,19 +5720,6 @@ export default function AutoPipelinePage() {
                           </div>
                         </div>
 
-                        {/* Facebook Auto-Publish Checkbox */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.2rem' }}>
-                          <input
-                            type="checkbox"
-                            id="fb-autopublish-check"
-                            checked={postToFacebook}
-                            onChange={(e) => setPostToFacebook(e.target.checked)}
-                            style={{ width: '16px', height: '16px', accentColor: 'var(--action-primary)', cursor: 'pointer' }}
-                          />
-                          <label htmlFor="fb-autopublish-check" style={{ fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }}>
-                            Posting otomatis naskah resep dan gambar kolase ke Halaman Facebook
-                          </label>
-                        </div>
                       </div>
 
                       {/* Kolom Kanan: Live Mockup Preview Box (1:1 Canvas 230px x 230px) */}
@@ -5325,6 +5821,7 @@ export default function AutoPipelinePage() {
                       </div>
                     </div>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -5408,9 +5905,43 @@ export default function AutoPipelinePage() {
                       🛒 Sertakan Rekomendasi Produk & Affiliate (Shopee FB & Link di Bio)
                     </label>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4, display: 'block', marginTop: '2px' }}>
-                      Otomatis mencocokkan produk brand dan menghasilkan CTA adaptif (FB: link Shopee aktif, Non-FB: Link di Bio). Uncheck jika ingin video viral 1-klik murni edukasi tanpa jualan.
+                      {instantCampaignType === 'recipe_labs'
+                        ? 'Otomatis mencocokkan produk brand ke dalam caption (FB: link Shopee aktif, Non-FB: Link di Bio). Uncheck jika ingin poster resep murni edukasi tanpa jualan.'
+                        : 'Otomatis mencocokkan produk brand dan menghasilkan CTA adaptif (FB: link Shopee aktif, Non-FB: Link di Bio). Uncheck jika ingin video viral 1-klik murni edukasi tanpa jualan.'}
                     </span>
                   </div>
+                </div>
+              )}
+
+              {launchError && (
+                <div
+                  role="alert"
+                  style={{
+                    padding: '0.8rem 1rem',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--status-danger-soft)',
+                    color: 'var(--status-danger)',
+                    border: '1px solid var(--status-danger)',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.6rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>⚠️</span>
+                    <span>{launchError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLaunchError('')}
+                    aria-label="Tutup pesan error"
+                    style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700 }}
+                  >
+                    ✕
+                  </button>
                 </div>
               )}
 
@@ -5444,7 +5975,9 @@ export default function AutoPipelinePage() {
                             : (instantCampaignType === 'multiplier_campaign'
                                 ? `🔀 Luncurkan Multiplier Angle Remix (Winning Blueprint)`
                                 : (instantCampaignType === 'recipe_labs'
-                                    ? `🖼️ Luncurkan Resep Teks & Foto AI (Grid Komposit)`
+                                    ? (instantInfographicCfg.outputStyle === 'recipe_infographic'
+                                        ? `🖼️ Luncurkan Poster Infografis & Caption Sekarang`
+                                        : `🖼️ Luncurkan Resep Teks & Foto AI (Grid Komposit)`)
                                     : (instantCampaignType === 'threads_series'
                                         ? `🧵 Buat Utas Berseri & Jadwalkan ke Repliz`
                                         : `🚀 Luncurkan Auto Pipeline Resep (${targetClipsCount} Klip Video)`))))
@@ -6665,6 +7198,7 @@ export default function AutoPipelinePage() {
                     </select>
                   </div>
 
+                  {schedCampaignType !== 'recipe_labs' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                     <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>2. Preset Konfigurasi Video</span>
@@ -6723,10 +7257,11 @@ export default function AutoPipelinePage() {
                       })()}
                     </select>
                   </div>
+                  )}
                 </div>
 
                 {/* Preset Target Language & Voice Info Banner */}
-                {(() => {
+                {schedCampaignType !== 'recipe_labs' && (() => {
                   const modalPresetsList = modalBrandPresets.length > 0 ? modalBrandPresets : operatorPresets;
                   const activePresetItem = modalPresetsList.find(p => p.key === schedPresetKey) || modalPresetsList[0];
                   const pConfig = activePresetItem?.config || activePresetItem || {};
@@ -7981,7 +8516,51 @@ export default function AutoPipelinePage() {
                           <span>🛍️</span>
                           <span>Target Produk Pasangan (Product Bridging)</span>
                         </label>
-                        {schedMultiplierPairMode !== 'no_product' && (
+                        {schedMultiplierPairMode === 'auto_smart_match' && (
+                        <div style={{
+                          padding: '0.65rem 0.75rem',
+                          borderRadius: 'var(--radius-xs)',
+                          background: 'var(--surface-raised)',
+                          border: '1px solid var(--border-strong)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.45rem'
+                        }}>
+                          <label style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Target Peran Produk untuk Slot Rotasi Otomatis:
+                          </label>
+                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            {[
+                              { key: 'alat_dapur', label: 'Alat Dapur & Masak' },
+                              { key: 'bahan_resep', label: 'Bahan Resep & Herbal' },
+                              { key: 'any', label: 'Campuran Otomatis' }
+                            ].map(rOpt => (
+                              <button
+                                key={rOpt.key}
+                                type="button"
+                                onClick={() => setSchedMultiplierAutoRole(rOpt.key)}
+                                style={{
+                                  padding: '0.35rem 0.7rem',
+                                  borderRadius: 'var(--radius-xs)',
+                                  border: `1px solid ${schedMultiplierAutoRole === rOpt.key ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                                  background: schedMultiplierAutoRole === rOpt.key ? 'var(--action-primary)' : 'var(--surface)',
+                                  color: schedMultiplierAutoRole === rOpt.key ? 'var(--on-action-primary)' : 'var(--text-primary)',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {rOpt.label}
+                              </button>
+                            ))}
+                          </div>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                            Menghindari blueprint sama dalam 14 hari terakhir dan produk sama dalam 4 hari terakhir untuk brand ini.
+                          </span>
+                        </div>
+                      )}
+
+                      {!['no_product', 'auto_smart_match'].includes(schedMultiplierPairMode) && (
                           <span style={{
                             fontSize: '0.68rem',
                             fontWeight: 700,
@@ -8001,6 +8580,7 @@ export default function AutoPipelinePage() {
                         {[
                           { key: 'one_product', icon: '🎯', title: '1 Produk Andalan', desc: editingSchedule ? 'Pasangkan ke 1 produk katalog.' : 'Semua blueprint tercentang memasarkan 1 produk ini.' },
                           ...(!editingSchedule ? [{ key: 'multi_product', icon: '🔁', title: 'Multi-Produk Bergilir', desc: 'Kombinasi N Blueprint × M Produk berjeda stagger.' }] : []),
+                          { key: 'auto_smart_match', icon: '⚡', title: 'Auto Smart Match (2+2)', desc: 'Pilih otomatis blueprint + produk cocok (anti-duplikat 14h/4h).' },
                           { key: 'no_product', icon: '🧬', title: 'Tanpa Produk Spesifik', desc: 'Mode cerita/edukasi murni sesuai blueprint.' }
                         ].map((modeOpt) => {
                           const isActive = schedMultiplierPairMode === modeOpt.key;
@@ -8037,7 +8617,51 @@ export default function AutoPipelinePage() {
                         })}
                       </div>
 
-                      {schedMultiplierPairMode !== 'no_product' && (
+                      {schedMultiplierPairMode === 'auto_smart_match' && (
+                        <div style={{
+                          padding: '0.65rem 0.75rem',
+                          borderRadius: 'var(--radius-xs)',
+                          background: 'var(--surface-raised)',
+                          border: '1px solid var(--border-strong)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.45rem'
+                        }}>
+                          <label style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            Target Peran Produk untuk Slot Rotasi Otomatis:
+                          </label>
+                          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            {[
+                              { key: 'alat_dapur', label: 'Alat Dapur & Masak' },
+                              { key: 'bahan_resep', label: 'Bahan Resep & Herbal' },
+                              { key: 'any', label: 'Campuran Otomatis' }
+                            ].map(rOpt => (
+                              <button
+                                key={rOpt.key}
+                                type="button"
+                                onClick={() => setSchedMultiplierAutoRole(rOpt.key)}
+                                style={{
+                                  padding: '0.35rem 0.7rem',
+                                  borderRadius: 'var(--radius-xs)',
+                                  border: `1px solid ${schedMultiplierAutoRole === rOpt.key ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                                  background: schedMultiplierAutoRole === rOpt.key ? 'var(--action-primary)' : 'var(--surface)',
+                                  color: schedMultiplierAutoRole === rOpt.key ? 'var(--on-action-primary)' : 'var(--text-primary)',
+                                  fontSize: '0.74rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {rOpt.label}
+                              </button>
+                            ))}
+                          </div>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                            Menghindari blueprint sama dalam 14 hari terakhir dan produk sama dalam 4 hari terakhir untuk brand ini.
+                          </span>
+                        </div>
+                      )}
+
+                      {!['no_product', 'auto_smart_match'].includes(schedMultiplierPairMode) && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
                             <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
@@ -8096,7 +8720,8 @@ export default function AutoPipelinePage() {
                               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', padding: '0.6rem' }}>Tidak ada produk yang sesuai filter.</div>
                             ) : filteredSchedMultiplierProducts.map((prod) => {
                               const isProdChecked = schedMultiplierProductIds.includes(prod.id);
-                              const imgUrl = prod.clean_photo_url || prod.photo_url;
+                              const imgUrl = resolveCampaignProductPhotoPath(prod);
+                              const photoStatusBadge = resolvePhotoStatusBadge(prod.photo_status);
                               return (
                                 <div
                                   key={prod.id}
@@ -8135,8 +8760,21 @@ export default function AutoPipelinePage() {
                                     <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={prod.product_name}>
                                       {prod.product_name}
                                     </div>
-                                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                      {prod.category || 'Produk Katalog'}
+                                    <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                                      <span>{prod.category || 'Produk Katalog'}</span>
+                                      {photoStatusBadge && (
+                                        <span style={{
+                                          fontSize: '0.58rem',
+                                          fontWeight: 700,
+                                          padding: '0px 4px',
+                                          borderRadius: '999px',
+                                          background: photoStatusBadge.tone === 'success' ? 'var(--status-success-soft)' : 'var(--status-warning-soft)',
+                                          color: photoStatusBadge.tone === 'success' ? 'var(--status-success)' : 'var(--status-warning)',
+                                          border: `1px solid ${photoStatusBadge.tone === 'success' ? 'var(--status-success)' : 'var(--status-warning)'}`
+                                        }}>
+                                          {photoStatusBadge.shortLabel}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                   <div style={{
@@ -8159,6 +8797,17 @@ export default function AutoPipelinePage() {
                               );
                             })}
                           </div>
+                          {schedMultiplierProductIds.length > 0 && (() => {
+                            const primarySchedProd = catalogProducts.find(p => p.id === schedMultiplierProductIds[0]);
+                            if (!primarySchedProd) return null;
+                            return (
+                              <BridgingProductReferenceCard
+                                compact
+                                product={primarySchedProd}
+                                note={schedMultiplierProductIds.length > 1 ? `(${schedMultiplierProductIds.length} produk dipilih untuk jadwal; pratinjau menampilkan produk pertama.)` : null}
+                              />
+                            );
+                          })()}
                         </div>
                       )}
 
@@ -8182,13 +8831,20 @@ export default function AutoPipelinePage() {
                               const prodObj = pair.productId ? catalogProducts.find(p => p.id === pair.productId) : null;
                               const bpTitle = (bpObj?.core_problem || bpObj?.original_caption || 'Blueprint').slice(0, 32);
                               const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-                              let schedTag = `${schedGenTime} WIB`;
+                              let schedTag = `${schedGenTime} -> ${schedPubTime} WIB`;
                               if (schedMode === 'specific_date' && schedTargetDate) {
-                                const d = new Date(schedTargetDate);
-                                if (schedStaggerCalendar) d.setDate(d.getDate() + idx);
-                                schedTag = `📅 ${d.toISOString().slice(0, 10)} · ${schedGenTime} WIB`;
-                              } else if (schedStaggerDays && schedDays.length > 0) {
-                                schedTag = `🔄 Tiap ${dayNames[schedDays[idx % schedDays.length]]} · ${schedGenTime} WIB`;
+                                const shift = schedStaggerCalendar ? idx : 0;
+                                const pDate = addDaysIso(schedTargetDate, shift);
+                                const pubDate = addDaysIso(schedPublishDate || schedTargetDate, shift);
+                                schedTag = pDate !== pubDate
+                                  ? `📅 Prod: ${pDate} ${schedGenTime} ➔ Tayang: ${pubDate} ${schedPubTime}`
+                                  : `📅 ${pDate} · ${schedGenTime} ➔ ${schedPubTime} WIB`;
+                              } else {
+                                const dayLabel = schedStaggerDays && schedDays.length > 0
+                                  ? `Tiap ${dayNames[schedDays[idx % schedDays.length]]}`
+                                  : 'Rutin';
+                                const offTag = Number(schedPublishDayOffset || 0) > 0 ? `H+${Number(schedPublishDayOffset)} ` : '';
+                                schedTag = `🔄 ${dayLabel} · ${schedGenTime} ➔ ${offTag}${schedPubTime} WIB`;
                               }
                               return (
                                 <div key={`${pair.blueprintId}-${pair.productId || 'none'}-${idx}`} style={{
@@ -8322,8 +8978,8 @@ export default function AutoPipelinePage() {
                         type="text"
                         value={schedTopic}
                         onChange={(e) => setSchedTopic(e.target.value)}
-                        placeholder={INTERNATIONAL_RECIPE_TAXONOMY[schedTargetLanguage]?.placeholderKeyword || 'e.g., Crispy Honey Garlic Air Fryer Chicken Bites'}
-                        required
+                        placeholder={INTERNATIONAL_RECIPE_TAXONOMY[schedTargetLanguage]?.placeholderKeyword || 'e.g., Es Teler Creamy'}
+                        required={schedInfographicCfg.recipeSource !== 'recipe_library'}
                         style={{
                           height: '38px',
                           background: 'var(--input-bg)',
@@ -8340,18 +8996,19 @@ export default function AutoPipelinePage() {
                       </small>
                     </div>
 
-                    {/* 4. Orientasi / Rasio Kolase Poster */}
+                    {/* 4. Orientasi / Rasio Poster */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                       <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>📐 Orientasi / Rasio Kolase Poster:</span>
+                        <span>📐 Orientasi / Rasio Poster:</span>
                         <span style={{ fontSize: '0.72rem', color: 'var(--status-rose)', fontWeight: 600 }}>
-                          {schedRecipeAspectRatio === '1:1' ? '1080x1080 (Square Feed)' : (schedRecipeAspectRatio === '3:4' ? '1080x1440 (Portrait Feed Optimal)' : '1080x1920 (Full Vertical)')}
+                          {schedRecipeAspectRatio === '4:5' ? '1080x1350 (Feed Optimal)' : (schedRecipeAspectRatio === '1:1' ? '1080x1080 (Square Feed)' : (schedRecipeAspectRatio === '3:4' ? '1080x1440 (Portrait)' : '1080x1920 (Full Vertical)'))}
                         </span>
                       </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
                         {[
+                          { key: '4:5', icon: '🖼️', label: '4:5 Feed', sub: 'Infografis' },
+                          { key: '3:4', icon: '📱', label: '3:4 Portrait', sub: 'Optimal' },
                           { key: '1:1', icon: '⏹️', label: '1:1 Square', sub: 'IG/FB Feed' },
-                          { key: '3:4', icon: '📱', label: '3:4 Portrait', sub: 'Feed Optimal' },
                           { key: '9:16', icon: '📜', label: '9:16 Vertical', sub: 'Stories/Pins' }
                         ].map(ratio => {
                           const isSelected = schedRecipeAspectRatio === ratio.key;
@@ -8383,6 +9040,16 @@ export default function AutoPipelinePage() {
                       </div>
                     </div>
 
+                    <RecipeInfographicControls
+                      value={schedInfographicCfg}
+                      onChange={(next) => setSchedInfographicCfg(prev => ({ ...prev, ...next }))}
+                      curatedRecipes={curatedRecipes}
+                      loadingRecipes={loadingCuratedRecipes}
+                      products={catalogProducts}
+                      isScheduleMode={true}
+                      defaultBrandName={brands.find(b => b.id === schedBrandId)?.brand_name || ''}
+                    />
+
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                         <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
@@ -8402,81 +9069,75 @@ export default function AutoPipelinePage() {
                             outline: 'none'
                           }}
                         >
+                          <option value="Modern Minimalist Nordic Studio">⚪ Modern Minimalist Nordic Studio (Default)</option>
                           <option value="Rustic Warm Tabletop & Artisanal Kitchen">🌿 Rustic Warm Tabletop & Artisanal Kitchen</option>
-                          <option value="Modern Minimalist Nordic Studio">⚪ Modern Minimalist Nordic Studio</option>
                           <option value="Dark Moody Chiaroscuro & Atmospheric Smoke">🍷 Dark Moody Chiaroscuro & Atmospheric Smoke</option>
                           <option value="Vibrant Alfresco Sunlit Patio">🍋 Vibrant Alfresco Sunlit Patio</option>
                         </select>
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                          Jumlah Foto dalam Kolase
-                        </label>
-                        <select
-                          value={schedImagesPerRecipe}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setSchedImagesPerRecipe(val);
-                            setSchedLayoutId(LAYOUT_PRESET_METADATA[val]?.[0]?.id || '4_editorial_split');
-                          }}
-                          style={{
-                            height: '38px',
-                            background: 'var(--input-bg)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
-                            padding: '0 0.75rem',
-                            fontSize: '0.84rem',
-                            color: 'var(--text-primary)',
-                            outline: 'none'
-                          }}
-                        >
-                          <option value={3}>3 Gambar Kolase</option>
-                          <option value={4}>4 Gambar Kolase (Default)</option>
-                          <option value={5}>5 Gambar Kolase</option>
-                          <option value={6}>6 Gambar Kolase</option>
-                        </select>
-                      </div>
+                      {schedInfographicCfg.outputStyle === 'photo_grid' && (
+                        <>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                              Jumlah Foto dalam Kolase
+                            </label>
+                            <select
+                              value={schedImagesPerRecipe}
+                              onChange={(e) => {
+                                const val = Number(e.target.value);
+                                setSchedImagesPerRecipe(val);
+                                setSchedLayoutId(LAYOUT_PRESET_METADATA[val]?.[0]?.id || '4_editorial_split');
+                              }}
+                              style={{
+                                height: '38px',
+                                background: 'var(--input-bg)',
+                                border: '1px solid var(--border-subtle)',
+                                borderRadius: 'var(--radius-sm)',
+                                padding: '0 0.75rem',
+                                fontSize: '0.84rem',
+                                color: 'var(--text-primary)',
+                                outline: 'none'
+                              }}
+                            >
+                              <option value={3}>3 Gambar Kolase</option>
+                              <option value={4}>4 Gambar Kolase (Default)</option>
+                              <option value={5}>5 Gambar Kolase</option>
+                              <option value={6}>6 Gambar Kolase</option>
+                            </select>
+                          </div>
+                        </>
+                      )}
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                          Template Susunan Grid
-                        </label>
-                        <select
-                          value={schedLayoutId}
-                          onChange={(e) => setSchedLayoutId(e.target.value)}
-                          style={{
-                            height: '38px',
-                            background: 'var(--input-bg)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
-                            padding: '0 0.75rem',
-                            fontSize: '0.84rem',
-                            color: 'var(--text-primary)',
-                            outline: 'none'
-                          }}
-                        >
-                          {(LAYOUT_PRESET_METADATA[schedImagesPerRecipe] || []).map(preset => (
-                            <option key={preset.id} value={preset.id}>{preset.name}</option>
-                          ))}
-                        </select>
+                    {schedInfographicCfg.outputStyle === 'photo_grid' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                            Template Susunan Grid
+                          </label>
+                          <select
+                            value={schedLayoutId}
+                            onChange={(e) => setSchedLayoutId(e.target.value)}
+                            style={{
+                              height: '38px',
+                              background: 'var(--input-bg)',
+                              border: '1px solid var(--border-subtle)',
+                              borderRadius: 'var(--radius-sm)',
+                              padding: '0 0.75rem',
+                              fontSize: '0.84rem',
+                              color: 'var(--text-primary)',
+                              outline: 'none'
+                            }}
+                          >
+                            {(LAYOUT_PRESET_METADATA[schedImagesPerRecipe] || []).map(preset => (
+                              <option key={preset.id} value={preset.id}>{preset.name}</option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                      <input
-                        type="checkbox"
-                        id="sched-fb-check"
-                        checked={schedPostToFacebook}
-                        onChange={(e) => setSchedPostToFacebook(e.target.checked)}
-                        style={{ width: '16px', height: '16px', accentColor: 'var(--action-primary)', cursor: 'pointer' }}
-                      />
-                      <label htmlFor="sched-fb-check" style={{ fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer' }}>
-                        Auto-Publish Naskah FB & Kolase Poster ke Facebook Pages
-                      </label>
-                    </div>
                   </div>
                 )}
 
@@ -8506,70 +9167,7 @@ export default function AutoPipelinePage() {
                   />
                 )}
 
-                {/* STEP 4: Dua Waktu Terpisah (Jam Pembuatan & Jam Publish - Format 24 Jam WIB) */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                  gap: '1rem',
-                  background: 'var(--surface-raised)',
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)'
-                }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--status-info)' }}>
-                      ⚙️ Jam Pembuatan Video (Format 24 Jam WIB)
-                    </label>
-                    <input
-                      type="time"
-                      value={schedGenTime}
-                      onChange={(e) => setSchedGenTime(e.target.value)}
-                      required
-                      style={{
-                        height: '42px',
-                        background: 'var(--input-bg)',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-sm)',
-                        padding: '0 0.85rem',
-                        fontSize: '1.05rem',
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        outline: 'none'
-                      }}
-                    />
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      Contoh: <strong>05:00</strong> (Pagi) atau <strong>17:00</strong> (Sore WIB). AI otomatis memproduksi video pada jam ini
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--status-success)' }}>
-                      🚀 Jam Publish Repliz (Format 24 Jam WIB)
-                    </label>
-                    <input
-                      type="time"
-                      value={schedPubTime}
-                      onChange={(e) => setSchedPubTime(e.target.value)}
-                      required
-                      style={{
-                        height: '42px',
-                        background: 'var(--input-bg)',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-sm)',
-                        padding: '0 0.85rem',
-                        fontSize: '1.05rem',
-                        fontWeight: 700,
-                        color: 'var(--text-primary)',
-                        outline: 'none'
-                      }}
-                    />
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      Contoh: <strong>09:00</strong> (Pagi) atau <strong>21:30</strong> (Malam WIB). Video diteruskan ke antrean Repliz untuk jam ini
-                    </span>
-                  </div>
-                </div>
-
-                {/* 6. Mode Penjadwalan & Hari / Tanggal */}
+                {/* STEP 4 & 6: Jadwal Produksi & Jadwal Publish (Mode Rutin vs Tanggal Spesifik) */}
                 {(() => {
                   const batchItemCount = (
                     schedCampaignType === 'editorial_campaign' && schedEditorialMode === 'keyword'
@@ -8587,9 +9185,15 @@ export default function AutoPipelinePage() {
                                       : 1))))
                   );
                   const isBatchSchedule = !editingSchedule && batchItemCount > 1;
+                  const specificGapDays = diffDaysIso(schedTargetDate, schedPublishDate);
+                  const hasTimingError = schedAutoPublish && (
+                    schedMode === 'specific_date'
+                      ? (!schedTargetDate || !schedPublishDate || schedPublishDate < schedTargetDate || (schedPublishDate === schedTargetDate && schedPubTime <= schedGenTime))
+                      : (Number(schedPublishDayOffset || 0) === 0 && schedPubTime <= schedGenTime)
+                  );
 
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                           Pilih Mode Penjadwalan:
@@ -8640,102 +9244,238 @@ export default function AutoPipelinePage() {
                       </div>
 
                       {schedMode === 'recurring' ? (
-                        <div style={{
-                          background: 'var(--surface-raised)',
-                          padding: '0.85rem',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-subtle)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.5rem'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                              Hari Rutin Eksekusi:
-                            </span>
-                            <span style={{ fontSize: '0.72rem', color: 'var(--status-info)' }}>
-                              Aktif: {schedDays.map(d => ({ 1: 'Sen', 2: 'Sel', 3: 'Rab', 4: 'Kam', 5: 'Jum', 6: 'Sab', 0: 'Min' }[d])).join(', ')}
-                            </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                          <div style={{
+                            background: 'var(--surface-raised)',
+                            padding: '0.9rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-subtle)',
+                            borderLeft: '3px solid var(--status-info)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.65rem'
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--status-info)' }}>
+                                1. Jadwal Produksi Rutin
+                              </span>
+                              <span style={{ fontSize: '0.72rem', color: 'var(--status-info)' }}>
+                                Aktif: {schedDays.map(d => ({ 1: 'Sen', 2: 'Sel', 3: 'Rab', 4: 'Kam', 5: 'Jum', 6: 'Sab', 0: 'Min' }[d])).join(', ')}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                              {[
+                                { idx: 1, label: 'Sen' },
+                                { idx: 2, label: 'Sel' },
+                                { idx: 3, label: 'Rab' },
+                                { idx: 4, label: 'Kam' },
+                                { idx: 5, label: 'Jum' },
+                                { idx: 6, label: 'Sab' },
+                                { idx: 0, label: 'Min' }
+                              ].map(day => {
+                                const isSelected = schedDays.includes(day.idx);
+                                return (
+                                  <button
+                                    key={day.idx}
+                                    type="button"
+                                    onClick={() => toggleDaySelection(day.idx)}
+                                    style={{
+                                      padding: '0.45rem 0.85rem',
+                                      borderRadius: 'var(--radius-sm)',
+                                      border: isSelected ? '1px solid var(--action-primary)' : '1px solid var(--border-subtle)',
+                                      background: isSelected ? 'var(--action-primary)' : 'var(--surface)',
+                                      color: isSelected ? 'var(--on-action-primary)' : 'var(--text-secondary)',
+                                      fontWeight: 700,
+                                      fontSize: '0.8rem',
+                                      cursor: 'pointer',
+                                      transition: 'var(--transition)'
+                                    }}
+                                  >
+                                    {day.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                ⚙️ Jam Pembuatan Video (Format 24 Jam WIB)
+                              </label>
+                              <input
+                                type="time"
+                                value={schedGenTime}
+                                onChange={(e) => setSchedGenTime(e.target.value)}
+                                required
+                                style={{
+                                  height: '42px',
+                                  background: 'var(--input-bg)',
+                                  border: '1px solid var(--border-subtle)',
+                                  borderRadius: 'var(--radius-sm)',
+                                  padding: '0 0.85rem',
+                                  fontSize: '1rem',
+                                  fontWeight: 700,
+                                  color: 'var(--text-primary)',
+                                  outline: 'none'
+                                }}
+                              />
+                            </div>
                           </div>
-                          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                            {[
-                              { idx: 1, label: 'Sen' },
-                              { idx: 2, label: 'Sel' },
-                              { idx: 3, label: 'Rab' },
-                              { idx: 4, label: 'Kam' },
-                              { idx: 5, label: 'Jum' },
-                              { idx: 6, label: 'Sab' },
-                              { idx: 0, label: 'Min' }
-                            ].map(day => {
-                              const isSelected = schedDays.includes(day.idx);
-                              return (
-                                <button
-                                  key={day.idx}
-                                  type="button"
-                                  onClick={() => toggleDaySelection(day.idx)}
+
+                          <div style={{
+                            background: 'var(--surface-raised)',
+                            padding: '0.9rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-subtle)',
+                            borderLeft: '3px solid var(--status-success)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.65rem'
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--status-success)' }}>
+                                2. Jadwal Publish Rutin (Repliz)
+                              </span>
+                              <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: 'var(--radius-xs)',
+                                background: 'var(--status-success-soft)',
+                                color: 'var(--status-success)'
+                              }}>
+                                Gen {schedGenTime} ➔ Tayang H+{Number(schedPublishDayOffset || 0)} {schedPubTime}
+                              </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  Hari Tayang
+                                </label>
+                                <select
+                                  value={Number(schedPublishDayOffset || 0)}
+                                  onChange={(e) => setSchedPublishDayOffset(Number(e.target.value))}
                                   style={{
-                                    padding: '0.45rem 0.85rem',
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
                                     borderRadius: 'var(--radius-sm)',
-                                    border: isSelected ? '1px solid var(--action-primary)' : '1px solid var(--border-subtle)',
-                                    background: isSelected ? 'var(--action-primary)' : 'var(--surface)',
-                                    color: isSelected ? 'var(--on-action-primary)' : 'var(--text-secondary)',
+                                    padding: '0 0.75rem',
+                                    fontSize: '0.86rem',
                                     fontWeight: 700,
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    transition: 'var(--transition)'
+                                    color: 'var(--text-primary)',
+                                    outline: 'none'
                                   }}
                                 >
-                                  {day.label}
-                                </button>
-                              );
-                            })}
+                                  <option value={0}>Hari yang sama (H+0)</option>
+                                  <option value={1}>Besok / H+1</option>
+                                  <option value={2}>Lusa / H+2</option>
+                                  <option value={3}>+3 Hari (H+3)</option>
+                                </select>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  🚀 Jam Publish Repliz (WIB)
+                                </label>
+                                <input
+                                  type="time"
+                                  value={schedPubTime}
+                                  onChange={(e) => setSchedPubTime(e.target.value)}
+                                  required
+                                  style={{
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '0 0.85rem',
+                                    fontSize: '1rem',
+                                    fontWeight: 700,
+                                    color: 'var(--text-primary)',
+                                    outline: 'none'
+                                  }}
+                                />
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              💡 Jika produksi malam selesai lewat pukul 00:00 WIB, sistem tetap mengacu pada tanggal mulai produksi agar tayang tidak bergeser +1 hari tambahan.
+                            </span>
                           </div>
-                          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            💡 <strong>Karakteristik Rutin:</strong> Pipeline akan terus dieksekusi berulang setiap minggu pada hari terpilih. Status tetap <code>active</code>.
-                          </span>
                         </div>
                       ) : (
-                        <div style={{
-                          background: 'var(--surface-raised)',
-                          padding: '0.85rem',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border-strong)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.65rem'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                              Pilih Tanggal Kalender Eksekusi:
-                            </span>
-                            <span style={{
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              background: 'var(--status-warning-soft)',
-                              color: 'var(--status-warning)',
-                              padding: '0.15rem 0.5rem',
-                              borderRadius: 'var(--radius-full)'
-                            }}>
-                              One-Time Execution 🎯
-                            </span>
-                          </div>
-                          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                            <input
-                              type="date"
-                              value={schedTargetDate}
-                              onChange={(e) => setSchedTargetDate(e.target.value)}
-                              style={{
-                                height: '38px',
-                                background: 'var(--input-bg)',
-                                border: '1px solid var(--border-subtle)',
-                                borderRadius: 'var(--radius-sm)',
-                                padding: '0 0.75rem',
-                                fontSize: '0.84rem',
-                                color: 'var(--text-primary)',
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                          <div style={{
+                            background: 'var(--surface-raised)',
+                            padding: '0.9rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-subtle)',
+                            borderLeft: '3px solid var(--status-info)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.65rem'
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--status-info)' }}>
+                                1. Jadwal Produksi (Generate &amp; Render)
+                              </span>
+                              <span style={{
+                                fontSize: '0.7rem',
                                 fontWeight: 700,
-                                outline: 'none'
-                              }}
-                            />
+                                background: 'var(--status-warning-soft)',
+                                color: 'var(--status-warning)',
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: 'var(--radius-full)'
+                              }}>
+                                One-Time Execution 🎯
+                              </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  Tanggal Produksi
+                                </label>
+                                <input
+                                  type="date"
+                                  value={schedTargetDate}
+                                  onChange={(e) => {
+                                    const nextProd = e.target.value;
+                                    const gap = Math.max(0, diffDaysIso(schedTargetDate, schedPublishDate));
+                                    setSchedTargetDate(nextProd);
+                                    if (nextProd) setSchedPublishDate(addDaysIso(nextProd, gap));
+                                  }}
+                                  style={{
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '0 0.75rem',
+                                    fontSize: '0.86rem',
+                                    color: 'var(--text-primary)',
+                                    fontWeight: 700,
+                                    outline: 'none'
+                                  }}
+                                />
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  ⚙️ Jam Generate (WIB)
+                                </label>
+                                <input
+                                  type="time"
+                                  value={schedGenTime}
+                                  onChange={(e) => setSchedGenTime(e.target.value)}
+                                  required
+                                  style={{
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '0 0.85rem',
+                                    fontSize: '1rem',
+                                    fontWeight: 700,
+                                    color: 'var(--text-primary)',
+                                    outline: 'none'
+                                  }}
+                                />
+                              </div>
+                            </div>
                             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                               {[
                                 { label: 'Hari Ini', offset: 0 },
@@ -8766,11 +9506,114 @@ export default function AutoPipelinePage() {
                             </div>
                           </div>
 
+                          <div style={{
+                            background: 'var(--surface-raised)',
+                            padding: '0.9rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-subtle)',
+                            borderLeft: '3px solid var(--status-success)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.65rem'
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--status-success)' }}>
+                                2. Jadwal Publish (Tayang ke Repliz)
+                              </span>
+                              <span style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: 'var(--radius-xs)',
+                                background: specificGapDays < 0 ? 'var(--status-danger-soft)' : 'var(--status-success-soft)',
+                                color: specificGapDays < 0 ? 'var(--status-danger)' : 'var(--status-success)'
+                              }}>
+                                {specificGapDays > 0
+                                  ? `Buffer +${specificGapDays} Hari`
+                                  : (specificGapDays === 0 ? 'Hari yang sama (H+0)' : 'Tanggal terbalik')}
+                              </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  Tanggal Tayang
+                                </label>
+                                <input
+                                  type="date"
+                                  value={schedPublishDate}
+                                  onChange={(e) => setSchedPublishDate(e.target.value)}
+                                  style={{
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '0 0.75rem',
+                                    fontSize: '0.86rem',
+                                    color: 'var(--text-primary)',
+                                    fontWeight: 700,
+                                    outline: 'none'
+                                  }}
+                                />
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  🚀 Jam Tayang (WIB)
+                                </label>
+                                <input
+                                  type="time"
+                                  value={schedPubTime}
+                                  onChange={(e) => setSchedPubTime(e.target.value)}
+                                  required
+                                  style={{
+                                    height: '42px',
+                                    background: 'var(--input-bg)',
+                                    border: '1px solid var(--border-subtle)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '0 0.85rem',
+                                    fontSize: '1rem',
+                                    fontWeight: 700,
+                                    color: 'var(--text-primary)',
+                                    outline: 'none'
+                                  }}
+                                />
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {[
+                                { label: 'Sama dengan Produksi', offset: 0 },
+                                { label: '+1 Hari (H+1)', offset: 1 },
+                                { label: '+2 Hari (H+2)', offset: 2 }
+                              ].map(preset => {
+                                const isActive = specificGapDays === preset.offset;
+                                return (
+                                  <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={() => setPublishDateOffsetPreset(preset.offset)}
+                                    style={{
+                                      padding: '0.35rem 0.65rem',
+                                      background: isActive ? 'var(--status-success-soft)' : 'var(--surface-interactive)',
+                                      border: isActive ? '1px solid var(--status-success)' : '1px solid var(--border-subtle)',
+                                      borderRadius: 'var(--radius-xs)',
+                                      fontSize: '0.74rem',
+                                      fontWeight: 700,
+                                      color: isActive ? 'var(--status-success)' : 'var(--text-secondary)',
+                                      cursor: 'pointer',
+                                      transition: 'var(--transition)'
+                                    }}
+                                  >
+                                    {preset.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
                           {/* Stagger Option jika Batch Mode */}
                           {isBatchSchedule && (
                             <div style={{
-                              marginTop: '0.25rem',
-                              padding: '0.5rem 0.75rem',
+                              marginTop: '0.15rem',
+                              padding: '0.55rem 0.75rem',
                               background: 'var(--surface)',
                               borderRadius: 'var(--radius-xs)',
                               border: '1px dashed var(--action-primary)',
@@ -8797,15 +9640,33 @@ export default function AutoPipelinePage() {
                               </label>
                               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                                 {schedStaggerCalendar
-                                  ? `Tiap item batch (${batchItemCount} jadwal) akan disebar ke hari-hari berurutan mulai dari tanggal ${schedTargetDate}.`
-                                  : `Semua item batch (${batchItemCount} jadwal) akan dieksekusi serentak pada tanggal ${schedTargetDate}.`}
+                                  ? `Tiap item batch (${batchItemCount} jadwal) disebar berurutan mulai produksi ${schedTargetDate} dan tayang ${schedPublishDate} dengan jarak tetap terjaga.`
+                                  : `Semua item batch (${batchItemCount} jadwal) diproduksi serentak pada ${schedTargetDate} dan tayang pada ${schedPublishDate}.`}
                               </span>
                             </div>
                           )}
 
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                            💡 <strong>Karakteristik Tanggal Spesifik:</strong> Pipeline hanya dieksekusi <strong>1 kali</strong> pada tanggal tersebut. Setelah selesai dikirim ke Repliz, status otomatis menjadi <strong>Selesai (Completed)</strong>.
+                            💡 <strong>Karakteristik Tanggal Spesifik:</strong> Pipeline hanya dieksekusi <strong>1 kali</strong> pada tanggal produksi, lalu didaftarkan ke Repliz untuk tanggal tayang terpilih.
                           </span>
+                        </div>
+                      )}
+
+                      {hasTimingError && (
+                        <div style={{
+                          padding: '0.6rem 0.85rem',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--status-danger-soft)',
+                          border: '1px solid var(--status-danger)',
+                          color: 'var(--status-danger)',
+                          fontSize: '0.78rem',
+                          fontWeight: 700
+                        }}>
+                          {schedMode === 'specific_date'
+                            ? (schedPublishDate < schedTargetDate
+                                ? '⚠️ Tanggal tayang tidak boleh lebih awal dari tanggal produksi.'
+                                : '⚠️ Pada tanggal yang sama, jam tayang harus lebih lambat dari jam produksi (atau klik +1 Hari).')
+                            : '⚠️ Jam tayang lebih awal/sama dengan jam produksi. Pilih Hari Tayang: Besok / H+1.'}
                         </div>
                       )}
                     </div>
@@ -9092,6 +9953,62 @@ export default function AutoPipelinePage() {
                       </span>
                     </div>
                   </div>
+                )}
+
+                {/* 🔊 Override Mode Audio / VO untuk Jadwal Ini */}
+                {schedCampaignType !== 'recipe_labs' && (
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: schedAudioModeOverride === 'no_vo' ? '1.3fr 1fr 1fr' : '1fr',
+                  gap: '0.65rem',
+                  background: 'var(--surface-raised)',
+                  padding: '0.75rem 1rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  marginTop: '0.5rem'
+                }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <span>🔊 Mode Audio / VO Jadwal</span>
+                    <select
+                      value={schedAudioModeOverride}
+                      onChange={e => setSchedAudioModeOverride(e.target.value)}
+                      style={{ height: '38px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '0 0.7rem', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                    >
+                      <option value="preset">Ikuti Bawaan Preset</option>
+                      <option value="minimax_tts">🎙️ Paksa TTS Voiceover</option>
+                      <option value="native_veo">🔊 Paksa Native Veo 3.1</option>
+                      <option value="no_vo">🔇 Paksa Mode Tanpa VO (ASMR / Visual)</option>
+                    </select>
+                  </label>
+                  {schedAudioModeOverride === 'no_vo' && (
+                    <>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <span>Bed Audio Non-VO</span>
+                        <select
+                          value={schedNoVoAudioBed}
+                          onChange={e => setSchedNoVoAudioBed(e.target.value)}
+                          style={{ height: '38px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '0 0.7rem', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        >
+                          <option value="native_sfx_ambience">SFX Ruangan Alami</option>
+                          <option value="bgm_only">BGM Saja</option>
+                          <option value="native_sfx_plus_bgm">SFX + BGM</option>
+                          <option value="silent">Senyap Total</option>
+                        </select>
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <span>Teks Layar Cerita</span>
+                        <select
+                          value={schedOnScreenTextMode}
+                          onChange={e => setSchedOnScreenTextMode(e.target.value)}
+                          style={{ height: '38px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '0 0.7rem', color: 'var(--text-primary)', fontSize: '0.82rem' }}
+                        >
+                          <option value="short_caption_overlay">Teks Singkat (3-6 Kata)</option>
+                          <option value="off">Visual Murni (Off)</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </div>
                 )}
 
                 {/* 🛒 Toggle Kontrol Post Link Affiliate Shopee & Link di Bio */}

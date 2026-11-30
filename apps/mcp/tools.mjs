@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { FINISHING_TEMPLATE_IDS } from '../../lib/finishing-template-registry.js';
@@ -14,8 +15,20 @@ const ALLOWED_REFERENCE_IMAGE_EXTS = new Map([
 ]);
 const MAX_REFERENCE_BASE64_LENGTH = 14 * 1024 * 1024; // ~14 MB encoded -> <= 10 MB binary
 const MAX_REFERENCE_BINARY_BYTES = 10 * 1024 * 1024;  // 10 MB binary
+const AUDIO_ENGINE_MODE_VALUES = ['minimax_tts', 'native_veo', 'no_vo'];
+const NO_VO_AUDIO_BED_VALUES = ['native_sfx_ambience', 'bgm_only', 'native_sfx_plus_bgm', 'silent'];
+const ON_SCREEN_TEXT_MODE_VALUES = ['short_caption_overlay', 'off'];
 
-async function resolveReferenceAssetUploadInput({ image_base64, file_path, photo_url, filename }) {
+async function resolveReferenceAssetUploadInput({ image_base64, file_path, photo_url, filename, isRemoteHttp = false }) {
+  if (isRemoteHttp && file_path && String(file_path).trim()) {
+    return {
+      error: {
+        success: false,
+        error_code: 'VALIDATION_ERROR',
+        error: 'Parameter file_path dinonaktifkan pada mode Remote HTTP MCP demi keamanan host. Gunakan image_base64.'
+      }
+    };
+  }
   if (photo_url) {
     return {
       error: {
@@ -162,7 +175,12 @@ async function resolveReferenceAssetUploadInput({ image_base64, file_path, photo
   };
 }
 
-async function resolvePhotoInput({ photo_base64, photo_url, photo_file_path, filename }) {
+async function resolvePhotoInput({ photo_base64, photo_url, photo_file_path, filename, isRemoteHttp = false }) {
+  if (photo_file_path && isRemoteHttp) {
+    const err = new Error('Parameter photo_file_path dinonaktifkan pada mode Remote HTTP MCP demi keamanan host. Gunakan photo_base64 atau photo_url.');
+    err.error_code = 'VALIDATION_ERROR';
+    throw err;
+  }
   if (photo_base64) {
     return { photo_base64, filename };
   }
@@ -196,6 +214,10 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     visual_identity_preset_id,
     bridging_mode,
     product_aware_angle,
+    selection_mode,
+    target_promo_role,
+    lookback_blueprint_days,
+    lookback_product_days,
     recipe_detail_in_caption,
     pairing_mode,
     post_objective,
@@ -207,10 +229,16 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     affiliate_product_title,
     affiliate_product_link,
     pure_organic_topic,
+    audio_engine_mode,
+    no_vo_audio_bed,
+    on_screen_text_mode,
     execution_mode,
     pipeline_config,
     schedule_mode,
     target_date,
+    generation_date,
+    publish_date,
+    publish_day_offset,
     target_item_id,
     ...restArgs
   } = args;
@@ -231,6 +259,10 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     ...(visual_identity_preset_id !== undefined ? { visual_identity_preset_id } : {}),
     ...(bridging_mode !== undefined ? { bridging_mode } : {}),
     ...(product_aware_angle !== undefined ? { product_aware_angle } : {}),
+    ...(selection_mode !== undefined ? { selection_mode } : {}),
+    ...(target_promo_role !== undefined ? { target_promo_role } : {}),
+    ...(lookback_blueprint_days !== undefined ? { lookback_blueprint_days } : {}),
+    ...(lookback_product_days !== undefined ? { lookback_product_days } : {}),
     ...(recipe_detail_in_caption !== undefined ? { recipe_detail_in_caption } : {}),
     ...(pairing_mode !== undefined ? { pairing_mode } : {}),
     ...(post_objective !== undefined ? { post_objective } : {}),
@@ -242,17 +274,23 @@ function buildScheduleItemPayload(args = {}, { isUpdate = false } = {}) {
     ...(affiliate_product_title !== undefined ? { affiliate_product_title } : {}),
     ...(affiliate_product_link !== undefined ? { affiliate_product_link } : {}),
     ...(pure_organic_topic !== undefined ? { pure_organic_topic } : {}),
+    ...(audio_engine_mode !== undefined ? { audio_engine_mode } : {}),
+    ...(no_vo_audio_bed !== undefined ? { no_vo_audio_bed } : {}),
+    ...(on_screen_text_mode !== undefined ? { on_screen_text_mode } : {}),
     ...(execution_mode ? { execution_mode } : {})
   };
 
-  const resolvedMode = schedule_mode || (target_date ? 'specific_date' : (isUpdate ? undefined : 'recurring'));
+  const resolvedTargetDate = target_date !== undefined ? target_date : generation_date;
+  const resolvedMode = schedule_mode || ((resolvedTargetDate || publish_date) ? 'specific_date' : (isUpdate ? undefined : 'recurring'));
   const resolvedTargetItemId = target_item_id || resolvedProductId || resolvedBlueprintId || undefined;
 
   return {
     ...restArgs,
     ...(resolvedTargetItemId !== undefined ? { target_item_id: resolvedTargetItemId } : {}),
     ...(resolvedMode ? { schedule_mode: resolvedMode } : {}),
-    ...(target_date !== undefined ? { target_date } : {}),
+    ...(resolvedTargetDate !== undefined ? { target_date: resolvedTargetDate } : {}),
+    ...(publish_date !== undefined ? { publish_date } : {}),
+    ...(publish_day_offset !== undefined ? { publish_day_offset } : {}),
     ...(Object.keys(extraConfig).length > 0 ? { pipeline_config_json: extraConfig } : {})
   };
 }
@@ -270,6 +308,9 @@ function buildScheduleBatchItems(args = {}) {
       auto_publish_enabled: args.auto_publish_enabled,
       schedule_mode: args.schedule_mode,
       target_date: args.target_date,
+      generation_date: args.generation_date,
+      publish_date: args.publish_date,
+      publish_day_offset: args.publish_day_offset,
       post_link_affiliate: args.post_link_affiliate,
       visual_identity_preset_id: args.visual_identity_preset_id,
       ...item
@@ -441,6 +482,8 @@ function isLocalOrPrivateHost(hostname) {
   return false;
 }
 
+const mcpToolContext = new AsyncLocalStorage();
+
 export function operatorClient({ baseUrl, token, fetchImpl = fetch }) {
   const base = new URL(baseUrl);
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
@@ -454,9 +497,11 @@ export function operatorClient({ baseUrl, token, fetchImpl = fetch }) {
     try {
       const httpMethod = method || (body ? 'POST' : 'GET');
       const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      const currentMcpTool = mcpToolContext.getStore();
       const headers = {
         authorization: `Bearer ${token}`,
         ...(tenantOverride ? { 'x-tenant-override': tenantOverride } : {}),
+        ...(currentMcpTool ? { 'x-mcp-tool': currentMcpTool } : {}),
         ...(key ? { 'idempotency-key': key } : {}),
         ...(body && !isFormData ? { 'content-type': 'application/json' } : {})
       };
@@ -502,9 +547,10 @@ export function operatorClient({ baseUrl, token, fetchImpl = fetch }) {
   return client;
 }
 
-export function createCfStudioServer(rawRequest) {
+export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowedTools = null } = {}) {
   let activeTenantOverride = null;
   let cachedOperatorTenantId = null;
+  let cachedAllowedTools = Array.isArray(allowedTools) ? new Set(allowedTools) : null;
   const request = (path, opts = {}) => {
     return rawRequest(path, {
       ...opts,
@@ -592,7 +638,22 @@ export function createCfStudioServer(rawRequest) {
         annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: true, openWorldHint: true }
       },
       async args => {
-        const result = await handler(args);
+        if (name !== 'cf_whoami' && name !== 'makna_whoami' && cachedAllowedTools && !cachedAllowedTools.has(name)) {
+          const denied = {
+            success: false,
+            error_code: 'TOOL_FORBIDDEN',
+            error: `Tool "${name}" tidak diizinkan oleh kebijakan kredensial operator Anda.`
+          };
+          return {
+            content: [{ type: 'text', text: JSON.stringify(denied) }],
+            structuredContent: denied,
+            isError: true
+          };
+        }
+        const result = await mcpToolContext.run(name, () => handler(args));
+        if ((name === 'cf_whoami' || name === 'makna_whoami') && Array.isArray(result?.operator?.allowed_tools)) {
+          cachedAllowedTools = new Set(result.operator.allowed_tools);
+        }
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,
@@ -639,7 +700,12 @@ export function createCfStudioServer(rawRequest) {
     async ({ tenant }) => {
       const check = await rawRequest('/api/v2/tenants', { tenantOverride: tenant });
       if (!check || !check.success) {
-        return { success: false, error: check?.error || `Unable to switch to tenant: ${tenant}` };
+        return {
+          success: false,
+          ...(check?.code ? { code: check.code } : {}),
+          ...(check?.error_code ? { error_code: check.error_code } : {}),
+          error: check?.error || `Unable to switch to tenant: ${tenant}`
+        };
       }
       activeTenantOverride = check.active_tenant || tenant;
       return {
@@ -782,6 +848,9 @@ export function createCfStudioServer(rawRequest) {
       bridge_segments: z.array(bridgeSegmentSchema).max(3).optional(),
       voice_provider: z.enum(['gemini', 'minimax', 'elevenlabs']).optional(),
       voice_persona: z.string().max(120).optional(),
+      audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+      no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+      on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
       finishing_template: z.enum(FINISHING_TEMPLATE_IDS).optional(),
       caption_mode: z.enum(['hybrid', 'keyword_only', 'full']).optional(),
       loudness_target: z.number().min(-24).max(-6).optional(),
@@ -923,7 +992,8 @@ export function createCfStudioServer(rawRequest) {
       brand_id: z.string().max(100).optional(),
       deconstruct_asset_id: z.string().trim().min(1).max(128),
       product_id: z.string().max(100).optional(),
-      bridging_mode: z.enum(['select_existing', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
+      bridging_mode: z.enum(['select_existing', 'visual_only_placement', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
+      vo_product_mention: z.enum(['full', 'cta_only', 'none']).optional(),
       product_aware_angle: z.boolean().optional(),
       selected_angle: z
         .union([
@@ -940,6 +1010,9 @@ export function createCfStudioServer(rawRequest) {
       generate_recipe: z.boolean().default(true),
       post_link_affiliate: z.boolean().default(true),
       visual_identity_preset_id: z.string().max(100).optional(),
+      audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+      no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+      on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
       bridge_at_clip: z.number().int().min(1).max(12).optional(),
       bridge_duration_clips: z.number().int().min(0).max(12).optional(),
       bridge_segments: z.array(bridgeSegmentSchema).max(3).optional(),
@@ -1071,6 +1144,9 @@ export function createCfStudioServer(rawRequest) {
     clip_duration: z.number().min(1).max(15).optional(),
     target_ai_engine: z.string().default('Google Veo (8s)'),
     visual_identity_preset_id: z.string().max(100).optional(),
+    audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+    no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+    on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
     enable_audio_segment: z.boolean().optional(),
     sfx_setting: z.string().optional(),
     enable_motion_text: z.boolean().default(true),
@@ -1095,7 +1171,9 @@ export function createCfStudioServer(rawRequest) {
 
   const storyboardSceneSchema = z.object({
     scene_index: z.number().int().min(1).max(12).optional(),
-    voiceover_text: z.string().trim().min(1),
+    voiceover_text: z.string().trim().optional().default(''),
+    on_screen_text: z.string().trim().max(120).optional(),
+    ambient_sfx_cue: z.string().trim().max(250).optional(),
     visual_action: z.string().trim().min(1).optional(),
     visual_description: z.string().trim().min(1).optional(),
     visual_prompt: z.string().trim().min(1).optional(),
@@ -1130,6 +1208,9 @@ export function createCfStudioServer(rawRequest) {
     auto_sync_contentflow: z.boolean().optional(),
     post_link_affiliate: z.boolean().optional(),
     visual_identity_preset_id: z.string().max(100).optional(),
+    audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+    no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+    on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
     content_pillar: z.string().max(200).optional(),
     creative_brief: z.string().max(1000).optional(),
     narrative_mode: z.string().max(80).optional(),
@@ -1179,6 +1260,13 @@ export function createCfStudioServer(rawRequest) {
       }
       if (!storyboard.title || !Array.isArray(storyboard.scenes) || storyboard.scenes.length === 0) {
         return { success: false, error: 'Sertakan (title + scenes) untuk single storyboard atau array items (1-12) untuk batch.' };
+      }
+      const resolvedAudioMode = storyboard.audio_engine_mode || storyboard.video_dna?.audio_engine_mode || 'minimax_tts';
+      if (resolvedAudioMode !== 'no_vo') {
+        const missingIdx = storyboard.scenes.findIndex(s => !String(s.voiceover_text || '').trim());
+        if (missingIdx >= 0) {
+          return { success: false, error: `Scene #${missingIdx + 1} wajib mengisi voiceover_text (kecuali audio_engine_mode="no_vo").` };
+        }
       }
       return request('/api/v2/recipes/autonomous-pipeline', {
         key: idempotency_key,
@@ -1298,7 +1386,8 @@ export function createCfStudioServer(rawRequest) {
       product_title: z.string().max(300).optional(),
       content_pillar: z.string().max(300).optional(),
       deconstruct_asset_id: z.string().max(128).optional(),
-      bridging_mode: z.enum(['select_existing', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
+      bridging_mode: z.enum(['select_existing', 'visual_only_placement', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
+      vo_product_mention: z.enum(['full', 'cta_only', 'none']).optional(),
       product_aware_angle: z.boolean().optional(),
       post_link_affiliate: z.boolean().optional(),
       visual_identity_preset_id: z.string().max(100).optional(),
@@ -1306,6 +1395,9 @@ export function createCfStudioServer(rawRequest) {
       selected_angle: z.union([z.record(z.any()), z.string().max(300), z.null()]).optional(),
       generate_recipe: z.boolean().optional(),
       preset_key: z.string().max(100).optional(),
+      audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+      no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+      on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
       bridge_at_clip: z.number().int().min(1).max(12).optional(),
       bridge_duration_clips: z.number().int().min(0).max(12).optional(),
       bridge_segments: z.array(bridgeSegmentSchema).max(3).optional(),
@@ -1348,6 +1440,9 @@ export function createCfStudioServer(rawRequest) {
     days_of_week: z.array(z.number().int().min(0).max(6)).optional(),
     schedule_mode: z.enum(['recurring', 'specific_date']).optional(),
     target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional(),
+    generation_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional(),
+    publish_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional(),
+    publish_day_offset: z.number().int().min(0).max(14).optional(),
     timezone: z.string().optional(),
     auto_publish_enabled: z.boolean().optional(),
     repliz_account_ids: z.array(z.string()).optional(),
@@ -1358,6 +1453,10 @@ export function createCfStudioServer(rawRequest) {
     deconstruct_asset_id: z.string().max(100).optional(),
     bridging_mode: z.enum(['select_existing', 'product_aware_angle', 'bridge_injection', 'none']).optional(),
     product_aware_angle: z.boolean().optional(),
+    selection_mode: z.enum(['manual', 'auto_smart_match']).optional(),
+    target_promo_role: z.enum(['alat_dapur', 'bahan_resep', 'any']).optional(),
+    lookback_blueprint_days: z.number().int().min(1).max(90).optional(),
+    lookback_product_days: z.number().int().min(1).max(30).optional(),
     pairing_mode: z.enum(['single_product', 'rotating_products', 'no_product']).optional(),
     post_objective: z.enum(['personal_product', 'affiliate_recommendation', 'pure_organic']).optional(),
     account_id: z.string().max(100).optional(),
@@ -1368,13 +1467,16 @@ export function createCfStudioServer(rawRequest) {
     affiliate_product_title: z.string().max(200).optional(),
     affiliate_product_link: z.string().max(500).optional(),
     pure_organic_topic: z.string().max(500).optional(),
+    audio_engine_mode: z.enum(AUDIO_ENGINE_MODE_VALUES).optional(),
+    no_vo_audio_bed: z.enum(NO_VO_AUDIO_BED_VALUES).optional(),
+    on_screen_text_mode: z.enum(ON_SCREEN_TEXT_MODE_VALUES).optional(),
     execution_mode: z.enum(['full_autopilot', 'semi_autopilot']).optional(),
     pipeline_config: z.record(z.any()).optional()
   };
 
   register(
     'cf_list_schedules',
-    'List recurring or specific-date Auto Pipeline schedules in the tenant with their status, target date, and execution metrics.',
+    'List recurring or specific-date Auto Pipeline schedules in the tenant with their status, generation/target date, publish date, publish_day_offset, and execution metrics.',
     {
       status: z.enum(['active', 'paused', 'all']).default('all'),
       pipeline_type: z
@@ -1382,7 +1484,8 @@ export function createCfStudioServer(rawRequest) {
         .default('all'),
       brand_id: z.string().max(100).optional(),
       schedule_mode: z.enum(['recurring', 'specific_date', 'all']).default('all'),
-      target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional()
+      target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional(),
+      publish_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format YYYY-MM-DD').optional()
     },
     true,
     args =>
@@ -1470,6 +1573,123 @@ export function createCfStudioServer(rawRequest) {
   );
 
   register(
+    'cf_retry_pipeline_job',
+    'Retry or smart-resume a failed (or stuck in-progress when force=true) non-multiplier pipeline job (product_campaign, editorial_campaign, recipe_campaign, custom_storyboard, cst_*, opc_*, ocj_*/opj_*, or Auto Pipeline queue UUID). Rejects mul_* (use cf_retry_multiplier_task) and pub_* (use cf_retry_publishing_job). Defaults to mode="smart_resume" so completed visual clips are preserved, and never bypasses creative_review or VO compliance blocks (vo_claim_blocked / vo_quality_blocked).',
+    {
+      target_id: z.string().trim().min(1).max(128),
+      mode: z.enum(['smart_resume', 'restart_all']).default('smart_resume'),
+      force: z.boolean().default(false),
+      stage: z.enum(['generate', 'start_frames', 'tts', 'tts_remux', 'visuals', 'ffmpeg', 'social']).optional(),
+      item_id: z.union([z.number().int().positive(), z.string().trim().min(1)]).optional()
+    },
+    false,
+    async ({ target_id, mode, force, stage, item_id }) => {
+      if (target_id.startsWith('mul_')) {
+        return {
+          success: false,
+          status: 400,
+          error_code: 'USE_MULTIPLIER_RETRY_TOOL',
+          error: 'Task Multiplier (mul_*) harus di-retry menggunakan tool cf_retry_multiplier_task.'
+        };
+      }
+      if (target_id.startsWith('pub_')) {
+        return {
+          success: false,
+          status: 400,
+          error_code: 'USE_PUBLISHING_RETRY_TOOL',
+          error: 'Publishing job (pub_*) harus di-retry menggunakan tool cf_retry_publishing_job.'
+        };
+      }
+
+      const retryBody = {
+        mode,
+        force,
+        ...(stage ? { stage } : {}),
+        ...(item_id !== undefined ? { item_id } : {})
+      };
+
+      const isPillarTarget = id => id.startsWith('cst_') || id.startsWith('opc_') || /^\d+$/.test(id);
+
+      if (isPillarTarget(target_id)) {
+        const res = await request(`/api/v2/pillar-campaigns/${encodeURIComponent(target_id)}/retry`, {
+          body: retryBody
+        });
+        return res?.success ? { ...res, target_id } : res;
+      }
+
+      if (target_id.startsWith('ocj_') || target_id.startsWith('opj_')) {
+        const jobRes = await request(`/api/operator/v1/content-jobs/${encodeURIComponent(target_id)}`);
+        if (!jobRes?.success) return jobRes;
+        const childCampaignId = jobRes.job?.campaign_id || jobRes.campaign_id || null;
+        if (childCampaignId && isPillarTarget(String(childCampaignId))) {
+          const delegatedRes = await request(
+            `/api/v2/pillar-campaigns/${encodeURIComponent(String(childCampaignId))}/retry`,
+            { body: retryBody }
+          );
+          return delegatedRes?.success ? { ...delegatedRes, target_id } : delegatedRes;
+        }
+        return request(`/api/operator/v1/content-jobs/${encodeURIComponent(target_id)}/retry`, {
+          body: retryBody
+        });
+      }
+
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target_id)) {
+        const qRes = await request('/api/v2/recipes/autonomous-pipeline/queue', {
+          body: { action: 'retry', job_id: target_id, force }
+        });
+        if (!qRes?.success) return qRes;
+
+        if (qRes.delegated_campaign_id) {
+          const delegatedId = String(qRes.delegated_campaign_id);
+          if (qRes.pipeline_type === 'multiplier_campaign' || delegatedId.startsWith('mul_')) {
+            return {
+              success: false,
+              status: 400,
+              error_code: 'USE_MULTIPLIER_RETRY_TOOL',
+              delegated_campaign_id: delegatedId,
+              pipeline_type: qRes.pipeline_type,
+              error: `Queue job ${target_id} sudah membuat task Multiplier ${delegatedId}. Gunakan cf_retry_multiplier_task agar tidak menduplikasi campaign.`
+            };
+          }
+          const delegatedRes = await request(
+            `/api/v2/pillar-campaigns/${encodeURIComponent(delegatedId)}/retry`,
+            { body: retryBody }
+          );
+          if (!delegatedRes?.success) return delegatedRes;
+          return {
+            ...delegatedRes,
+            target_id,
+            queue_job_id: target_id,
+            delegated_from_queue: true,
+            pipeline_type: delegatedRes.pipeline_type || qRes.pipeline_type
+          };
+        }
+
+        return {
+          success: true,
+          target_id,
+          pipeline_type: qRes.pipeline_type || qRes.job?.pipeline_type || 'auto_pipeline',
+          campaign_id: null,
+          item_id: null,
+          resumed_stage: 'queued',
+          mode,
+          forced: Boolean(force),
+          affected: 1,
+          ...(qRes.job ? { job: qRes.job } : {}),
+          message: qRes.message || `Queue job ${target_id} berhasil dimasukkan kembali ke antrean Auto Pipeline.`
+        };
+      }
+
+      return {
+        success: false,
+        status: 400,
+        error_code: 'UNSUPPORTED_TARGET_ID',
+        error: `Format target_id "${target_id}" tidak valid. Gunakan UUID queue job, cst_*, opc_*, ocj_*/opj_*, atau campaign_id numerik.`
+      };
+    }
+  );
+
+  register(
     'cf_toggle_schedule_pause',
     'Pause or resume an active Auto Pipeline schedule.',
     {
@@ -1510,7 +1730,7 @@ export function createCfStudioServer(rawRequest) {
   // 5. Product Database Tools (Pilar 1: Data Engine)
   register(
     'cf_add_product',
-    'Register a new product into the tenant catalog, optionally uploading a raw product photo (via photo_base64, photo_url, or local photo_file_path) and queuing AI clean photo generation.',
+    'Register a new product into the tenant catalog, optionally uploading a raw product photo (via photo_base64, photo_url, or local photo_file_path) and queuing AI clean photo generation. Pass usp_approved=true when unique_selling_point is user-approved so AI enrichment locks and preserves it (marks raw_response.usp_source="manual").',
     {
       product_name: z.string().trim().min(1).max(300),
       product_description: z.string().max(12000).optional(),
@@ -1530,11 +1750,15 @@ export function createCfStudioServer(rawRequest) {
       photo_file_path: z.string().max(1000).optional(),
       active_photo: z.enum(['raw_photo_url', 'clean_photo_url']).optional(),
       auto_enrich_clean_photo: z.boolean().default(true),
-      bypass_radar_check: z.boolean().optional()
+      bypass_radar_check: z.boolean().optional(),
+      usp_approved: z.boolean().optional()
     },
     false,
-    async ({ photo_base64, photo_filename, photo_url, photo_file_path, bypass_radar_check, ...args }) => {
+    async ({ photo_base64, photo_filename, photo_url, photo_file_path, bypass_radar_check, usp_approved, ...args }) => {
       try {
+        if (usp_approved && !args.unique_selling_point?.trim()) {
+          return { success: false, error_code: 'USP_REQUIRED', error: 'usp_approved membutuhkan unique_selling_point.' };
+        }
         // Guard Radar Produk: produk hasil riset harus lewat kurasi Radar, bukan jalan pintas manual.
         // Input manual tanpa source_url, atau URL yang tidak ada di Radar, tetap berjalan seperti biasa.
         if (args.source_url && !bypass_radar_check) {
@@ -1557,19 +1781,21 @@ export function createCfStudioServer(rawRequest) {
           photo_base64,
           photo_url,
           photo_file_path,
-          filename: photo_filename
+          filename: photo_filename,
+          isRemoteHttp
         });
         return request('/api/v2/products', {
           timeoutMs: 120000,
           body: {
             ...args,
+            ...(usp_approved ? { raw_response: JSON.stringify({ source: 'manual', usp_source: 'manual' }) } : {}),
             ...(photoData.photo_base64 ? { photo_base64: photoData.photo_base64 } : {}),
             ...(photoData.photo_url ? { photo_url: photoData.photo_url } : {}),
             ...(photoData.filename ? { photo_filename: photoData.filename } : {})
           }
         });
       } catch (err) {
-        return { success: false, error: err.message };
+        return { success: false, ...(err.error_code ? { error_code: err.error_code } : {}), error: err.message };
       }
     }
   );
@@ -1637,7 +1863,7 @@ export function createCfStudioServer(rawRequest) {
     false,
     async ({ product_id, type, photo_base64, photo_url, photo_file_path, filename, active_photo }) => {
       try {
-        const photoData = await resolvePhotoInput({ photo_base64, photo_url, photo_file_path, filename });
+        const photoData = await resolvePhotoInput({ photo_base64, photo_url, photo_file_path, filename, isRemoteHttp });
         if (!photoData.photo_base64 && !photoData.photo_url) {
           return { success: false, error: 'Sertakan salah satu dari photo_base64, photo_url, atau photo_file_path.' };
         }
@@ -1651,7 +1877,7 @@ export function createCfStudioServer(rawRequest) {
           }
         });
       } catch (err) {
-        return { success: false, error: err.message };
+        return { success: false, ...(err.error_code ? { error_code: err.error_code } : {}), error: err.message };
       }
     }
   );
@@ -1743,7 +1969,7 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_create_visual_identity',
-    'Register a structured Visual Identity preset in the tenant.',
+    'Register a structured Visual Identity preset in the tenant (supports subject.kind: "human", "stylized_3d_character", "environment_object_only" for zero-human interior/still life, etc.).',
     {
       label: z.string().trim().min(1).max(200),
       preset_key: z.string().max(100).optional(),
@@ -1896,10 +2122,13 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_list_deconstructed_assets',
-    'Search finished deconstructed viral video blueprints.',
+    'Search finished deconstructed viral video blueprints with optional Brand Fit and Promo Role smart matches.',
     {
       q: z.string().max(200).optional(),
       niche: z.string().max(100).optional(),
+      brand_id: z.string().max(100).optional(),
+      promo_role: z.enum(['all', 'alat_dapur', 'bahan_resep']).optional(),
+      include_matches: z.boolean().default(true),
       limit: z.number().int().min(1).max(50).default(20)
     },
     true,
@@ -1915,19 +2144,28 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_search_blueprints',
-    'Search viral deconstruction blueprints by Facebook Reel URL, TikTok URL, UUID, niche, or topic keyword to retrieve the blueprint UUID and metadata for auto pipeline schedule binding.',
+    'Search viral deconstruction blueprints by Facebook Reel URL, TikTok URL, UUID, niche, or topic keyword with optional Brand Fit and Promo Role recommendations.',
     {
       query: z.string().trim().min(1).max(500),
       niche: z.string().max(100).optional(),
+      brand_id: z.string().max(100).optional(),
+      promo_role: z.enum(['all', 'alat_dapur', 'bahan_resep']).optional(),
+      include_matches: z.boolean().default(true),
       limit: z.number().int().min(1).max(50).default(10)
     },
     true,
-    ({ query, niche, limit }) =>
-      request(
-        `/api/v2/deconstruct?assets=true&q=${encodeURIComponent(query)}&limit=${limit}${
-          niche ? `&niche=${encodeURIComponent(niche)}` : ''
-        }`
-      )
+    ({ query, niche, brand_id, promo_role, include_matches, limit }) => {
+      const qs = new URLSearchParams({
+        assets: 'true',
+        q: query,
+        limit: String(limit),
+        ...(niche ? { niche } : {}),
+        ...(brand_id ? { brand_id } : {}),
+        ...(promo_role ? { promo_role } : {}),
+        include_matches: String(include_matches !== false),
+      });
+      return request(`/api/v2/deconstruct?${qs.toString()}`);
+    }
   );
 
   register(
@@ -1952,7 +2190,7 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_approve_job',
-    'Approve pending campaign review items (operator jobs ocj_* or custom storyboards cst_*) to proceed to production rendering.',
+    'Approve pending campaign review items (operator jobs ocj_*, custom storyboards cst_*, OPC opc_*, or Multiplier tasks mul_*) to proceed to production rendering.',
     {
       job_id: z.string().trim().min(1).max(128),
       review_revision: z.union([z.number().int().min(1), z.string()]).optional(),
@@ -1960,6 +2198,11 @@ export function createCfStudioServer(rawRequest) {
     },
     false,
     ({ job_id, review_revision, ...body }) => {
+      if (job_id.startsWith('mul_')) {
+        return request(`/api/v2/multiplier/${encodeURIComponent(job_id)}/approve`, {
+          body: {}
+        });
+      }
       if (job_id.startsWith('cst_') || job_id.startsWith('opc_') || /^\d+$/.test(job_id)) {
         return fetchPillarStoryboardSummary(request, job_id, { includeItems: true }).then(summary => {
           if (!summary?.success) return summary;
@@ -2073,9 +2316,9 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_list_publishing_jobs',
-    'Monitor social media publishing job statuses and view live links.',
+    'Monitor social media publishing job statuses (including scheduled and needs_review failures) and view live links.',
     {
-      status: z.enum(['pending', 'processing', 'completed', 'failed', 'all']).default('all'),
+      status: z.enum(['pending', 'processing', 'scheduled', 'completed', 'failed', 'needs_review', 'all']).default('all'),
       platform: z.string().optional(),
       limit: z.number().int().min(1).max(50).default(20)
     },
@@ -2177,6 +2420,120 @@ export function createCfStudioServer(rawRequest) {
   );
 
   register(
+    'cf_link_product_brand',
+    'Link a catalog product to a brand profile with that brand\'s own affiliate link, then read it back to verify. The product global affiliate_link is not changed. An existing active link with a different URL is kept unless replace_existing=true.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128),
+      affiliate_link: z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, 'affiliate_link must be an http(s) URL'),
+      tracking_code: z.string().trim().min(1).max(100).optional(),
+      replace_existing: z.boolean().default(false)
+    },
+    false,
+    async ({ brand_id, product_id, affiliate_link, tracking_code, replace_existing }) => {
+      const brandsPath = `/api/v2/products/${encodeURIComponent(product_id)}/brands`;
+      const findLink = res => (Array.isArray(res?.data) ? res.data : []).find(row => row.brand_profile_id === brand_id);
+      const isActive = row => Boolean(row) && ![false, 0, '0'].includes(row.is_active);
+
+      const before = await request(brandsPath);
+      if (!before?.success) return before;
+      const existing = findLink(before);
+      const currentLink = String(existing?.affiliate_link || '').trim();
+      if (isActive(existing) && currentLink && currentLink !== affiliate_link && !replace_existing) {
+        return {
+          success: false,
+          error_code: 'BRAND_LINK_EXISTS',
+          error: 'Produk ini sudah punya link berbeda untuk brand tersebut. Kirim ulang dengan replace_existing=true hanya bila pengguna ingin menggantinya.',
+          brand_link: existing
+        };
+      }
+      // Tanpa tracking_code, link yang sudah sama tidak perlu ditulis ulang.
+      if (isActive(existing) && currentLink === affiliate_link && !tracking_code) {
+        return { success: true, verified: true, changed: false, brand_link: existing };
+      }
+
+      const saved = await request(`/api/v2/brand-profiles/${encodeURIComponent(brand_id)}/products`, {
+        method: 'PUT',
+        body: {
+          productId: product_id,
+          affiliateLink: affiliate_link,
+          ...(tracking_code ? { trackingCode: tracking_code } : {})
+        }
+      });
+      if (!saved?.success) return saved;
+
+      const after = await request(brandsPath);
+      const link = findLink(after);
+      if (!isActive(link) || String(link.affiliate_link || '').trim() !== affiliate_link) {
+        return {
+          success: false,
+          error_code: 'BRAND_LINK_NOT_VERIFIED',
+          error: after?.error || 'Link sudah dikirim, tetapi tidak terbaca sesuai pada pemeriksaan ulang. Periksa produk di CF Studio sebelum mengulang.',
+          brand_link: link || null
+        };
+      }
+      return { success: true, verified: true, changed: true, brand_link: link };
+    }
+  );
+
+  register(
+    'cf_get_brand_notification_settings',
+    'Get Telegram topic notification settings for a brand profile and tenant bot status.',
+    {
+      brand_id: z.string().trim().min(1).max(128)
+    },
+    true,
+    ({ brand_id }) => request(`/api/v2/brand-profiles/${encodeURIComponent(brand_id)}/notification-settings`)
+  );
+
+  register(
+    'cf_update_brand_notification_settings',
+    'Update Telegram topic notification settings for a brand profile.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      enabled: z.boolean().optional(),
+      message_thread_id: z.number().int().positive().nullable().optional(),
+      chat_id: z.string().trim().max(64).nullable().optional(),
+      events: z
+        .array(
+          z.enum([
+            'production_and_schedule',
+            'production_failed',
+            'awaiting_approval',
+            'publish_succeeded',
+            'publish_failed'
+          ])
+        )
+        .min(1)
+        .optional(),
+      quiet_start: z.string().nullable().optional(),
+      quiet_end: z.string().nullable().optional(),
+      bypass_quiet_for_errors: z.boolean().optional(),
+      timezone: z.string().optional()
+    },
+    false,
+    ({ brand_id, ...body }) =>
+      request(`/api/v2/brand-profiles/${encodeURIComponent(brand_id)}/notification-settings`, {
+        method: 'PUT',
+        body
+      })
+  );
+
+  register(
+    'cf_test_brand_notification',
+    'Enqueue a test Telegram message to the configured Forum Topic of a brand profile.',
+    {
+      brand_id: z.string().trim().min(1).max(128)
+    },
+    false,
+    ({ brand_id }) =>
+      request(`/api/v2/brand-profiles/${encodeURIComponent(brand_id)}/notification-settings/test`, {
+        method: 'POST',
+        body: {}
+      })
+  );
+
+  register(
     'cf_list_content_flow',
     'List finished video/image assets in ContentFlow Hub ready for publishing (returns content_id, video_id, url_asset, affiliate links, and captions).',
     {
@@ -2217,6 +2574,68 @@ export function createCfStudioServer(rawRequest) {
   );
 
   register(
+    'cf_start_deconstruct',
+    'Start AI deconstruction (download, Gemini video analysis, blueprint extraction) for videos already registered with cf_ingest_viral_video (status "saved" or "failed"). Uses Gemini quota. Max 50 assets per call; already-processed or in-progress assets are skipped. Returns batch_id; track it with cf_get_deconstruct_status.',
+    {
+      asset_ids: z.array(z.string().trim().min(1).max(128)).min(1).max(50)
+    },
+    false,
+    async ({ asset_ids }) => {
+      const ids = [...new Set(asset_ids)];
+      const eligible = [];
+      const skipped = [];
+      const notFound = [];
+
+      for (const id of ids) {
+        const res = await request(`/api/v2/deconstruct/assets/${encodeURIComponent(id)}`);
+        if (res?.success === false) {
+          if (res.status === 404) {
+            notFound.push(id);
+            continue;
+          }
+          return res;
+        }
+        const status = res?.asset?.status || 'unknown';
+        if (status === 'saved' || status === 'failed') eligible.push(id);
+        else skipped.push({ id, status });
+      }
+
+      const warnings = [];
+      const scheduler = await request('/api/v2/deconstruct/scheduler-control');
+      if (scheduler?.success !== false && scheduler?.isSchedulerActive === false) {
+        warnings.push('Deconstruct scheduler is inactive; queued assets will not be processed until it is re-enabled.');
+      }
+
+      if (eligible.length === 0) {
+        return {
+          success: true,
+          batch_id: null,
+          enqueued_count: 0,
+          enqueued_ids: [],
+          skipped,
+          not_found: notFound,
+          warnings,
+          message: 'No asset has status "saved" or "failed"; nothing was queued.'
+        };
+      }
+
+      const started = await request('/api/v2/deconstruct/process', { body: { asset_ids: eligible } });
+      if (started?.success === false) return started;
+
+      return {
+        success: true,
+        batch_id: started.batch_id,
+        enqueued_count: eligible.length,
+        enqueued_ids: eligible,
+        skipped,
+        not_found: notFound,
+        warnings,
+        next_step: 'Track progress with cf_get_deconstruct_status using batch_id.'
+      };
+    }
+  );
+
+  register(
     'cf_list_multiplier_tasks',
     'List Multiplier Lab production tasks (optionally filtered by batch_id) along with video task status and ContentFlow sync state.',
     {
@@ -2229,12 +2648,24 @@ export function createCfStudioServer(rawRequest) {
 
   register(
     'cf_retry_multiplier_task',
-    'Retry a failed Multiplier Lab task back into pending_resolution queue.',
+    'Retry a failed (or stuck in-progress when force=true) Multiplier Lab task. Supports mode ("smart_resume" | "restart_all") or explicit stage ("remaking" | "t2i" | "tts" | "visuals" | "ffmpeg" | "cloud").',
     {
-      task_id: z.string().trim().min(1).max(128)
+      task_id: z.string().trim().min(1).max(128),
+      mode: z.enum(['smart_resume', 'restart_all']).optional(),
+      force: z.boolean().optional(),
+      stage: z.enum(['remaking', 't2i', 'tts', 'visuals', 'ffmpeg', 'cloud']).optional()
     },
     false,
-    ({ task_id }) => request('/api/v2/multiplier', { method: 'PATCH', body: { action: 'retry_task', taskId: task_id } })
+    ({ task_id, mode, force, stage }) => request('/api/v2/multiplier', {
+      method: 'PATCH',
+      body: {
+        action: 'retry_task',
+        taskId: task_id,
+        ...(mode ? { mode } : {}),
+        ...(force !== undefined ? { force } : {}),
+        ...(stage ? { stage } : {})
+      }
+    })
   );
 
   register(
@@ -2567,7 +2998,7 @@ export function createCfStudioServer(rawRequest) {
       const mismatch = await checkExpectedTenant(expected_tenant_id);
       if (mismatch) return mismatch;
 
-      const resolved = await resolveReferenceAssetUploadInput({ image_base64, file_path, photo_url, filename });
+      const resolved = await resolveReferenceAssetUploadInput({ image_base64, file_path, photo_url, filename, isRemoteHttp });
       if (resolved.error) return resolved.error;
 
       const formData = new FormData();

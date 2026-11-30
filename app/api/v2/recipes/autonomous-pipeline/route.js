@@ -82,25 +82,57 @@ export const GET = withTenantContext(async (request, _ctx, user) => {
         let bpSql = `
           SELECT id, source_url, original_caption, viral_pattern_summary, niche, core_problem, core_solution, tags, created_at
           FROM re_deconstructed_assets
+          WHERE tenant_id = $1
+            AND status = 'deconstructed'
         `;
-        const bpParams = [];
+        const bpParams = [tenantId];
         if (bpSearch) {
           bpSql += `
-            WHERE (
-              source_url ILIKE $1 
-              OR id::text ILIKE $1 
-              OR core_problem ILIKE $1 
-              OR core_solution ILIKE $1 
-              OR niche ILIKE $1 
-              OR (tags IS NOT NULL AND tags::text ILIKE $1)
-              OR viral_pattern_summary ILIKE $1
+            AND (
+              source_url ILIKE $2
+              OR id::text ILIKE $2
+              OR core_problem ILIKE $2
+              OR core_solution ILIKE $2
+              OR niche ILIKE $2
+              OR (tags IS NOT NULL AND tags::text ILIKE $2)
+              OR viral_pattern_summary ILIKE $2
             )
           `;
           bpParams.push(`%${bpSearch}%`);
         }
-        bpSql += ` ORDER BY created_at DESC LIMIT 200`;
+        bpSql += ` ORDER BY created_at DESC LIMIT 250`;
         const bpRes = await pgQuery(bpSql, bpParams);
         blueprints = bpRes.rows || [];
+        if (blueprints.length > 0) {
+          try {
+            const bpIds = blueprints.map(b => b.id);
+            const mRes = await pgQuery(
+              `SELECT m.deconstruct_asset_id, m.brand_profile_id, b.brand_name, m.promo_role, m.is_food_safe, COUNT(*)::int AS cnt
+               FROM blueprint_product_matches m
+               LEFT JOIN brand_profiles b ON b.id = m.brand_profile_id AND b.tenant_id = m.tenant_id
+               WHERE m.tenant_id = $1 AND m.deconstruct_asset_id = ANY($2::text[])
+               GROUP BY m.deconstruct_asset_id, m.brand_profile_id, b.brand_name, m.promo_role, m.is_food_safe`,
+              [tenantId, bpIds]
+            );
+            const byBp = new Map();
+            for (const mr of mRes.rows) {
+              if (!byBp.has(mr.deconstruct_asset_id)) byBp.set(mr.deconstruct_asset_id, { is_food_safe: mr.is_food_safe, brands: {} });
+              const bucket = byBp.get(mr.deconstruct_asset_id);
+              const bKey = mr.brand_name || mr.brand_profile_id;
+              if (!bucket.brands[bKey]) bucket.brands[bKey] = { brand_profile_id: mr.brand_profile_id, alat_dapur: 0, bahan_resep: 0 };
+              if (mr.promo_role === 'alat_dapur') bucket.brands[bKey].alat_dapur = mr.cnt;
+              if (mr.promo_role === 'bahan_resep') bucket.brands[bKey].bahan_resep = mr.cnt;
+            }
+            blueprints = blueprints.map(b => {
+              const s = byBp.get(b.id);
+              return {
+                ...b,
+                is_food_safe: s ? s.is_food_safe : !/(skincare|home\s*care)/i.test(b.niche || ''),
+                match_summary: s ? s.brands : {},
+              };
+            });
+          } catch (_) {}
+        }
       } catch (bpErr) {
         console.warn('[Autonomous Pipeline GET] blueprints fetch warning:', bpErr.message);
       }
@@ -221,6 +253,12 @@ export const POST = withTenantContext(async (request, _context, user) => {
       const resolvedMultiplierProductId = body.bridging_mode === 'none'
         ? null
         : (body.product_id || body.productId || null);
+      const resolvedBridgingMode = resolvedMultiplierProductId ? (body.bridging_mode || 'select_existing') : 'none';
+      const resolvedVoProductMention = body.vo_product_mention ?? body.voProductMention ?? (resolvedBridgingMode === 'visual_only_placement' ? 'none' : 'full');
+      const suppressProductAwareAngleByDefault = resolvedBridgingMode === 'visual_only_placement' || resolvedVoProductMention === 'none' || resolvedVoProductMention === 'cta_only';
+      const resolvedProductAwareAngle = body.product_aware_angle !== undefined
+        ? Boolean(body.product_aware_angle)
+        : !suppressProductAwareAngleByDefault;
       result = await executeAutonomousMultiplierPipeline({
         brandId: body.brand_id || body.brandId,
         deconstructAssetId: body.deconstruct_asset_id || body.blueprint_id || body.deconstructAssetId,
@@ -231,8 +269,9 @@ export const POST = withTenantContext(async (request, _context, user) => {
         tenantId,
         overrides: {
           ...(body.visual_identity_preset_id ? { visual_identity_preset_id: body.visual_identity_preset_id } : {}),
-          bridging_mode: resolvedMultiplierProductId ? (body.bridging_mode || 'select_existing') : 'none',
-          product_aware_angle: body.product_aware_angle !== false,
+          bridging_mode: resolvedBridgingMode,
+          vo_product_mention: resolvedVoProductMention,
+          product_aware_angle: resolvedProductAwareAngle,
           enable_motion_text: body.enable_motion_text,
           motion_text_style: body.motion_text_style,
           video_transition: body.video_transition,
@@ -270,8 +309,9 @@ export const POST = withTenantContext(async (request, _context, user) => {
       });
     } else if (pipelineType === 'recipe_labs') {
       const recipeClass = body.recipe_classification || body.recipeClassification || body.category || 'Makanan';
-      const targetLang = body.target_language || body.targetLanguage || 'en_US';
-      const aspectRatio = body.aspect_ratio || body.aspectRatio || '3:4';
+      const targetLang = body.target_language || body.targetLanguage || 'id_ID';
+      const outputStyle = body.output_style || body.outputStyle || 'recipe_infographic';
+      const aspectRatio = body.aspect_ratio || body.aspectRatio || (outputStyle === 'recipe_infographic' ? '4:5' : '3:4');
       result = await executeAutonomousRecipeLabsPipeline({
         brandId: body.brand_id || body.brandId,
         category: recipeClass,
@@ -280,6 +320,16 @@ export const POST = withTenantContext(async (request, _context, user) => {
         topic: body.topic || 'Resep Praktis Pilihan',
         aspectRatio,
         visualStyle: body.visual_style || body.visualStyle || 'Modern Minimalist Nordic Studio',
+        handMode: body.hand_mode || body.handMode || 'objects_only',
+        outputStyle,
+        infographicTemplate: body.infographic_template || body.infographicTemplate || 'infographic_step_grid',
+        infographicTheme: body.infographic_theme || body.infographicTheme || 'warm_cream',
+        recipeSource: body.recipe_source || body.recipeSource || 'ai_generated',
+        curatedRecipeId: body.curated_recipe_id || body.curatedRecipeId || null,
+        librarySelectionMode: body.library_selection_mode || body.librarySelectionMode || 'manual',
+        showBrandWatermark: body.show_brand_watermark !== undefined ? Boolean(body.show_brand_watermark) : true,
+        brandWatermarkText: body.brand_watermark_text || body.brandWatermarkText || null,
+        productId: body.product_id || body.productId || null,
         imagesPerRecipe: Number(body.images_per_recipe || body.imagesPerRecipe || 4),
         selectedLayoutId: body.selected_layout_id || body.selectedLayoutId || '4_editorial_split',
         gridGapSize: Number(body.grid_gap_size !== undefined ? body.grid_gap_size : 12),

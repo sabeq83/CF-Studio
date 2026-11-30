@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
 import { MINIMAX_ENGLISH_VOICES } from '@/lib/voice-constants';
+import { formatWibDateTime, formatWibTime } from '@/lib/date-wib';
 
 const GEMINI_VOICES = [
   { id: 'Kore', name: 'Kore (Female)', avatar: '👩', desc: 'Standard Female (Skincare/Cosmetic)' },
@@ -42,6 +43,9 @@ const MINIMAX_VOICES = [
 export default function OrganicPillarPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [totalCampaigns, setTotalCampaigns] = useState(0);
+  const [hasMoreCampaigns, setHasMoreCampaigns] = useState(false);
   const [creating, setCreating] = useState(false);
   const [submitStatus, setSubmitStatus] = useState('running');
   const [showForm, setShowForm] = useState(false);
@@ -81,6 +85,16 @@ export default function OrganicPillarPage() {
   const [brandProfiles, setBrandProfiles] = useState([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [filterBrandId, setFilterBrandId] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [campaignSearchQuery, setCampaignSearchQuery] = useState('');
+  const [debouncedCampaignSearch, setDebouncedCampaignSearch] = useState('');
+
+  const campaignSentinelRef = useRef(null);
+  const campaignsRef = useRef([]);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const filtersRef = useRef({ brandId: 'all', status: 'all', q: '' });
+  const productsLoadedRef = useRef(false);
 
   // Section 2: Aesthetics & Visual Settings
   const [narrativeMode, setNarrativeMode] = useState('Storytelling');
@@ -137,6 +151,9 @@ export default function OrganicPillarPage() {
   const [visualStylePreset, setVisualStylePreset] = useState('3d_claymation_cozy');
 
   // Section 5: Workflow & Audio Settings
+  const [audioEngineMode, setAudioEngineMode] = useState('minimax_tts');
+  const [noVoAudioBed, setNoVoAudioBed] = useState('native_sfx_ambience');
+  const [onScreenTextMode, setOnScreenTextMode] = useState('short_caption_overlay');
   const [enableTts, setEnableTts] = useState(false);
   const [voiceProvider, setVoiceProvider] = useState('minimax');
   const [voicePersona, setVoicePersona] = useState('Indonesian_SweetGirl');
@@ -267,25 +284,31 @@ export default function OrganicPillarPage() {
     }
 
     // Workflow Settings
-    if (config.workflow) {
-      if (config.workflow.approval_mode === 'none') {
+    if (config.workflow || config.basic_strategy) {
+      const wf = config.workflow || {};
+      const bs = config.basic_strategy || {};
+      const nextAudioMode = wf.audio_engine_mode || bs.audio_engine_mode || (wf.enable_tts === false ? 'native_veo' : 'minimax_tts');
+      setAudioEngineMode(nextAudioMode);
+      setNoVoAudioBed(wf.no_vo_audio_bed || bs.no_vo_audio_bed || 'native_sfx_ambience');
+      setOnScreenTextMode(wf.on_screen_text_mode || bs.on_screen_text_mode || 'short_caption_overlay');
+      if (wf.approval_mode === 'none') {
         setExecutionMode('full_autopilot');
       } else {
         setExecutionMode('manual_review');
       }
-      setEnableTts(Boolean(config.workflow.enable_tts));
-      setEnableGlabs(Boolean(config.workflow.enable_glabs));
-      setEnableFfmpeg(Boolean(config.workflow.enable_ffmpeg));
-      setEnableSocialPost(Boolean(config.workflow.enable_social_post));
-      setUploadMarkdown(config.workflow.upload_markdown !== undefined ? Boolean(config.workflow.upload_markdown) : true);
-      setUploadSpreadsheet(Boolean(config.workflow.upload_spreadsheet));
+      setEnableTts(nextAudioMode === 'minimax_tts' && Boolean(wf.enable_tts));
+      setEnableGlabs(Boolean(wf.enable_glabs));
+      setEnableFfmpeg(Boolean(wf.enable_ffmpeg));
+      setEnableSocialPost(Boolean(wf.enable_social_post));
+      setUploadMarkdown(wf.upload_markdown !== undefined ? Boolean(wf.upload_markdown) : true);
+      setUploadSpreadsheet(Boolean(wf.upload_spreadsheet));
 
-      setFfmpegSyncOption(config.workflow.ffmpeg_sync_option || 'smart_sync');
-      setFfmpegVideoScale(Number(config.workflow.ffmpeg_video_scale ?? 1.0));
-      setFfmpegSfxVolume(Number(config.workflow.ffmpeg_sfx_volume ?? 0.0));
-      setFfmpegBgmVolume(Number(config.workflow.ffmpeg_bgm_volume ?? 0.0));
-      setFacebookPageId(config.workflow.facebook_page_id || '');
-      setFacebookServerUrl(config.workflow.facebook_server_url || '');
+      setFfmpegSyncOption(wf.ffmpeg_sync_option || 'smart_sync');
+      setFfmpegVideoScale(Number(wf.ffmpeg_video_scale ?? 1.0));
+      setFfmpegSfxVolume(Number(wf.ffmpeg_sfx_volume ?? 0.0));
+      setFfmpegBgmVolume(Number(wf.ffmpeg_bgm_volume ?? 0.0));
+      setFacebookPageId(wf.facebook_page_id || '');
+      setFacebookServerUrl(wf.facebook_server_url || '');
     }
   };
 
@@ -351,7 +374,10 @@ export default function OrganicPillarPage() {
       },
       workflow: {
         approval_mode: executionMode === 'full_autopilot' ? 'none' : 'start_frames',
-        enable_tts: Boolean(enableTts),
+        audio_engine_mode: audioEngineMode,
+        no_vo_audio_bed: noVoAudioBed,
+        on_screen_text_mode: onScreenTextMode,
+        enable_tts: audioEngineMode === 'minimax_tts' && Boolean(enableTts),
         enable_glabs: Boolean(enableGlabs),
         enable_ffmpeg: Boolean(enableFfmpeg),
         enable_social_post: Boolean(enableSocialPost),
@@ -393,10 +419,10 @@ export default function OrganicPillarPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!enableTts || !enableGlabs) {
+    if ((audioEngineMode === 'minimax_tts' && !enableTts) || !enableGlabs) {
       setEnableFfmpeg(false);
     }
-  }, [enableTts, enableGlabs]);
+  }, [audioEngineMode, enableTts, enableGlabs]);
 
   useEffect(() => {
     const today = new Date();
@@ -420,12 +446,19 @@ export default function OrganicPillarPage() {
     }
   }, [voiceProvider, targetLanguage]);
 
+  function ensureProductsLoaded() {
+    if (productsLoadedRef.current) return;
+    productsLoadedRef.current = true;
+    fetch('/api/product-agent')
+      .then(r => r.json())
+      .then(d => { if (d.success) setProducts(d.data || []); })
+      .catch(() => { productsLoadedRef.current = false; });
+  }
+
   useEffect(() => {
-    fetchCampaigns();
     fetchSchedulerStatus();
     pollLogs();
     fetch('/api/v2/brand-profiles').then(r => r.json()).then(d => { if (d.success) setBrandProfiles(d.data || []); }).catch(() => {});
-    fetch('/api/product-agent').then(r => r.json()).then(d => { if (d.success) setProducts(d.data || []); }).catch(() => {});
 
     // Fetch user details & presets
     fetch('/api/auth/me')
@@ -458,13 +491,58 @@ export default function OrganicPillarPage() {
       })
       .catch(() => {});
 
-    const interval = setInterval(fetchCampaigns, 10000);
-    logIntervalRef.current = setInterval(pollLogs, 3000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (loadingMoreRef.current) return;
+      fetchCampaigns(true, false);
+    }, 10000);
+    logIntervalRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pollLogs();
+    }, 3000);
     return () => {
       clearInterval(interval);
       clearInterval(logIntervalRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (showForm) {
+      ensureProductsLoaded();
+    }
+  }, [showForm]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCampaignSearch(campaignSearchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [campaignSearchQuery]);
+
+  useEffect(() => {
+    filtersRef.current = {
+      brandId: filterBrandId,
+      status: filterStatus,
+      q: debouncedCampaignSearch
+    };
+    fetchCampaigns(false, false);
+  }, [filterBrandId, filterStatus, debouncedCampaignSearch]);
+
+  useEffect(() => {
+    if (!hasMoreCampaigns) return;
+    const sentinel = campaignSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting) && !loadingMoreRef.current && !loading) {
+          fetchCampaigns(false, true);
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCampaigns, loading, campaigns.length]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -521,16 +599,53 @@ export default function OrganicPillarPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function fetchCampaigns() {
+  const PILLAR_PAGE_SIZE = 20;
+
+  async function fetchCampaigns(isPoll = false, append = false) {
+    if (append && loadingMoreRef.current) return;
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current;
+    if (append) {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+    } else if (!isPoll) {
+      setLoading(true);
+    }
+
     try {
-      const res = await fetch('/api/v2/pillar-campaigns');
+      const activeFilters = filtersRef.current;
+      const offset = append ? campaignsRef.current.length : 0;
+      const limit = isPoll ? Math.max(campaignsRef.current.length, PILLAR_PAGE_SIZE) : PILLAR_PAGE_SIZE;
+      const qs = new URLSearchParams({
+        limit: String(limit),
+        offset: String(offset),
+        brandId: activeFilters.brandId || 'all',
+        status: activeFilters.status || 'all',
+        ...(activeFilters.q ? { q: activeFilters.q } : {})
+      });
+      const res = await fetch(`/api/v2/pillar-campaigns?${qs.toString()}`);
       const data = await res.json();
-      if (data.campaigns) setCampaigns(data.campaigns);
+      if (seq !== requestSeqRef.current) return;
+      if (data.campaigns) {
+        let nextCampaigns = data.campaigns;
+        if (append) {
+          const seen = new Set(campaignsRef.current.map(c => c.id));
+          nextCampaigns = [...campaignsRef.current, ...data.campaigns.filter(c => !seen.has(c.id))];
+        }
+        campaignsRef.current = nextCampaigns;
+        setCampaigns(nextCampaigns);
+        setTotalCampaigns(Number(data.pagination?.total ?? nextCampaigns.length));
+        setHasMoreCampaigns(Boolean(data.pagination?.hasMore));
+      }
       if (data.isSchedulerActive !== undefined) setIsSchedulerActive(data.isSchedulerActive);
     } catch (e) {
       console.error(e);
     } finally {
-      setLoading(false);
+      if (append) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      } else if (!isPoll) {
+        setLoading(false);
+      }
     }
   }
 
@@ -746,7 +861,10 @@ export default function OrganicPillarPage() {
           visual_overrides_json: isVsoActive && visualIdentity.preset_id === 'custom' ? visualIdentity.visual_overrides_json : null,
           visual_identity_preset_id: isVsoActive ? visualIdentity.preset_id : null,
           visual_identity_inline_config: isVsoActive && visualIdentity.preset_id === 'inline' ? visualIdentity.inline_config : null,
-          enable_tts: enableTts,
+          audio_engine_mode: audioEngineMode,
+          no_vo_audio_bed: noVoAudioBed,
+          on_screen_text_mode: onScreenTextMode,
+          enable_tts: audioEngineMode === 'minimax_tts' && enableTts,
           enable_glabs: enableGlabs,
           enable_ffmpeg: enableFfmpeg,
           enable_social_post: enableSocialPost,
@@ -893,7 +1011,10 @@ export default function OrganicPillarPage() {
       formData.append('video_model', videoModel);
       formData.append('clip_duration', String(clipDuration));
       formData.append('words_per_clip', wordsPerClip);
-      formData.append('enable_tts', enableTts ? '1' : '0');
+      formData.append('audio_engine_mode', audioEngineMode);
+      formData.append('no_vo_audio_bed', noVoAudioBed);
+      formData.append('on_screen_text_mode', onScreenTextMode);
+      formData.append('enable_tts', audioEngineMode === 'minimax_tts' && enableTts ? '1' : '0');
       formData.append('enable_glabs', enableGlabs ? '1' : '0');
       formData.append('enable_ffmpeg', enableFfmpeg ? '1' : '0');
       formData.append('enable_social_post', enableSocialPost ? '1' : '0');
@@ -2155,9 +2276,22 @@ export default function OrganicPillarPage() {
                         <label className="form-label" style={{ marginBottom: 10 }}>Tahapan Workflow Aktif</label>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
 
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-interactive)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)' }}>
-                            <span style={{ fontSize: '0.85rem', color: 'var(--text-color)', fontWeight: '500' }}>Enable TTS (Voiceover)</span>
-                            <input type="checkbox" checked={enableTts} onChange={e => setEnableTts(e.target.checked)} style={{ width: 16, height: 16, cursor: 'pointer' }} />
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--surface-interactive)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)' }}>
+                            <span style={{ fontSize: '0.85rem', color: 'var(--text-color)', fontWeight: '600' }}>Mode Audio / VO</span>
+                            <select
+                              className="form-input"
+                              value={audioEngineMode}
+                              onChange={e => {
+                                const nextMode = e.target.value;
+                                setAudioEngineMode(nextMode);
+                                setEnableTts(nextMode === 'minimax_tts');
+                              }}
+                              style={{ fontSize: '0.8rem', padding: '6px 8px' }}
+                            >
+                              <option value="minimax_tts">🎙️ TTS Voiceover (MiniMax/Gemini)</option>
+                              <option value="native_veo">🔊 Native Veo 3.1 Audio</option>
+                              <option value="no_vo">🔇 Tanpa VO (ASMR / Visual)</option>
+                            </select>
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--surface-interactive)', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)' }}>
@@ -2178,8 +2312,29 @@ export default function OrganicPillarPage() {
                         </div>
                       </div>
 
+                      {audioEngineMode === 'no_vo' && (
+                        <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                          <div>
+                            <label className="form-label" style={{ fontSize: '0.78rem' }}>Bed Audio Non-VO</label>
+                            <select className="form-input" value={noVoAudioBed} onChange={e => setNoVoAudioBed(e.target.value)}>
+                              <option value="native_sfx_ambience">SFX &amp; Ambience Ruangan Alami</option>
+                              <option value="bgm_only">Musik BGM Saja</option>
+                              <option value="native_sfx_plus_bgm">SFX Ruangan + BGM</option>
+                              <option value="silent">Senyap Total (Silent)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="form-label" style={{ fontSize: '0.78rem' }}>Teks Layar Cerita</label>
+                            <select className="form-input" value={onScreenTextMode} onChange={e => setOnScreenTextMode(e.target.value)}>
+                              <option value="short_caption_overlay">Aktif — Teks Singkat 3-6 Kata</option>
+                              <option value="off">Nonaktif — Visual Murni</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Audio settings */}
-                      {enableTts && (
+                      {audioEngineMode === 'minimax_tts' && enableTts && (
                         <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 14 }}>
                           <label className="form-label" style={{ fontWeight: 600, color: 'var(--accent-color)' }}>🔊 TTS Audio Engine Settings</label>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 8 }}>
@@ -2365,7 +2520,7 @@ export default function OrganicPillarPage() {
                 ⚙️ Status Skeduler Organic Pillar Campaign
               </h3>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-                Mengontrol antrean video OPC otomatis. {schedulerDetail ? `Node: ${schedulerDetail.node_role} · Worker: ${schedulerDetail.worker_enabled ? 'siap' : 'mati'} · Tick: ${schedulerDetail.last_tick_at ? new Date(schedulerDetail.last_tick_at).toLocaleTimeString('id-ID') : 'belum ada'}` : ''}
+                Mengontrol antrean video OPC otomatis. {schedulerDetail ? `Node: ${schedulerDetail.node_role} · Worker: ${schedulerDetail.worker_enabled ? 'siap' : 'mati'} · Tick: ${schedulerDetail.last_tick_at ? formatWibTime(schedulerDetail.last_tick_at) : 'belum ada'}` : ''}
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -2430,10 +2585,51 @@ export default function OrganicPillarPage() {
             flexWrap: 'wrap',
             gap: 12
           }}>
-            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>🎬 Daftar Kampanye OPC</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔍 FILTER BRAND:</span>
+            <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+              🎬 Daftar Kampanye OPC ({campaigns.length}{totalCampaigns > campaigns.length ? ` / ${totalCampaigns}` : ''})
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+              <input
+                type="search"
+                aria-label="Cari kampanye OPC"
+                placeholder="Cari nama atau ID kampanye..."
+                value={campaignSearchQuery}
+                onChange={e => setCampaignSearchQuery(e.target.value)}
+                style={{
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '0.8rem',
+                  minWidth: '210px',
+                  flex: '1 1 210px',
+                  maxWidth: '300px'
+                }}
+              />
               <select
+                aria-label="Filter Status Kampanye OPC"
+                value={filterStatus}
+                onChange={e => setFilterStatus(e.target.value)}
+                style={{
+                  background: 'var(--surface-interactive)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                  fontWeight: 600
+                }}
+              >
+                <option value="all">Semua Status</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed (Ada Error)</option>
+                <option value="running">Running</option>
+                <option value="paused">Paused</option>
+              </select>
+              <select
+                aria-label="Filter Brand Kampanye OPC"
                 value={filterBrandId}
                 onChange={e => setFilterBrandId(e.target.value)}
                 style={{
@@ -2452,21 +2648,37 @@ export default function OrganicPillarPage() {
                   <option key={bp.id} value={bp.id}>{bp.brand_name}</option>
                 ))}
               </select>
+              {(filterBrandId !== 'all' || filterStatus !== 'all' || campaignSearchQuery) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setFilterBrandId('all');
+                    setFilterStatus('all');
+                    setCampaignSearchQuery('');
+                  }}
+                  style={{ fontSize: '0.75rem', padding: '6px 10px' }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
           </div>
 
           {loading ? (
             <div style={{ color: 'var(--text-muted)', padding: 32, textAlign: 'center' }}>Memuat riwayat kampanye...</div>
-          ) : campaigns.filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId).length === 0 ? (
+          ) : campaigns.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
               <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🌱</div>
-              <p style={{ color: 'var(--text-muted)' }}>Tidak ada kampanye yang cocok dengan filter brand ini.</p>
+              <p style={{ color: 'var(--text-muted)' }}>
+                {filterBrandId !== 'all' || filterStatus !== 'all' || debouncedCampaignSearch
+                  ? 'Tidak ada kampanye yang cocok dengan pencarian atau filter saat ini.'
+                  : 'Belum ada kampanye Pillar.'}
+              </p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {campaigns
-                .filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId)
-                .map(c => {
+              {campaigns.map(c => {
                   const isExpanded = expandedCampaignId === c.id;
                   let statusColor = 'var(--text-muted)';
                   let statusBg = 'var(--surface-interactive)';
@@ -2527,7 +2739,7 @@ export default function OrganicPillarPage() {
                           </div>
                         </div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {new Date(c.created_at).toLocaleString('id-ID')}
+                          {formatWibDateTime(c.created_at)}
                         </div>
                       </div>
 
@@ -2662,6 +2874,23 @@ export default function OrganicPillarPage() {
                     </div>
                   );
                 })}
+              <div ref={campaignSentinelRef} style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                {hasMoreCampaigns ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={loadingMore}
+                    onClick={() => fetchCampaigns(false, true)}
+                    style={{ padding: '8px 16px', fontSize: '0.8rem' }}
+                  >
+                    {loadingMore
+                      ? 'Memuat 20 kampanye berikutnya...'
+                      : `Muat 20 kampanye lagi (menampilkan ${campaigns.length} dari ${totalCampaigns})`}
+                  </button>
+                ) : (
+                  <span>Menampilkan seluruh {campaigns.length} kampanye.</span>
+                )}
+              </div>
             </div>
           )}
 

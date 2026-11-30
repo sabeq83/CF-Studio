@@ -1,5 +1,168 @@
 # Changelog
 
+## V2.73.0 — Product Research v2 & Bridge Ekstensi Chrome (30/11/2026)
+- Tambah halaman /research dan REST API bridge untuk CF_Extension_v2 (Manual Review Pre-Studio & Full Automatic)
+- Tambah layanan Copywriter Gemini bervalidasi ketat dan antrean foto katalog putih G-Labs/Studio dengan polling otomatis
+- Tambah photo dock ringkas, click-to-zoom lightbox, update item di tempat tanpa kedip, serta kartu menu /research
+
+## V2.72.0 — Dashboard Statistik Produksi & Perbaikan Tanggal WIB (29/11/2026)
+- Ganti halaman /dashboard menjadi Statistik Produksi terpadu lintas engine (Pillar, Multiplier, Auto Pipeline, Recipe Labs, RE Campaign) berbasis waktu WIB
+- Tambah API GET /api/v2/dashboard/production-stats (JSON & export CSV) terisolasi tenant dan RBAC brand dengan penyamaran label Mesin Render Visual
+- Tambah parser PostgreSQL OID 1114 di lib/db-pg.js & helper lib/date-wib.js agar timestamp naive Etc/UTC tidak bergeser -7 jam
+- Perbarui tampilan tanggal ke WIB (GMT+7) pada Pillar, Multiplier, Recipe Labs, dan RE Campaign serta perbarui kartu menu dashboard, pillar-campaigns, dan multiplier-lab
+
+## V2.71.1 — Hotfix Infinite Loop Remotion & PG BIGINT Flags (29/11/2026)
+- Simpan path relatif /rendered/ di jalur Remotion & gunakan resolvePublicAssetPath di scheduler dan FFmpeg
+- Gunakan isDbFlagOn/isDbFlagOff untuk flag BIGINT PostgreSQL (enable_glabs, enable_ffmpeg, enable_tts, enable_social_post)
+- Tambahkan await yang terlewat, batasi preset brand_explainer_remotion ke brand_editorial, dan symlink public/rendered di atomic deploy
+
+## V2.71.0 — Pembersihan Detail Kampanye & Infinite Scroll Multiplier / Pillar (29/11/2026)
+- Hapus 4 accordion Info Konfigurasi pada halaman detail Multiplier, RE Campaign, dan Pillar Campaign (serta panel Finishing Pass Override di Pillar)
+- Tambah paginasi server 20 kampanye per muat dengan mode summary agregasi SQL untuk Multiplier dan batch stats untuk Pillar
+- Tambah Infinite Scroll (IntersectionObserver), filter status (Completed/Failed/Running/Paused), dan box pencarian nama/ID kampanye di Multiplier & Pillar
+- Perbarui kartu menu multiplier-lab, pillar-campaigns, dan re-campaigns
+
+## V2.70.1 — Tool MCP Retry Non-Multiplier (cf_retry_pipeline_job) (29/11/2026)
+- Tambah tool MCP cf_retry_pipeline_job dengan auto-routing untuk cst_*/opc_*, ocj_*/opj_*, dan UUID antrean Auto Pipeline
+- Tambah endpoint POST /api/v2/pillar-campaigns/[id]/retry dengan smart_resume, proteksi vo_claim_blocked/vo_quality_blocked/creative_review, serta isolasi tenant pada item trigger
+- Tambah endpoint retry operator job dan pemulihan force RE campaign serta integrasi skill cf-recovery-monitor
+
+## V2.70.0 — Mode Visual Only Placement & Kontrol VO Product Mention di Multiplier (28/11/2026)
+- Tambah bridging_mode visual_only_placement dengan kunci visual & reference_images di seluruh klip dan VO non-komersial
+- Tambah kontrol vo_product_mention (full, cta_only, none) lintas prompt builder, story curve, affiliate CTA, worker, & auto-repair TTS
+- Tambah dukungan pilihan mode & dropdown di Preset Manager, Multiplier Form, API v2, Auto Pipeline, serta MCP cf_create_multiplier_video
+- Perbarui kartu menu presets & multiplier-lab serta tambah unit test regresi
+
+## V2.69.0 — Mode Shared Staggered Start Frame & Fix Approval TTS Gate (28/11/2026)
+- Tambah mode shared_staggered dengan Submit Stagger Gate atomik di PostgreSQL untuk Start Frame berfoto produk (OPC, Review Worker, & Multiplier)
+- Tambah pengaturan Jalur Foto Produk & Jeda Antar-Submit (5-60 detik, default exclusive) di Settings API & UI
+- Perbaiki approval Pillar Campaign agar membersihkan scheduler_pause_at='tts' dan meloloskan item approved ke tahap TTS
+
+## V2.68.0 — Poster Infografis Resep 9 Template Hero Dominan & Recipe Library (28/11/2026)
+- Mode Poster Infografis Resep satu halaman pada Recipe Labs & Auto Pipeline dengan 9 layout Hero dominan ~40% dan mode auto_rotate
+- Dukungan sumber Recipe Library (curated_recipes lock, original_title & state adonan kumulatif, Stage 2 Hero reference lock, plus rasio G-Labs selaras orientasi Hero)
+- Penamaan file poster dinamis (<nama_resep>_<kode_kampanye>.jpg), pemendekan judul otomatis, brand watermark anti-clip, kebijakan foto makro tanpa tangan, & kirim media_type image ke Repliz
+- Hapus checkbox legacy Facebook Page di Auto Pipeline, default kolom topik kosong, & perbarui kartu menu Recipe Labs dan Auto Pipeline
+
+## V2.67.1 — Hotfix Kunci Edit USP Manual & Kategori (27/11/2026)
+- Kunci raw_response.usp_source=manual saat USP diedit via PUT UI/JSON atau usp_approved=true tanpa menimpa penanda lain
+- Jaga kategori lama yang sudah terisi saat USP terkunci selama AI enrichment
+- Perbarui kartu menu Product Database dan tambah unit test regresi
+
+## V2.67.0 — Kunci USP Disetujui & Tautan Brand MCP (27/11/2026)
+- Tambah alat MCP cf_link_product_brand untuk tautan afiliasi per brand tanpa menimpa link global
+- Tambah parameter usp_approved pada cf_add_product untuk mengunci USP yang sudah disetujui pengguna via raw_response.usp_source=manual
+- Perbarui kartu menu Product Database
+
+## V2.66.0 — Halaman Publik Katalog Link Affiliate (/aff) (26/11/2026)
+- Tambah halaman front-end publik /aff tanpa login (mobile-first, 1 kartu 1 brand, thumbnail 64x64, tombol Salin Link Aff)
+- Tambah filter Brand Profile dropdown dan kotak pencarian full-width dengan tema Light/Dark semantic tokens
+- Tambah API publik /api/public/affiliate-catalog dan /api/public/affiliate-catalog/image dengan isolasi tenant dan path traversal guard
+- Arsipkan implementation plan ke catatan-kerja/rencana/
+
+## V2.65.1 — Fix Startup Cache Race pada Cleanup Worker Drive Staging (26/11/2026)
+- Tunggu ensureDbCachesLoaded sebelum tick cleanup awal agar kredensial Google Drive terbaca saat startup
+
+## V2.65.0 — Cleanup Otomatis Berbasis Status & Deduplikasi Drive Staging Repliz (26/11/2026)
+- Pembersihan file staging Drive/R2 berbasis status (published 2j, cancelled 1j, failed/needs_review 3h)
+- Ref-counting lintas sibling job dan perbaikan multi-tenant cleanup worker
+- Deduplikasi upload 1 file per video lintas platform via appProperties.mediaKey
+- Perbarui kartu menu content-flow dan arsipkan rencana
+
+## V2.64.2 — Fix Retry TTS Duplicate PK & FFmpeg 8.x Audio Concat (25/11/2026)
+- Upsert idempoten tts_studio_batches & tts_studio_clips pada lib/db.js agar retry TTS tidak crash PK
+- Reuse klip TTS valid di disk saat retry di handleAudioGeneration untuk hemat kuota
+- Normalisasi concat audio FFmpeg (aresample=44100 + stereo MP3) via concatAudioClipsToFile di Multiplier & Scheduler
+
+## V2.64.1 — Pemulihan Task Macet, Approve Multiplier, & Fix Cluster Health MCP (25/11/2026)
+- Tambah cabang mul_* pada cf_approve_job ke POST /api/v2/multiplier/[id]/approve
+- Tambah parameter opsional force & stage pada cf_retry_multiplier_task via resolveMultiplierStageRetryTarget
+- Tambah status scheduled & needs_review pada cf_list_publishing_jobs
+- Perbaiki serialisasi JSON cf_get_cluster_health agar tidak mengembalikan objek Timeout
+
+## V2.64.0 — Notifikasi Telegram Per Brand (Forum Topic & Digest Multi-Platform) (25/11/2026)
+- Tambah tabel brand_notification_preferences dan studio_notification_outbox untuk rute Telegram per brand berbasis Forum Topic
+- Tambah brand-notification-service dengan fallback token/chat_id tenant, fail-open enqueue, dan agregasi 1 pesan gabungan multi-platform Repliz/tayang
+- Hook notifikasi ke Auto Pipeline, Publishing Worker, dan Content Automations (awaiting_approval) serta pemrosesan outbox di worker 10 detik
+- Tambah REST API, modal Notifikasi Telegram Per Brand dengan editor Bot & Chat ID Tenant di Brand Profiles, serta 3 MCP tools baru
+
+## V2.63.1 — Hotfix Listener Port 7030 Remote MCP di PM2 (25/11/2026)
+- Pastikan apps/mcp/server.mjs mendeteksi pm_exec_path dan symlink realpath saat dijalankan PM2
+- Setel exec_mode fork untuk maknaflow-staging-mcp di ecosystem.macmini.config.cjs agar port 7030 aktif mendengar request
+
+## V2.63.0 — Distribusi MCP Multi-PC dengan Privilege Tenant Terbatas (25/11/2026)
+- Tambah kolom allowed_tenant_ids_json, allowed_tools_json, expires_at, last_used_at, dan notes pada operator_credentials
+- Terapkan validasi tenant allowlist (403 TENANT_FORBIDDEN), scope guard /api/v2/* (403 OPERATOR_SCOPE_FORBIDDEN), dan token expiration
+- Dukung Bearer token per-operator di Remote HTTP /mcp serta blokir file_path dan photo_file_path pada mode remote
+- Tambah API admin dan halaman UI Settings -> Akses MCP & Operator (/settings/mcp-access) khusus superadmin dengan fallback salin clipboard non-HTTPS
+- Perbarui kartu menu mcp-access dan users-tenants
+
+## V2.62.2 — Hotfix Faceless Camera Optics & Crop Lock Multiplier (25/11/2026)
+- Perbaiki mapping opticsFromVI untuk forearms_and_hands dan first_person agar tidak jatuh ke eye-level medium shot
+- Tambah positive Framing Lock & Camera Lock tahan sanitizer pada T2I dan I2V Multiplier dengan guard aman NutriBake & DapurBotani
+
+## V2.62.1 — Hotfix Wardrobe Lock & Audio Muxing Multiplier (25/11/2026)
+- Kunci 1 warna solid deterministik dari wardrobe.palette per baris kampanye Multiplier tanpa membatasi warna antar-video
+- Pertahankan combined_audio_path pada update-creative & polling UI serta pulihkan file audio gabungan dari disk sebelum fallback concat bisu
+
+## V2.62.0 — Pemisahan Jadwal Produksi & Publishing Auto Pipeline (25/11/2026)
+- Tambah kolom publish_date, publish_day_offset, dan last_run_target_date pada auto_pipeline_schedules
+- Perbarui repository, validasi HTTP 400, scheduler runner timezone dinamis, dan run-now H-1
+- Dukung generation_date, publish_date, dan publish_day_offset pada API dan MCP cf_create/update/list_schedules
+- Perbarui UI form, tabel, dan kalender Auto Pipeline untuk jadwal produksi vs tayang terpisah
+
+## V2.61.0 — VI & Preset Shopee 2 Klip Direct Showcase (Unboxing & Try-On) (24/11/2026)
+- Tambah 2 System VI shopee_unboxing_pov_hands dan shopee_tryon_faceless_fit
+- Tambah 2 Operator Preset shopee_2clip_showcase_vo dan shopee_2clip_showcase_no_vo serta opsi UI Direct_Showcase
+- Perbaiki kurva cerita 2 klip, zona intro Klip 1, dan guard bridgeAtClip=1 di dynamic-story-curve, bridge-prompt-zones, dan prompts.js
+- Pertahankan modest_hands_active pada metaphor-policy & start-frame-visual-qc untuk Klip 1 produk
+- Perbarui 5 kartu menu terdampak
+
+## V2.60.0 — Zero-Human Home & Living, Mode Tanpa VO, Smart Resume Multiplier & Guard Polling G-Labs (24/11/2026)
+- Tambah Visual Identity zero_human dan 2 system VI Home & Living lengkap dengan metadata label
+- Tambah mode audio_engine_mode no_vo dan on_screen_text_mode di Auto Pipeline, Multiplier, Pillar, RE, dan Preset
+- Tambah Smart Resume Retry, tracking failed_stage, idempoten T2I, timeout T2I 120s, dan fix filtergraph SFX Multiplier
+- Tambah lib/glabs-poll-guard.js untuk timeout download 15s, batas retry jaringan, dan cegah zombie poll Pillar
+- Perbarui kartu menu terdampak
+
+## V2.59.0 — Konsistensi Foto Produk Bridging Multiplier, Identity Lock T2I & UI Preview (24/11/2026)
+- Hormati active_photo produk via resolver terpusat product-photo-policy dan product-reference-resolver
+- Terapkan kontrak Identity Lock, subject wrapper, expected_reference_sha256s, webhookOverride, dan sanitasi non-bridging pada T2I Multiplier
+- Tambahkan pratinjau foto referensi BridgingProductReferenceCard di Auto Pipeline, Multiplier Form, dan Multiplier Lab
+- Perbaiki zoneOf, safeJsonParse, dan empty-state halaman detail Multiplier Lab
+- Perbarui kartu menu auto-pipeline dan multiplier-lab
+
+## V2.58.1 — Hotfix Tombol 1-Klik Auto Pipeline (Multiplier & All Types) (24/11/2026)
+- Isolasi tenant blueprint Multiplier pada route autonomous-pipeline
+- Feedback validasi inline saat prasyarat form Auto Pipeline belum lengkap
+- Endpoint status polling recipe_labs /api/v2/recipes/autonomous-pipeline/status
+- Perbarui kartu menu auto-pipeline
+
+## V2.58.0 — Blueprint-Product Smart Matcher, promo_role & Autopilot 2+2 (23/11/2026)
+- Tambah klasifikasi promo_role (alat_dapur, bahan_resep, lainnya) dan sinkronisasi otomatis ke matcher
+- Tambah engine indeks blueprint_product_matches serta UI Deconstruct Lab, Multiplier Labs, dan Auto Pipeline
+- Tambah mode jadwal Auto Smart Match 2+2 anti-duplikat dan perluasan tool MCP
+
+## V2.57.13 — Pengaman Auto-Repair VO Kosong & Fallback Key Dinamis Multiplier (23/11/2026)
+- Tambah fallback regex pencocokan key VO dinamis di extractSceneVoText
+- Tambah 1x auto-repair otomatis untuk adegan VO kosong saat remaking sebelum T2I/TTS
+- Tahan task di waiting_approval dengan pesan jelas bila VO masih kosong setelah auto-repair
+
+## V2.57.12 — Hotfix Normalisasi VO Multiplier & Sinkronisasi Simpan (23/11/2026)
+- Normalisasi alias dan typo key VO Gemini (termasuk narrating_transcript) menjadi narration_transcript dan narration
+- Sinkronkan field narration dan narration_transcript saat simpan editan di Multiplier Labs (update-creative)
+- Baca editan narration di worker TTS, filter klaim pre-TTS, Native Veo, dan export Markdown dengan guard error VO kosong
+
+## V2.57.11 — Opsi Campaign Multiplier & Recipe Labs di Preset Manager (23/11/2026)
+- Lengkapi opsi campaign_kinds (multiplier_campaign & recipe_labs) di form Preset Manager saat buat/edit/clone preset
+- Sertakan multiplier_campaign saat Simpan Form sebagai Preset di Multiplier Labs
+- Perbaiki fallback preset key Video Multiplier dan tambahkan petunjuk cepat ke Preset Manager di Auto Pipeline
+
+## V2.57.10 — Alat MCP cf_start_deconstruct (23/11/2026)
+- Alat MCP baru untuk memulai dekonstruksi aset yang sudah diingest
+- Pemeriksaan status sebelum antre
+- Tes paritas MCP
+
 ## V2.57.9 — Finalisasi Layout Mobile Tahap 3: Seluruh 16 Modul Tersisa (21/11/2026)
 - Penguatan CSS Sistemik: Proteksi tabel universal bebas overflow (`display: block`, `max-width: 100%`, `overflow-x: auto`), modal & drawer otomatis bertransformasi menjadi bottom sheet (`.modal-backdrop-responsive`, `border-radius: 20px 20px 0 0`, `max-height: 92dvh`), serta pengamanan input, select, dan textarea (16px font, `max-width: 100%`, `min-width: 0`).
 - Modul Planning: Responsivitas penuh pada Content Planner, Recipe Library, Deconstruct Lab, Preset Manager, Visual Identity Studio v2, Universe Manager, dan Brand Profile Manager. Modal builder dan starter picker terkonversi menjadi bottom sheet.

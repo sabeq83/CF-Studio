@@ -6,12 +6,15 @@ import { captureCanonicalFormData } from '@/lib/campaign-configuration/capture';
 import Sidebar from '../Sidebar';
 import VisualIdentitySelector from '../VisualIdentitySelector';
 import BridgeSegmentsEditor from './BridgeSegmentsEditor';
+import BridgingProductReferenceCard from '../BridgingProductReferenceCard';
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
+import { resolveCampaignProductPhotoPath } from '@/lib/product-photo-policy';
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
 import { GEMINI_VOICES, MINIMAX_VOICES, MINIMAX_ENGLISH_VOICES, getDefaultVoicePersona } from '@/lib/voice-constants';
 import { getDemographicOptions } from '@/lib/demographic-constants';
+import { formatWibDateTime } from '@/lib/date-wib';
 
 function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCancel } = {}) {
   const captureMode = mode === 'capture';
@@ -29,6 +32,9 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [selectedProductIds, setSelectedProductIds] = useState([]);
   const [combinationRows, setCombinationRows] = useState([]);
   const [nicheFilter, setNicheFilter] = useState('');
+  const [bpMatchBrandFilter, setBpMatchBrandFilter] = useState('');
+  const [bpMatchRoleFilter, setBpMatchRoleFilter] = useState('');
+  const [blueprintRecommendations, setBlueprintRecommendations] = useState({ alat_dapur: [], bahan_resep: [], loading: false });
   const [niches, setNiches] = useState([]);
   const [selectedBlueprintForModal, setSelectedBlueprintForModal] = useState(null);
   const [productSearchQuery, setProductSearchQuery] = useState('');
@@ -40,9 +46,11 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [newPresetKey, setNewPresetKey] = useState('');
   const [visualStylePreset, setVisualStylePreset] = useState('3d_claymation_cozy');
 
-  const [tasks, setTasks] = useState([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
+  const [loadingMoreCampaigns, setLoadingMoreCampaigns] = useState(false);
   const [campaigns, setCampaigns] = useState([]);
+  const [totalCampaigns, setTotalCampaigns] = useState(0);
+  const [hasMoreCampaigns, setHasMoreCampaigns] = useState(false);
 
   const [productionMode, setProductionMode] = useState('single');
   const [activeAccordion, setActiveAccordion] = useState(captureMode ? -1 : 0);
@@ -51,6 +59,10 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [toast, setToast] = useState(null);
   const pollingRef = useRef(null);
   const terminalRef = useRef(null);
+  const campaignSentinelRef = useRef(null);
+  const campaignsRef = useRef([]);
+  const loadingMoreRef = useRef(false);
+  const requestSeqRef = useRef(0);
 
   const [showConfigForm, setShowConfigForm] = useState(false);
   const [isSchedulerActive, setIsSchedulerActive] = useState(true);
@@ -63,6 +75,10 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [brandProfiles, setBrandProfiles] = useState([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [filterBrandId, setFilterBrandId] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [campaignSearchQuery, setCampaignSearchQuery] = useState('');
+  const [debouncedCampaignSearch, setDebouncedCampaignSearch] = useState('');
+  const filtersRef = useRef({ brandId: 'all', status: 'all', q: '' });
   const [products, setProducts] = useState([]);
   const [campaignName, setCampaignName] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -124,6 +140,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   };
   const [promotionStyle, setPromotionStyle] = useState('Softselling');
   const [bridgingMode, setBridgingMode] = useState('url_extract');
+  const [voProductMention, setVoProductMention] = useState('full');
   const [manualProductName, setManualProductName] = useState('');
   const [manualProductDesc, setManualProductDesc] = useState('');
   const [manualProductUsp, setManualProductUsp] = useState('');
@@ -131,6 +148,9 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
   const [productFilenameDeclare, setProductFilenameDeclare] = useState('');
   const [visualMode, setVisualMode] = useState('hybrid_lock');
 
+  const [audioEngineMode, setAudioEngineMode] = useState('minimax_tts');
+  const [noVoAudioBed, setNoVoAudioBed] = useState('native_sfx_ambience');
+  const [onScreenTextMode, setOnScreenTextMode] = useState('short_caption_overlay');
   const [enableTts, setEnableTts] = useState(true);
   const [voiceProvider, setVoiceProvider] = useState('minimax');
   const [voicePersona, setVoicePersona] = useState('Indonesian_casual_reporter_vv2');
@@ -229,9 +249,11 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     // Accordion 3: Product Bridging Settings
     if (config.product_bridging) {
       setIsBridgingActive(Boolean(config.product_bridging.is_bridging_active));
+      const nextBridgingMode = config.product_bridging.bridging_mode || 'select_existing';
       if (typeof setBridgingMode === 'function') {
-        setBridgingMode(config.product_bridging.bridging_mode || 'select_existing');
+        setBridgingMode(nextBridgingMode);
       }
+      setVoProductMention(config.product_bridging.vo_product_mention || (nextBridgingMode === 'visual_only_placement' ? 'none' : 'full'));
       const norm = normalizeBridgePayload(config.product_bridging, config.visual_engine, {
         targetClips: config.visual_engine?.target_clips_count || null,
         defaultActive: true
@@ -263,15 +285,21 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     }
 
     // Workflow Settings
-    if (config.workflow) {
-      setEnableTts(Boolean(config.workflow.enable_tts));
-      setEnableGlabs(Boolean(config.workflow.enable_glabs));
-      setEnableFfmpeg(Boolean(config.workflow.enable_ffmpeg));
-      setEnableSocialPost(Boolean(config.workflow.enable_social_post));
-      setFfmpegSyncOption(config.workflow.ffmpeg_sync_option || 'smart_sync');
-      setFfmpegVideoScale(Number(config.workflow.ffmpeg_video_scale ?? 1.0));
-      setFfmpegSfxVolume(Number(config.workflow.ffmpeg_sfx_volume ?? 0.0));
-      setFfmpegBgmVolume(Number(config.workflow.ffmpeg_bgm_volume ?? 0.0));
+    if (config.workflow || config.basic_strategy) {
+      const wf = config.workflow || {};
+      const bs = config.basic_strategy || {};
+      const nextAudioMode = wf.audio_engine_mode || bs.audio_engine_mode || (wf.enable_tts === false ? 'native_veo' : 'minimax_tts');
+      setAudioEngineMode(nextAudioMode);
+      setNoVoAudioBed(wf.no_vo_audio_bed || bs.no_vo_audio_bed || 'native_sfx_ambience');
+      setOnScreenTextMode(wf.on_screen_text_mode || bs.on_screen_text_mode || 'short_caption_overlay');
+      setEnableTts(nextAudioMode === 'minimax_tts' && (wf.enable_tts !== undefined ? Boolean(wf.enable_tts) : true));
+      if (wf.enable_glabs !== undefined) setEnableGlabs(Boolean(wf.enable_glabs));
+      if (wf.enable_ffmpeg !== undefined) setEnableFfmpeg(Boolean(wf.enable_ffmpeg));
+      if (wf.enable_social_post !== undefined) setEnableSocialPost(Boolean(wf.enable_social_post));
+      setFfmpegSyncOption(wf.ffmpeg_sync_option || 'smart_sync');
+      setFfmpegVideoScale(Number(wf.ffmpeg_video_scale ?? 1.0));
+      setFfmpegSfxVolume(Number(wf.ffmpeg_sfx_volume ?? 0.0));
+      setFfmpegBgmVolume(Number(wf.ffmpeg_bgm_volume ?? 0.0));
     }
   };
 
@@ -285,7 +313,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     const presetConfig = {
       schema_version: '2',
       label: newPresetLabel.trim(),
-      campaign_kinds: isBridgingActive ? ['product_campaign'] : ['brand_editorial'],
+      campaign_kinds: isBridgingActive ? ['multiplier_campaign', 'product_campaign'] : ['multiplier_campaign'],
       basic_strategy: {
         narrative_mode: narrativeMode,
         voice_provider: voiceProvider,
@@ -319,6 +347,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       product_bridging: {
         is_bridging_active: Boolean(isBridgingActive),
         bridging_mode: typeof bridgingMode !== 'undefined' ? bridgingMode : 'select_existing',
+        vo_product_mention: voProductMention || (bridgingMode === 'visual_only_placement' ? 'none' : 'full'),
         bridge_at_clip: Number(bridgeSegments[0]?.at_clip ?? bridgeAtClip ?? 3),
         bridge_duration_clips: Number(bridgeSegments[0]?.duration_clips ?? bridgeDurationClips ?? 1),
         bridge_segments: bridgeSegments
@@ -338,7 +367,10 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       },
       workflow: {
         approval_mode: 'storyboard',
-        enable_tts: Boolean(enableTts),
+        audio_engine_mode: audioEngineMode,
+        no_vo_audio_bed: noVoAudioBed,
+        on_screen_text_mode: onScreenTextMode,
+        enable_tts: audioEngineMode === 'minimax_tts' && Boolean(enableTts),
         enable_glabs: Boolean(enableGlabs),
         enable_ffmpeg: Boolean(enableFfmpeg),
         enable_social_post: Boolean(enableSocialPost),
@@ -377,7 +409,6 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
 
   useEffect(() => {
     fetchAssets('', '');
-    if (!captureMode) fetchTasks();
     if (!captureMode) pollLogs();
     fetchNicheKBs();
     fetch('/api/v2/brand-profiles').then(r => r.json()).then(d => { if (d.success) setBrandProfiles(d.data || []); }).catch(() => {});
@@ -386,16 +417,55 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     fetchPresets();
 
     pollingRef.current = captureMode ? null : setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (loadingMoreRef.current) return;
       fetchTasks(true);
-    }, 5000);
+    }, 8000);
 
-    const logInterval = captureMode ? null : setInterval(pollLogs, 3000);
+    const logInterval = captureMode ? null : setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pollLogs();
+    }, 3000);
 
     return () => {
       clearInterval(pollingRef.current);
       clearInterval(logInterval);
     };
   }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedCampaignSearch(campaignSearchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [campaignSearchQuery]);
+
+  useEffect(() => {
+    filtersRef.current = {
+      brandId: filterBrandId,
+      status: filterStatus,
+      q: debouncedCampaignSearch
+    };
+    if (!captureMode) {
+      fetchTasks(false, false);
+    }
+  }, [filterBrandId, filterStatus, debouncedCampaignSearch]);
+
+  useEffect(() => {
+    if (captureMode || !hasMoreCampaigns) return;
+    const sentinel = campaignSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting) && !loadingMoreRef.current && !loadingTasks) {
+          fetchTasks(false, true);
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCampaigns, loadingTasks, campaigns.length]);
 
   useEffect(() => {
     if (terminalRef.current) {
@@ -493,10 +563,18 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     }
   };
 
-  const fetchAssets = async (query = '', niche = '') => {
+  const fetchAssets = async (query = '', niche = '', brandId = bpMatchBrandFilter, promoRole = bpMatchRoleFilter) => {
     setLoadingAssets(true);
     try {
-      const res = await fetch(`/api/v2/deconstruct?assets=true&q=${encodeURIComponent(query)}&niche=${encodeURIComponent(niche)}`);
+      const qs = new URLSearchParams({
+        assets: 'true',
+        q: query,
+        niche,
+        limit: '40',
+        ...(brandId ? { brand_id: brandId } : {}),
+        ...(promoRole ? { promo_role: promoRole } : {}),
+      });
+      const res = await fetch(`/api/v2/deconstruct?${qs.toString()}`);
       const data = await res.json();
       if (data.success) {
         setAssets(data.assets || []);
@@ -507,6 +585,35 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       setLoadingAssets(false);
     }
   };
+
+  useEffect(() => {
+    const bpId = selectedAssetId || selectedBlueprintIds[0] || '';
+    if (!bpId) {
+      setBlueprintRecommendations({ alat_dapur: [], bahan_resep: [], loading: false });
+      return;
+    }
+    let cancelled = false;
+    setBlueprintRecommendations(prev => ({ ...prev, loading: true }));
+    const brandParam = selectedBrandId || bpMatchBrandFilter || '';
+    fetch(`/api/v2/deconstruct/matches?blueprint_id=${encodeURIComponent(bpId)}&brand_id=${encodeURIComponent(brandParam)}`)
+      .then(r => r.json())
+      .then(d => {
+        if (cancelled) return;
+        if (d.success && d.grouped) {
+          setBlueprintRecommendations({
+            alat_dapur: d.grouped.alat_dapur || [],
+            bahan_resep: d.grouped.bahan_resep || [],
+            loading: false,
+          });
+        } else {
+          setBlueprintRecommendations({ alat_dapur: [], bahan_resep: [], loading: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBlueprintRecommendations({ alat_dapur: [], bahan_resep: [], loading: false });
+      });
+    return () => { cancelled = true; };
+  }, [selectedAssetId, selectedBlueprintIds, selectedBrandId, bpMatchBrandFilter]);
 
   const generateCombinationRows = () => {
     let rows = [];
@@ -626,7 +733,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       }
 
       let singleProduct = {};
-      if (bridgingMode === 'select_existing') {
+      if (bridgingMode === 'select_existing' || bridgingMode === 'visual_only_placement') {
         const prod = products.find(p => p.id === targetProductId);
         if (!prod) {
           showToast('Pilih produk dari pustaka terlebih dahulu', 'error');
@@ -731,106 +838,55 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     showToast('Tabel review kombinasi berhasil dibuat!');
   };
 
-  const fetchTasks = async (isPoll = false) => {
-    if (!isPoll) setLoadingTasks(true);
+  const CAMPAIGN_PAGE_SIZE = 20;
+
+  const fetchTasks = async (isPoll = false, append = false) => {
+    if (append && loadingMoreRef.current) return;
+    const seq = append ? requestSeqRef.current : ++requestSeqRef.current;
+    if (append) {
+      loadingMoreRef.current = true;
+      setLoadingMoreCampaigns(true);
+    } else if (!isPoll) {
+      setLoadingTasks(true);
+    }
+
     try {
-      const res = await fetch('/api/v2/multiplier');
+      const activeFilters = filtersRef.current;
+      const offset = append ? campaignsRef.current.length : 0;
+      const limit = isPoll ? Math.max(campaignsRef.current.length, CAMPAIGN_PAGE_SIZE) : CAMPAIGN_PAGE_SIZE;
+      const qs = new URLSearchParams({
+        mode: 'summary',
+        limit: String(limit),
+        offset: String(offset),
+        brandId: activeFilters.brandId || 'all',
+        status: activeFilters.status || 'all',
+        ...(activeFilters.q ? { q: activeFilters.q } : {})
+      });
+      const res = await fetch(`/api/v2/multiplier?${qs.toString()}`);
       const data = await res.json();
+      if (seq !== requestSeqRef.current) return;
       if (data.success) {
-        setTasks(data.tasks || []);
+        const incoming = data.campaigns || [];
+        let nextCampaigns = incoming;
+        if (append) {
+          const seen = new Set(campaignsRef.current.map(c => c.id));
+          nextCampaigns = [...campaignsRef.current, ...incoming.filter(c => !seen.has(c.id))];
+        }
+        campaignsRef.current = nextCampaigns;
+        setCampaigns(nextCampaigns);
+        setTotalCampaigns(Number(data.pagination?.total ?? nextCampaigns.length));
+        setHasMoreCampaigns(Boolean(data.pagination?.hasMore));
         setIsSchedulerActive(data.isSchedulerActive);
-
-        // Group tasks into campaigns (batches)
-        const groups = {};
-        data.tasks.forEach(t => {
-          const bid = t.batch_id || `single_${t.id}`;
-          if (!groups[bid]) {
-            let brandName = '';
-            let bridgingObj = {};
-            let audioObj = {};
-            try {
-              const snap = t.product_snapshot_json ? (typeof t.product_snapshot_json === 'string' ? JSON.parse(t.product_snapshot_json) : t.product_snapshot_json) : null;
-              brandName = snap?.product_name || '';
-            } catch (_) {}
-            try { bridgingObj = typeof t.bridging_config_json === 'string' ? JSON.parse(t.bridging_config_json) : (t.bridging_config_json || {}); } catch(_) {}
-            try { audioObj = typeof t.audio_config_json === 'string' ? JSON.parse(t.audio_config_json) : (t.audio_config_json || {}); } catch(_) {}
-
-            const resolvedCampaignName = t.campaign_name || bridgingObj.campaign_name || audioObj.campaignName || t.yt_title || (t.new_caption ? t.new_caption.slice(0, 50) : `Multiplier Campaign ${bid.slice(-6)}`);
-            const resolvedBrandId = t.brand_profile_id || bridgingObj.brand_profile_id || audioObj.brandProfileId || 'default_tenant';
-            const resolvedBrandName = t.account_name || t.brand_name || bridgingObj.brandName || bridgingObj.account_name || audioObj.accountName || brandName || 'Tanpa Akun';
-
-            groups[bid] = {
-              id: bid,
-              brand_profile_id: resolvedBrandId,
-              brand_name: resolvedBrandName,
-              campaign_name: resolvedCampaignName,
-              created_at: t.created_at,
-              status: t.status,
-              tasks: [],
-              stats: {
-                total: 0, completed: 0, failed: 0, processing: 0, paused: 0, draft: 0,
-                storyboard_done: 0, tts_done: 0, visuals_done: 0
-              }
-            };
-          } else if (t.campaign_name && groups[bid].campaign_name.startsWith('Multiplier Campaign')) {
-            groups[bid].campaign_name = t.campaign_name;
-          } else if (t.yt_title && groups[bid].campaign_name.startsWith('Multiplier Campaign')) {
-            groups[bid].campaign_name = t.yt_title;
-          }
-          groups[bid].tasks.push(t);
-          groups[bid].stats.total++;
-          if (t.status === 'draft') {
-            groups[bid].stats.draft++;
-          } else if (t.status === 'completed') {
-            groups[bid].stats.completed++;
-          } else if (t.status === 'failed') {
-            groups[bid].stats.failed++;
-          } else if (t.status === 'paused') {
-            groups[bid].stats.paused++;
-          } else {
-            groups[bid].stats.processing++;
-          }
-
-          // 1. Progres Riil Storyboard (Naskah & Storyboard selesai dibuat)
-          const hasStoryboard = !!(t.remake_storyboard_json && t.remake_storyboard_json !== '[]') ||
-            ['waiting_approval', 'generating_audio', 'generating_visuals', 'ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasStoryboard) groups[bid].stats.storyboard_done++;
-
-          // 2. Progres Riil TTS Audio (Voiceover selesai di-generate)
-          const hasAudio = !!(t.audio_path || t.final_audio_path) ||
-            ['generating_visuals', 'ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasAudio) groups[bid].stats.tts_done++;
-
-          // 3. Progres Riil Visual (Klip video AI selesai dibuat)
-          const hasVisuals = !!(t.video_paths_json && t.video_paths_json !== '[]') ||
-            ['ffmpeg_muxing', 'completed'].includes(t.status);
-          if (hasVisuals) groups[bid].stats.visuals_done++;
-        });
-
-        // Determine aggregated campaign status
-        const campaignList = Object.values(groups).map(g => {
-          let overallStatus = 'running';
-          if (g.stats.draft === g.stats.total && g.stats.total > 0) {
-            overallStatus = 'draft';
-          } else if (g.stats.completed === g.stats.total && g.stats.total > 0) {
-            overallStatus = 'completed';
-          } else if (g.stats.processing > 0) {
-            overallStatus = 'running';
-          } else if (g.stats.failed > 0) {
-            overallStatus = 'failed';
-          } else if (g.stats.paused > 0) {
-            overallStatus = 'paused';
-          }
-
-          return { ...g, status: overallStatus };
-        });
-
-        setCampaigns(campaignList.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
       }
     } catch (err) {
       console.error(err);
     } finally {
-      if (!isPoll) setLoadingTasks(false);
+      if (append) {
+        loadingMoreRef.current = false;
+        setLoadingMoreCampaigns(false);
+      } else if (!isPoll) {
+        setLoadingTasks(false);
+      }
     }
   };
 
@@ -881,7 +937,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
                           (combinationRows.length > 0 && combinationRows.every(r => r.campaign_type === 'pure_storytelling'));
 
       const dbProduct = targetProductId ? products.find(p => p.id === targetProductId) : null;
-      const dbPhotoUrl = dbProduct ? (dbProduct.cleaned_photo_url || dbProduct.clean_photo_url || dbProduct.raw_photo_url) : null;
+      const dbPhotoUrl = dbProduct ? resolveCampaignProductPhotoPath(dbProduct) : null;
 
       const cleanCampaignName = campaignName.trim() || `[ MULTIPLIER ] - ${accountName ? accountName + ' - ' : ''}${editorialTopic.trim() || 'Kampanye Multiplier'}`;
       const targetInitialStatus = submitMode === 'draft' ? 'draft' : 'pending_resolution';
@@ -940,7 +996,8 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
           isBridgingActive: isPureStory ? false : isBridgingActive,
           targetClipsCount, bridgeAtClip, bridgeDurationClips,
           bridge_segments: isPureStory ? [] : bridgeSegments,
-          promotionStyle, bridgingMode,
+          promotionStyle, bridgingMode, bridging_mode: bridgingMode, voProductMention,
+          vo_product_mention: voProductMention,
           manualProductName: isPureStory ? '' : manualProductName,
           manualProductDesc: isPureStory ? '' : manualProductDesc,
           manualProductUsp: isPureStory ? '' : manualProductUsp,
@@ -954,7 +1011,8 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
           campaignName: cleanCampaignName,
           accountName: accountName || null,
           brandProfileId: selectedBrandId || null,
-          enableTts, voiceProvider, voicePersona, voiceSpeed, voiceVolume, ttsModelQuality,
+          audioEngineMode, noVoAudioBed, onScreenTextMode,
+          enableTts: audioEngineMode === 'minimax_tts' && Boolean(enableTts), voiceProvider, voicePersona, voiceSpeed, voiceVolume, ttsModelQuality,
           enableGlabs, enableFfmpeg, targetLanguage, ffmpegSyncOption, syncMode,
           ffmpegVideoScale, ffmpegSfxVolume, ffmpegBgmVolume, enableSocialPost,
           nextcloudParentFolder, targetDemographic, targetDemographicCustom, aiDirective,
@@ -1073,7 +1131,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     }
   };
 
-  const filteredCampaigns = campaigns.filter(c => filterBrandId === 'all' || c.brand_profile_id === filterBrandId);
+  const filteredCampaigns = campaigns;
 
 
   function validateStudioStep(step) {
@@ -1158,18 +1216,18 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                     📹 Pilih Blueprint Video Target ({workflowMode === 'multi_blueprint_one_product' || workflowMode === 'multi_blueprint_one_angle' ? 'Bisa Pilih Banyak' : 'Pilih Satu'})
                   </label>
 
-                  <div style={{ display: 'flex', gap: 12, marginBottom: 12, marginTop: 8 }}>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12, marginTop: 8 }}>
                     <input
                       type="text"
                       className="form-input"
-                      style={{ fontSize: '0.8rem', flex: 2 }}
+                      style={{ fontSize: '0.8rem', flex: '2 1 220px' }}
                       placeholder="🔍 Cari blueprint berdasarkan URL, niche, tags, resume..."
                       value={assetSearchQuery}
                       onChange={e => setAssetSearchQuery(e.target.value)}
                     />
                     <select
                       className="form-input"
-                      style={{ fontSize: '0.8rem', flex: 1 }}
+                      style={{ fontSize: '0.8rem', flex: '1 1 130px' }}
                       value={nicheFilter}
                       onChange={e => setNicheFilter(e.target.value)}
                     >
@@ -1178,9 +1236,40 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                         <option key={n} value={n}>{n}</option>
                       ))}
                     </select>
+                    <select
+                      aria-label="Filter Brand Fit Blueprint"
+                      className="form-input"
+                      style={{ fontSize: '0.8rem', flex: '1 1 130px' }}
+                      value={bpMatchBrandFilter}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setBpMatchBrandFilter(val);
+                        fetchAssets(assetSearchQuery, nicheFilter, val, bpMatchRoleFilter);
+                      }}
+                    >
+                      <option value="">-- Brand Fit --</option>
+                      {brandProfiles.map(b => (
+                        <option key={b.id} value={b.id}>{b.brand_name}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Filter Jenis Bridging Blueprint"
+                      className="form-input"
+                      style={{ fontSize: '0.8rem', flex: '1 1 130px' }}
+                      value={bpMatchRoleFilter}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setBpMatchRoleFilter(val);
+                        fetchAssets(assetSearchQuery, nicheFilter, bpMatchBrandFilter, val);
+                      }}
+                    >
+                      <option value="">-- Semua Bridging --</option>
+                      <option value="alat_dapur">Alat Dapur</option>
+                      <option value="bahan_resep">Bahan Resep</option>
+                    </select>
                     <button
                       type="button"
-                      onClick={() => fetchAssets(assetSearchQuery, nicheFilter)}
+                      onClick={() => fetchAssets(assetSearchQuery, nicheFilter, bpMatchBrandFilter, bpMatchRoleFilter)}
                       className="btn btn-secondary"
                       style={{ fontSize: '0.8rem', padding: '6px 14px' }}
                     >
@@ -1232,10 +1321,25 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                               boxShadow: isSelected ? "0 0 10px var(--surface-interactive)" : 'none'
                             }}
                           >
-                            <div style={{ display: 'flex', justify: 'space-between', alignItems: 'flex-start' }}>
-                              <span style={{ fontSize: '0.62rem', background: "var(--surface-interactive)", padding: '2px 6px', borderRadius: 4, textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700 }}>
-                                niche: {a.niche || 'General'}
-                              </span>
+                            <div style={{ display: 'flex', justify: 'space-between', alignItems: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.62rem', background: "var(--surface-interactive)", padding: '2px 6px', borderRadius: 4, textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700 }}>
+                                  niche: {a.niche || 'General'}
+                                </span>
+                                {a.is_food_safe === false && (
+                                  <span style={{ fontSize: '0.62rem', background: 'var(--status-danger-soft)', color: 'var(--status-danger)', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
+                                    Non-Pangan
+                                  </span>
+                                )}
+                                {a.match_summary && Object.keys(a.match_summary).length > 0 && (() => {
+                                  const firstEntry = Object.entries(a.match_summary)[0];
+                                  return firstEntry ? (
+                                    <span style={{ fontSize: '0.62rem', background: 'var(--status-info-soft)', color: 'var(--status-info)', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
+                                      {firstEntry[0]}: {firstEntry[1].alat_dapur || 0} Alat · {firstEntry[1].bahan_resep || 0} Bahan
+                                    </span>
+                                  ) : null;
+                                })()}
+                              </div>
                               <div style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid var(--border)', background: isSelected ? 'var(--accent)' : 'transparent', display: 'flex', alignItems: 'center', justify: 'center', fontSize: '0.6rem', color: "var(--text-primary)", fontWeight: 'bold' }}>
                                 {isSelected && '✓'}
                               </div>
@@ -1710,9 +1814,9 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
 
                 {workflowMode === 'multi_blueprint_one_product' ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div style={{ display: 'flex', gap: 16 }}>
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.8rem' }}>
-                        <input type="radio" name="bridgingModeM" value="select_existing" checked={bridgingMode === 'select_existing'} onChange={e => setBridgingMode(e.target.value)} />
+                        <input type="radio" name="bridgingModeM" value="select_existing" checked={bridgingMode === 'select_existing' || bridgingMode === 'visual_only_placement'} onChange={e => setBridgingMode(e.target.value)} />
                         Pilih dari Pustaka
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.8rem' }}>
@@ -1725,8 +1829,59 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                       </label>
                     </div>
 
-                    {bridgingMode === 'select_existing' && (
+                    {(bridgingMode === 'select_existing' || bridgingMode === 'visual_only_placement') && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {(blueprintRecommendations.loading || blueprintRecommendations.alat_dapur.length > 0 || blueprintRecommendations.bahan_resep.length > 0) && (
+                          <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'var(--surface-raised)', border: '1px solid var(--border-strong)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              Direkomendasikan untuk Blueprint Ini
+                            </div>
+                            {blueprintRecommendations.loading ? (
+                              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Memuat rekomendasi produk cocok...</div>
+                            ) : (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                                {[
+                                  { key: 'alat_dapur', label: 'Alat Dapur Cocok', items: blueprintRecommendations.alat_dapur, badgeBg: 'var(--status-info-soft)', badgeColor: 'var(--status-info)' },
+                                  { key: 'bahan_resep', label: 'Bahan Resep Cocok', items: blueprintRecommendations.bahan_resep, badgeBg: 'var(--status-success-soft)', badgeColor: 'var(--status-success)' }
+                                ].map(group => (
+                                  <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: group.badgeColor }}>{group.label} ({group.items.length})</span>
+                                    {group.items.slice(0, 3).map(rec => {
+                                      const activeRec = targetProductId === rec.product_id;
+                                      return (
+                                        <button
+                                          key={rec.id}
+                                          type="button"
+                                          onClick={() => setTargetProductId(rec.product_id)}
+                                          style={{
+                                            textAlign: 'left',
+                                            padding: '6px 8px',
+                                            borderRadius: 'var(--radius-xs)',
+                                            background: activeRec ? 'var(--surface-interactive)' : 'var(--surface)',
+                                            border: `1px solid ${activeRec ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: 6
+                                          }}
+                                        >
+                                          <span style={{ minWidth: 0 }}>
+                                            <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rec.product_name}</span>
+                                            <span style={{ display: 'block', fontSize: '0.67rem', color: 'var(--text-muted)' }}>{rec.match_reason}</span>
+                                          </span>
+                                          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius-xs)', background: group.badgeBg, color: group.badgeColor, flexShrink: 0 }}>
+                                            {rec.match_score}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <div style={{ display: 'flex', gap: 12 }}>
                           <input
                             type="text"
@@ -1815,9 +1970,9 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div style={{ display: 'flex', gap: 16 }}>
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.8rem' }}>
-                        <input type="radio" name="massProductMode" value="select_existing" checked={bridgingMode === 'select_existing'} onChange={e => setBridgingMode(e.target.value)} />
+                        <input type="radio" name="massProductMode" value="select_existing" checked={bridgingMode === 'select_existing' || bridgingMode === 'visual_only_placement'} onChange={e => setBridgingMode(e.target.value)} />
                         Pilih Banyak dari Pustaka
                       </label>
                       <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.8rem' }}>
@@ -1826,8 +1981,59 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                       </label>
                     </div>
 
-                    {bridgingMode === 'select_existing' && (
+                    {(bridgingMode === 'select_existing' || bridgingMode === 'visual_only_placement') && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {(blueprintRecommendations.loading || blueprintRecommendations.alat_dapur.length > 0 || blueprintRecommendations.bahan_resep.length > 0) && (
+                          <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'var(--surface-raised)', border: '1px solid var(--border-strong)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              Direkomendasikan untuk Blueprint Ini
+                            </div>
+                            {blueprintRecommendations.loading ? (
+                              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Memuat rekomendasi produk cocok...</div>
+                            ) : (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                                {[
+                                  { key: 'alat_dapur', label: 'Alat Dapur Cocok', items: blueprintRecommendations.alat_dapur, badgeBg: 'var(--status-info-soft)', badgeColor: 'var(--status-info)' },
+                                  { key: 'bahan_resep', label: 'Bahan Resep Cocok', items: blueprintRecommendations.bahan_resep, badgeBg: 'var(--status-success-soft)', badgeColor: 'var(--status-success)' }
+                                ].map(group => (
+                                  <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: group.badgeColor }}>{group.label} ({group.items.length})</span>
+                                    {group.items.slice(0, 3).map(rec => {
+                                      const activeRec = targetProductId === rec.product_id;
+                                      return (
+                                        <button
+                                          key={rec.id}
+                                          type="button"
+                                          onClick={() => setTargetProductId(rec.product_id)}
+                                          style={{
+                                            textAlign: 'left',
+                                            padding: '6px 8px',
+                                            borderRadius: 'var(--radius-xs)',
+                                            background: activeRec ? 'var(--surface-interactive)' : 'var(--surface)',
+                                            border: `1px solid ${activeRec ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: 6
+                                          }}
+                                        >
+                                          <span style={{ minWidth: 0 }}>
+                                            <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rec.product_name}</span>
+                                            <span style={{ display: 'block', fontSize: '0.67rem', color: 'var(--text-muted)' }}>{rec.match_reason}</span>
+                                          </span>
+                                          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 6px', borderRadius: 'var(--radius-xs)', background: group.badgeBg, color: group.badgeColor, flexShrink: 0 }}>
+                                            {rec.match_score}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <div style={{ display: 'flex', gap: 12 }}>
                           <input
                             type="text"
@@ -2066,12 +2272,51 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                         )}
                       </div>
 
-                      {/* Konfigurasi Voiceover (TTS) */}
+                      {/* Konfigurasi Audio & Voiceover */}
                       <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 14, marginTop: 10, marginBottom: 14 }}>
                         <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--action-primary)', display: 'block', marginBottom: 10 }}>
-                          🎙️ Konfigurasi Voiceover (TTS)
+                          🎙️ Mode Audio &amp; Voiceover
                         </label>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                        <div className="form-group" style={{ marginBottom: 12 }}>
+                          <select
+                            className="form-input"
+                            value={audioEngineMode}
+                            onChange={e => {
+                              const nextMode = e.target.value;
+                              setAudioEngineMode(nextMode);
+                              setEnableTts(nextMode === 'minimax_tts');
+                            }}
+                          >
+                            <option value="minimax_tts">🎙️ Mode 1: TTS Voiceover (MiniMax / Gemini)</option>
+                            <option value="native_veo">🔊 Mode 2: Native Veo 3.1 Audio</option>
+                            <option value="no_vo">🔇 Mode 3: Tanpa VO (ASMR / Visual / Teks Layar)</option>
+                          </select>
+                        </div>
+
+                        {audioEngineMode === 'no_vo' && (
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12, padding: 12, borderRadius: 8, background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)' }}>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Bed Audio Non-VO</label>
+                              <select className="form-input" value={noVoAudioBed} onChange={e => setNoVoAudioBed(e.target.value)}>
+                                <option value="native_sfx_ambience">SFX &amp; Ambience Ruangan Alami</option>
+                                <option value="bgm_only">Musik BGM Saja</option>
+                                <option value="native_sfx_plus_bgm">SFX Ruangan + BGM</option>
+                                <option value="silent">Senyap Total (Silent)</option>
+                              </select>
+                            </div>
+                            <div className="form-group" style={{ marginBottom: 0 }}>
+                              <label className="form-label">Teks Layar Cerita</label>
+                              <select className="form-input" value={onScreenTextMode} onChange={e => setOnScreenTextMode(e.target.value)}>
+                                <option value="short_caption_overlay">Aktif — Teks Singkat 3-6 Kata</option>
+                                <option value="off">Nonaktif — Visual Murni</option>
+                              </select>
+                            </div>
+                          </div>
+                        )}
+
+                        {audioEngineMode === 'minimax_tts' && (
+                          <>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                           <div className="form-group">
                             <label className="form-label">Voice Provider</label>
                             <select
@@ -2115,19 +2360,21 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                               style={{ width: '100%', accentColor: 'var(--action-primary)' }}
                             />
                           </div>
-                          <div className="form-group">
-                            <label className="form-label">Voice Volume ({voiceVolume}x)</label>
-                            <input
-                              type="range"
-                              min="0.0"
-                              max="2.0"
-                              step="0.1"
-                              value={voiceVolume}
-                              onChange={e => setVoiceVolume(parseFloat(e.target.value))}
-                              style={{ width: '100%', accentColor: 'var(--action-primary)' }}
-                            />
+                            <div className="form-group">
+                              <label className="form-label">Voice Volume ({voiceVolume}x)</label>
+                              <input
+                                type="range"
+                                min="0.0"
+                                max="2.0"
+                                step="0.1"
+                                value={voiceVolume}
+                                onChange={e => setVoiceVolume(parseFloat(e.target.value))}
+                                style={{ width: '100%', accentColor: 'var(--action-primary)' }}
+                              />
+                            </div>
                           </div>
-                        </div>
+                          </>
+                        )}
                       </div>
 
                       <div className="form-group">
@@ -2227,6 +2474,7 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                           <option value="Storytelling">Storytelling (Bercerita / Daily-life)</option>
                           <option value="Problem-Solution">Problem-Solution (Masalah & Solusi)</option>
                           <option value="Educational">Educational (Tutorial / Penjelasan Ilmiah)</option>
+                          <option value="Direct_Showcase">Direct Showcase (Shopee 2 Klip — Produk di Klip 1)</option>
                           <option value="Pet-Story-Arc">🐾 Pet Story Arc (7-Beat Cartoon Universe)</option>
                         </select>
                       </div>
@@ -2398,6 +2646,48 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                           </div>
 
                           <div className="form-group">
+                            <label className="form-label" htmlFor="multiplier-bridging-mode">Mode Penempatan & VO (Bridging Mode)</label>
+                            <select
+                              id="multiplier-bridging-mode"
+                              className="form-input"
+                              style={{ cursor: 'pointer', minHeight: 44 }}
+                              value={bridgingMode}
+                              onChange={e => {
+                                const nextMode = e.target.value;
+                                setBridgingMode(nextMode);
+                                if (nextMode === 'visual_only_placement') {
+                                  if (voProductMention === 'full') {
+                                    setVoProductMention('none');
+                                  }
+                                  setBridgeAtClip(1);
+                                  setBridgeDurationClips(0);
+                                  setBridgeSegments([{ at_clip: 1, duration_clips: 0, role: 'intro' }]);
+                                }
+                              }}
+                            >
+                              <option value="select_existing">Standard Bridging (Pustaka Produk)</option>
+                              <option value="visual_only_placement">Visual Only Placement (Produk tampil terus, VO tidak menjual)</option>
+                              <option value="manual_input">Manual Prompt</option>
+                              <option value="url_extract">URL Extract</option>
+                            </select>
+                          </div>
+
+                          <div className="form-group">
+                            <label className="form-label" htmlFor="multiplier-vo-product-mention">VO Product Mention</label>
+                            <select
+                              id="multiplier-vo-product-mention"
+                              className="form-input"
+                              style={{ cursor: 'pointer', minHeight: 44 }}
+                              value={voProductMention}
+                              onChange={e => setVoProductMention(e.target.value)}
+                            >
+                              <option value="full">Full (Produk & USP disebut aktif di VO)</option>
+                              <option value="cta_only">CTA Only (Hanya pointer netral di klip akhir)</option>
+                              <option value="none">None (Pure Story/Resep, VO tidak menyebut produk)</option>
+                            </select>
+                          </div>
+
+                          <div className="form-group">
                             <label className="form-label">Gaya Promosi</label>
                             <select className="form-input" value={promotionStyle} onChange={e => setPromotionStyle(e.target.value)}>
                               <option value="Softselling">Softselling (Halus, Menyatu dengan Konten)</option>
@@ -2408,19 +2698,18 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
 
                           {visualMode === 'hybrid_lock' && (() => {
                             const dbProduct = targetProductId ? products.find(p => p.id === targetProductId) : null;
-                            const dbPhotoUrl = dbProduct ? (dbProduct.cleaned_photo_url || dbProduct.clean_photo_url || dbProduct.raw_photo_url) : null;
+                            const dbPhotoUrl = dbProduct ? resolveCampaignProductPhotoPath(dbProduct) : null;
 
                             return (
                               <div style={{ background: 'var(--overlay-subtle)', padding: 16, borderRadius: 8, border: '1px solid var(--border)' }}>
                                 <h4 style={{ margin: '0 0 10px', fontSize: '0.85rem', fontWeight: 700 }}>📸 Foto Acuan Produk (Optional)</h4>
-                                {dbPhotoUrl ? (
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, background: "var(--surface-interactive)", padding: 10, borderRadius: 6, border: '1px solid var(--border-subtle)' }}>
-                                    <img src={dbPhotoUrl} alt="Db Ref" style={{ width: 50, height: 50, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--border)' }} />
-                                    <div>
-                                      <div style={{ fontSize: '0.78rem', color: 'var(--success)', fontWeight: 600 }}>🔒 Terkunci (Menggunakan Foto Pustaka)</div>
-                                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Produk: {dbProduct.product_name}</div>
-                                    </div>
-                                  </div>
+                                {dbProduct ? (
+                                  <BridgingProductReferenceCard
+                                    product={dbProduct}
+                                    fallbackPath={dbPhotoUrl}
+                                    bridgeSegments={bridgeSegments}
+                                    isBridgingActive={isBridgingActive}
+                                  />
                                 ) : (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                                     <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} id="product-ref-upload-acc" />
@@ -2881,10 +3170,51 @@ return (
           flexWrap: 'wrap',
           gap: 12
         }}>
-          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>🎬 Daftar Kampanye Multiplier ({filteredCampaigns.length})</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔍 FILTER BRAND:</span>
+          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+            🎬 Daftar Kampanye Multiplier ({filteredCampaigns.length}{totalCampaigns > filteredCampaigns.length ? ` / ${totalCampaigns}` : ''})
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+            <input
+              type="search"
+              aria-label="Cari kampanye Multiplier"
+              placeholder="Cari nama atau ID kampanye..."
+              value={campaignSearchQuery}
+              onChange={e => setCampaignSearchQuery(e.target.value)}
+              style={{
+                background: 'var(--input-bg)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                fontSize: '0.8rem',
+                minWidth: '210px',
+                flex: '1 1 210px',
+                maxWidth: '300px'
+              }}
+            />
             <select
+              aria-label="Filter Status Kampanye Multiplier"
+              value={filterStatus}
+              onChange={e => setFilterStatus(e.target.value)}
+              style={{
+                background: 'var(--surface-interactive)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-primary)',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                fontSize: '0.8rem',
+                fontWeight: 600
+              }}
+            >
+              <option value="all">Semua Status</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed (Ada Error)</option>
+              <option value="running">Running</option>
+              <option value="paused">Paused</option>
+            </select>
+            <select
+              aria-label="Filter Brand Kampanye Multiplier"
               value={filterBrandId}
               onChange={e => setFilterBrandId(e.target.value)}
               style={{
@@ -2903,6 +3233,20 @@ return (
                 <option key={bp.id} value={bp.id}>{bp.brand_name}</option>
               ))}
             </select>
+            {(filterBrandId !== 'all' || filterStatus !== 'all' || campaignSearchQuery) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setFilterBrandId('all');
+                  setFilterStatus('all');
+                  setCampaignSearchQuery('');
+                }}
+                style={{ fontSize: '0.75rem', padding: '6px 10px' }}
+              >
+                Reset
+              </button>
+            )}
           </div>
         </div>
 
@@ -2912,7 +3256,11 @@ return (
         ) : filteredCampaigns.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
             <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🎬</div>
-            <p style={{ color: 'var(--text-muted)' }}>Tidak ada kampanye yang cocok dengan filter brand ini.</p>
+            <p style={{ color: 'var(--text-muted)' }}>
+              {filterBrandId !== 'all' || filterStatus !== 'all' || debouncedCampaignSearch
+                ? 'Tidak ada kampanye yang cocok dengan pencarian atau filter saat ini.'
+                : 'Belum ada kampanye Multiplier.'}
+            </p>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -2957,7 +3305,7 @@ return (
                           borderRadius: 4,
                           fontWeight: 700
                         }}>
-                          🧬 1 BLUEPRINT TO 5 MULTI-ANGLES
+                          🧬 1 BLUEPRINT TO {c.stats?.total || 0} MULTI-ANGLES
                         </span>
                         <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', padding: '3px 8px', borderRadius: 8, background: statusBg, color: statusColor, border: `1px solid ${statusBorder}` }}>
                           {c.status}
@@ -2965,7 +3313,7 @@ return (
                       </div>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {new Date(c.created_at).toLocaleString('id-ID')}
+                      {formatWibDateTime(c.created_at)}
                     </div>
                   </div>
 
@@ -3060,6 +3408,23 @@ return (
                 </div>
               );
             })}
+            <div ref={campaignSentinelRef} style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              {hasMoreCampaigns ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={loadingMoreCampaigns}
+                  onClick={() => fetchTasks(false, true)}
+                  style={{ padding: '8px 16px', fontSize: '0.8rem' }}
+                >
+                  {loadingMoreCampaigns
+                    ? 'Memuat 20 kampanye berikutnya...'
+                    : `Muat 20 kampanye lagi (menampilkan ${filteredCampaigns.length} dari ${totalCampaigns})`}
+                </button>
+              ) : (
+                <span>Menampilkan seluruh {filteredCampaigns.length} kampanye.</span>
+              )}
+            </div>
           </div>
         )}
 
@@ -3400,7 +3765,7 @@ return (
 
               <div style={{ padding: 24, overflowY: 'auto' }}>
                 {(() => {
-                  const displayPhotoUrl = selectedProductForModal.cleaned_photo_url || selectedProductForModal.clean_photo_url || selectedProductForModal.raw_photo_url;
+                  const displayPhotoUrl = resolveCampaignProductPhotoPath(selectedProductForModal);
 
                   let uspPoints = [];
                   if (selectedProductForModal.usp_points_json) {
