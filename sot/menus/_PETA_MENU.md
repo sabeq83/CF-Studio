@@ -36,8 +36,10 @@ Sumber daftar menu: `lib/sidebar-nav.js`
 
 | Menu | Alamat | Fungsi singkat | Kartu | Dokumen lengkap |
 |---|---|---|---|---|
-| ContentFlow Hub | `/content-flow` | Staging konten jadi, slot kalender tayang, dan sinkronisasi status | ✅ [kartu](kartu/content-flow.md) | `contentflow-studio.md` |
-| Performa Konten | `/performance` | Analitik performa konten lintas platform (Meta & Repliz), perbandingan pekan & skor | ✅ [kartu](kartu/performance.md) | [rencana](../../catatan-kerja/rencana/analitik_mingguan_implementation_plan.md) |
+| CF Library | `/content-flow` | Pustaka aset konten jadi (video & artikel) siap tayang per brand | ✅ [kartu](kartu/content-flow.md) | `contentflow-studio.md` |
+| CF Scheduling | `/content-flow?view=publishing` | Penjadwalan & antrean tayang konten ke akun media sosial | ✅ [kartu](kartu/content-flow.md) | `contentflow-studio.md` |
+| CF Publishing | `/content-flow?view=analytics` | Statistik jumlah post ter-publish per tanggal WIB, brand, & platform | ✅ [kartu](kartu/content-flow.md) | `contentflow-studio.md` |
+| CF Performance | `/performance` | Analitik performa konten lintas platform (Meta & Repliz), perbandingan pekan & skor | ✅ [kartu](kartu/performance.md) | [rencana](../../catatan-kerja/rencana/analitik_mingguan_implementation_plan.md) |
 | Recipe Exporter | `/recipe-exporter` | Pengemasan dan ekspor resep (aset gambar, teks, video) ke cloud | ✅ [kartu](kartu/recipe-exporter.md) | `recipe-labs.md` |
 
 ## TOOLS — alat bantu

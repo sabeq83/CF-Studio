@@ -1,7 +1,7 @@
-# Kartu Menu: ContentFlow Hub
+# Kartu Menu: CF Library / CF Scheduling / CF Publishing
 
 Terakhir dicek: 30 November 2026 · Versi aplikasi: v2.73.0 (branch `fitur/content-flow-analytics-v2`)
-Alamat: `/content-flow` · Kelompok: PUBLISHING · Kunci izin menu: `content_flow`
+Alamat: `/content-flow` (`CF Library`), `/content-flow?view=publishing` (`CF Scheduling`), `/content-flow?view=analytics` (`CF Publishing`) · Kelompok: PUBLISHING · Kunci izin menu: `content_flow`
 
 ## Fungsi
 Pusat staging dan penjadwalan konten jadi. Semua video dan artikel yang selesai diproduksi masuk ke sini dalam bentuk "slot" sebelum tayang. Pemasar bisa melihat kalender posting, mengatur waktu tayang per akun, dan memantau status tayang (antri, sudah tayang, gagal).

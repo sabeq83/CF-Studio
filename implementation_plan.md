@@ -17,13 +17,14 @@
    - Hapus menu **ContentFlow Hub** (`/content-flow`) beserta sub-menu daftar brand di bawahnya pada `Sidebar.js`.
    - Ganti menjadi **4 menu terpisah** (plus `Recipe Exporter` yang tetap dipertahankan):
      1. **CF Library** → `/content-flow`
-     2. **CF Publishing** → `/content-flow?view=publishing`
-     3. **CF Reporting** → `/content-flow?view=analytics`
+     2. **CF Scheduling** → `/content-flow?view=publishing`
+     3. **CF Publishing** → `/content-flow?view=analytics`
      4. **CF Performance** → `/performance`
    - Perbaiki dua celah teknis:
      - `app/components/Sidebar.js` sebelumnya meng-hardcode daftar href `PUBLISHING` (`['/content-flow', '/recipe-exporter']`) dan hanya mencocokkan `pathname === item.href` (mengabaikan query `?view=publishing` / `?view=analytics`). Hal yang sama juga terjadi di `app/components/MobileNav.js`.
      - `app/content-flow/page.js` sebelumnya hanya membaca `requestedView` via `useState(initialView)` saat mount, sehingga berpindah antar menu sidebar (`/content-flow` ↔ `/content-flow?view=publishing` ↔ `/content-flow?view=analytics`) tidak memperbarui tab aktif tanpa `useEffect` penyinkron `requestedView`.
-3. **Hapus Badge Brand pada `ContentFlowAnalytics` (`CF Reporting`):**
+   - Hapus tombol **Schedule Controller (Admin)**, tombol **Sync Seluruh Aset Kampanye** (`Sync All Campaign Assets`), serta baris tab switcher **Content Library | Publishing Scheduler | Analytics & Reporting** (`div.contentflow-view-tabs` di `app/content-flow/page.js` baris 825–917) karena sudah tidak diperlukan setelah pemisahan 4 menu di sidebar (`CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`).
+3. **Hapus Badge Brand pada `ContentFlowAnalytics` (`CF Publishing`):**
    - Hapus baris pill/badge brand (`<nav className={styles.brandBar}>`) di atas card filter pada `app/content-flow/ContentFlowAnalytics.js` (pilihan brand tetap tersedia rapi di dropdown **Brand**).
    - Hilangkan styling chip/badge kotak pada nama brand (`styles.brandChip`) di tabel **Ringkasan per Brand**, **Ringkasan per Produk**, dan **Modal Detail Post** sehingga nama brand tampil bersih sebagai teks/tautan polos.
 
@@ -31,11 +32,11 @@
 
 ## 2. Execution Task List
 
-- [ ] **Tahap 0 — Persiapan Branch & Gabung `/performance`**: Pada branch `fitur/content-flow-analytics-v2`, merge `fitur/analitik-performa` agar halaman `/performance` + API `/api/v2/analytics/*` kembali tersedia, lalu cek tidak ada konflik sidebar.
-- [ ] **Tahap 1 — Mockup HTML (`public/mockup_sidebar_publishing_cf.html`)**: Buat mockup mandiri (100% semantic CSS tokens Light/Dark Mode, responsif desktop & mobile drawer) yang menampilkan sidebar bagian **PUBLISHING** baru (`CF Library`, `CF Publishing`, `CF Reporting`, `CF Performance`, `Recipe Exporter` — tanpa `ContentFlow Hub`) serta preview halaman **CF Reporting** tanpa badge/pill brand; sajikan di `http://127.0.0.1:4199/mockup_sidebar_publishing_cf.html` untuk review & persetujuan pengguna sebelum edit React.
-- [ ] **Tahap 2 — Update Navigasi Sidebar & Sinkronisasi View (`lib/sidebar-nav.js`, `app/components/Sidebar.js`, `app/components/MobileNav.js`, `app/content-flow/page.js`)**: Ganti menu `ContentFlow Hub` dengan `CF Library`, `CF Publishing`, `CF Reporting`, `CF Performance`; perbaiki deteksi active-state berbasis `pathname + ?view=...` pada desktop & mobile; dan sinkronkan `mainView` terhadap perubahan `searchParams.get('view')`.
-- [ ] **Tahap 3 — Hapus Badge Brand di CF Reporting (`app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/ContentFlowAnalytics.module.css`)**: Hapus baris badge pill brand di atas filter dan hilangkan styling `brandChip` pada tabel/modal.
-- [ ] **Tahap 4 — Verifikasi, Kartu Menu & Deploy Dev (`5020`)**: Jalankan unit test (`PG_SEARCH_PATH=dev`), `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui [content-flow.md](sot/menus/kartu/content-flow.md) & [sot/menus/_PETA_MENU.md](sot/menus/_PETA_MENU.md), commit, push, dan deploy ke Dev (`5020`).
+- [x] **Tahap 0 — Persiapan Branch & Gabung `/performance`**: Pada branch `fitur/content-flow-analytics-v2`, merge `fitur/analitik-performa` agar halaman `/performance` + API `/api/v2/analytics/*` kembali tersedia, lalu cek tidak ada konflik sidebar.
+- [x] **Tahap 1 — Mockup HTML (`public/mockup_sidebar_publishing_cf.html`)**: Buat mockup mandiri (100% semantic CSS tokens Light/Dark Mode, responsif desktop & mobile drawer) yang menampilkan sidebar bagian **PUBLISHING** baru (`CF Library`, `CF Publishing`, `CF Reporting`, `CF Performance`, `Recipe Exporter` — tanpa `ContentFlow Hub`) serta preview halaman **CF Reporting** tanpa badge/pill brand; sajikan di `http://127.0.0.1:4199/mockup_sidebar_publishing_cf.html` untuk review & persetujuan pengguna sebelum edit React.
+- [x] **Tahap 2 — Update Navigasi Sidebar & Sinkronisasi View (`lib/sidebar-nav.js`, `app/components/Sidebar.js`, `app/components/MobileNav.js`, `app/content-flow/page.js`)**: Ganti menu `ContentFlow Hub` dengan `CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`; perbaiki deteksi active-state berbasis `pathname + ?view=...` pada desktop & mobile; sinkronkan `mainView` terhadap perubahan `searchParams.get('view')`; serta **hapus tombol `Schedule Controller (Admin)`, `Sync Seluruh Aset Kampanye`, dan baris tab switcher `div.contentflow-view-tabs`** di `app/content-flow/page.js`.
+- [x] **Tahap 3 — Hapus Badge Brand di CF Publishing (`app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/ContentFlowAnalytics.module.css`)**: Hapus baris badge pill brand di atas filter dan hilangkan styling `brandChip` pada tabel/modal.
+- [x] **Tahap 4 — Verifikasi, Kartu Menu & Deploy Dev (`5020`)**: Jalankan unit test (`PG_SEARCH_PATH=dev`), `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui [content-flow.md](sot/menus/kartu/content-flow.md) & [sot/menus/_PETA_MENU.md](sot/menus/_PETA_MENU.md), commit, push, dan deploy ke Dev (`5020`).
 
 ---
 
@@ -75,8 +76,8 @@ export const PUBLISHING_SECTION_HREFS = [
 ...
   { section: 'PUBLISHING' },
   { label: 'CF Library', href: '/content-flow', icon: '📚' },
-  { label: 'CF Publishing', href: '/content-flow?view=publishing', icon: '⏱️' },
-  { label: 'CF Reporting', href: '/content-flow?view=analytics', icon: '📊' },
+  { label: 'CF Scheduling', href: '/content-flow?view=publishing', icon: '⏱️' },
+  { label: 'CF Publishing', href: '/content-flow?view=analytics', icon: '📊' },
   { label: 'CF Performance', href: '/performance', icon: '📈' },
   { label: 'Recipe Exporter', href: '/recipe-exporter', icon: '📱' },
 ```
@@ -164,7 +165,7 @@ function isNavItemActive(itemHref, pathname, searchParams) {
 
 ### 3.4 `app/content-flow/page.js`
 
-**Code Sebelum (Current/Before)** (baris 107–115):
+**Code Sebelum (Current/Before)** (baris 107–115 & 825–917):
 ```js
   const requestedView = searchParams.get('view');
   const initialView = ['library', 'publishing', 'analytics'].includes(requestedView)
@@ -172,6 +173,21 @@ function isNavItemActive(itemHref, pathname, searchParams) {
     : 'library';
 
   const [mainView, setMainView] = useState(initialView);
+...
+            <div style={{ display: 'flex', gap: '10px' }}>
+              {(!currentUser || currentUser.role === 'admin') && (
+                <button onClick={openAdminScheduleModal} ...>📅 Skedul Controller (Admin)</button>
+              )}
+              <button onClick={handleTriggerRetroSync} ...>🔄 Sync Seluruh Aset Kampanye</button>
+            </div>
+          </div>
+
+          {/* Primary View Switcher: Content Library vs Publishing Scheduler vs Analytics */}
+          <div className="contentflow-view-tabs" style={{ display: 'flex', gap: '10px', marginBottom: '20px', paddingBottom: '14px' }}>
+            <button onClick={() => { handleSwitchView('library'); setSchedulePreloadItem(null); }} ...>▣ Content Library</button>
+            <button onClick={() => handleSwitchView('publishing')} ...>⏱️ Publishing Scheduler</button>
+            <button onClick={() => handleSwitchView('analytics')} ...>⌁ Analytics & Reporting</button>
+          </div>
 ```
 
 **Code Sesudah (Proposed/After):**
@@ -186,6 +202,8 @@ function isNavItemActive(itemHref, pathname, searchParams) {
   useEffect(() => {
     setMainView(resolvedView);
   }, [resolvedView]);
+...
+          {/* Tombol Skedul Controller, Sync Seluruh Aset Kampanye, dan baris contentflow-view-tabs dihapus */}
 ```
 
 ---

@@ -4,64 +4,6 @@
   gap: 20px;
 }
 
-.sectionHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.title {
-  margin: 0;
-  font-size: clamp(1.2rem, 2vw, 1.5rem);
-  font-weight: 800;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
-}
-
-.subtitle {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.brandBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.brandPill {
-  padding: 8px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: var(--transition);
-}
-
-.brandPill:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.brandPillActive {
-  background: var(--surface-interactive);
-  border-color: var(--action-primary);
-  color: var(--action-primary);
-}
-
 .filterCard {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
@@ -389,15 +331,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-.brandChip {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: var(--radius-xs);
-  font-size: 12px;
+.brandLink {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--link);
+  font-size: 13px;
   font-weight: 700;
-  background: var(--surface-interactive);
-  color: var(--action-primary);
-  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.brandLink:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.brandText {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .coverageBadgeHigh {

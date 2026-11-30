@@ -1,6 +1,6 @@
-# Kartu Menu: Performa Konten
+# Kartu Menu: CF Performance
 
-Terakhir dicek: 22 November 2026 &bull; Versi aplikasi: Gelombang 1 (`fitur/analitik-performa`)
+Terakhir dicek: 30 November 2026 &bull; Versi aplikasi: Gelombang 1 (`fitur/content-flow-analytics-v2`)
 Alamat: `/performance` &bull; Kelompok: PUBLISHING &bull; Kunci izin menu: `content_flow`
 
 ## Fungsi

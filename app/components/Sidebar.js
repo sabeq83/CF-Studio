@@ -6,12 +6,18 @@ import { useState, useEffect, Suspense, useMemo } from 'react';
 import ThemeToggle from './ThemeToggle';
 import ContentFlowLogo from './ContentFlowLogo';
 import MobileNav from './MobileNav';
-import { menuKeyMap, navItems, PLANNING_SECTION_HREFS } from '../../lib/sidebar-nav';
+import {
+  menuKeyMap,
+  navItems,
+  PLANNING_SECTION_HREFS,
+  PUBLISHING_SECTION_HREFS,
+  isNavItemActive
+} from '../../lib/sidebar-nav';
 
-function getSectionForPath(pathname, sections) {
+function getSectionForPath(pathname, sections, currentView = null) {
   if (!pathname || pathname === '/' || pathname === '/dashboard') return null;
   for (const sec of sections) {
-    if (sec.items.some(item => pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href)))) {
+    if (sec.items.some(item => isNavItemActive(item.href, pathname, currentView))) {
       return sec.name;
     }
   }
@@ -23,6 +29,7 @@ function SidebarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentAccount = searchParams ? (searchParams.get('account') || 'all') : 'all';
+  const currentView = searchParams ? searchParams.get('view') : null;
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -47,7 +54,7 @@ function SidebarContent() {
   };
 
   const isMenuAllowed = (item) => {
-    if (item.href === '/' || item.href === '/dashboard' || item.href === '/content-flow') return true;
+    if (item.href === '/' || item.href === '/dashboard' || item.href.startsWith('/content-flow')) return true;
     if (!user) return true;
     if (item.superadminOnly) return user.role === 'superadmin';
     if (user.role === 'admin') return true;
@@ -94,19 +101,19 @@ function SidebarContent() {
     return getSectionForPath(pathname, [
       { name: 'PLANNING', items: navItems.filter(i => i.href && PLANNING_SECTION_HREFS.includes(i.href)) },
       { name: 'WORKFLOW', items: navItems.filter(i => i.href && ['/auto-pipeline', '/threads-labs', '/re-campaigns', '/pillar-campaigns', '/recipe-labs', '/multiplier-lab', '/product-bridge-inject'].includes(i.href)) },
-      { name: 'PUBLISHING', items: navItems.filter(i => i.href && ['/content-flow', '/recipe-exporter'].includes(i.href)) },
+      { name: 'PUBLISHING', items: navItems.filter(i => i.href && PUBLISHING_SECTION_HREFS.includes(i.href)) },
       { name: 'TOOLS', items: navItems.filter(i => i.href && ['/video-studio', '/tts-studio'].includes(i.href)) },
       { name: 'SYSTEM', items: navItems.filter(i => i.href && ['/settings', '/settings/users', '/settings/tenants', '/settings/mcp-access'].includes(i.href)) },
-    ]) || 'WORKFLOW';
+    ], currentView) || 'WORKFLOW';
   });
 
   // Auto-expand section containing active pathname when route changes
   useEffect(() => {
-    const activeSec = getSectionForPath(pathname, groupedSections);
+    const activeSec = getSectionForPath(pathname, groupedSections, currentView);
     if (activeSec) {
       setOpenSection(activeSec);
     }
-  }, [pathname, groupedSections]);
+  }, [pathname, groupedSections, currentView]);
 
   const toggleSection = (sectionName) => {
     setOpenSection(prev => prev === sectionName ? null : sectionName);
@@ -215,8 +222,7 @@ function SidebarContent() {
                     );
                   }
 
-                  const isActive = pathname === item.href;
-                  const isContentFlow = item.href === '/content-flow';
+                  const isActive = isNavItemActive(item.href, pathname, currentView);
 
                   return (
                     <div key={item.href}>
@@ -229,63 +235,7 @@ function SidebarContent() {
                           <span className="nav-icon">{item.icon}</span>
                           {item.label}
                         </div>
-                        {isContentFlow && (
-                          <span style={{ fontSize: '10px', opacity: 0.6 }}>▼</span>
-                        )}
                       </Link>
-
-                      {/* Sub-menu Brand Accounts for ContentFlow Hub */}
-                      {isContentFlow && (pathname.startsWith('/content-flow')) && (
-                        <div style={{
-                          paddingLeft: '28px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '4px',
-                          marginTop: '4px',
-                          marginBottom: '8px'
-                        }}>
-                          <Link
-                            href="/content-flow?account=all"
-                            className={`sidebar-brand-subtab ${currentAccount === 'all' ? 'sidebar-brand-subtab-active' : ''}`}
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: currentAccount === 'all' ? 700 : 500,
-                              padding: '5px 10px',
-                              borderRadius: '6px',
-                              textDecoration: 'none',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              transition: 'all 0.2s ease'
-                            }}
-                          >
-                            <span>🌐</span> Semua Akun
-                          </Link>
-                          {userBrandAccounts.map(acc => {
-                            const isSubActive = currentAccount.toLowerCase() === acc.toLowerCase();
-                            return (
-                              <Link
-                                key={acc}
-                                href={`/content-flow?account=${encodeURIComponent(acc)}`}
-                                className={`sidebar-brand-subtab ${isSubActive ? 'sidebar-brand-subtab-active' : ''}`}
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: isSubActive ? 700 : 500,
-                                  padding: '5px 10px',
-                                  borderRadius: '6px',
-                                  textDecoration: 'none',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  transition: 'all 0.2s ease'
-                                }}
-                              >
-                                <span>🏷️</span> @{acc}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -348,6 +298,7 @@ function SidebarContent() {
       user={user}
       groupedSections={groupedSections}
       pathname={pathname}
+      currentView={currentView}
       currentAccount={currentAccount}
       userBrandAccounts={userBrandAccounts}
       handleLogout={handleLogout}

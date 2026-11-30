@@ -306,37 +306,6 @@ export default function ContentFlowAnalytics({ accountQuery = 'all', onAccountCh
 
   return (
     <div className={styles.root}>
-      {/* Section Header */}
-      <div className={styles.sectionHeader}>
-        <div>
-          <h2 className={styles.title}>ContentFlow Hub — Publishing Stats</h2>
-          <p className={styles.subtitle}>
-            Pantau total postingan ter-publish per tanggal WIB, per brand, dan per platform.
-          </p>
-        </div>
-      </div>
-
-      {/* Synchronized Brand Quick-Switch Pills */}
-      <nav className={styles.brandBar} aria-label="Pilih Brand">
-        <button
-          type="button"
-          className={`${styles.brandPill} ${(draftFilters.account || 'all') === 'all' ? styles.brandPillActive : ''}`}
-          onClick={() => handleBrandChange('all')}
-        >
-          Semua Brand
-        </button>
-        {accountsList.map((acc) => (
-          <button
-            key={acc}
-            type="button"
-            className={`${styles.brandPill} ${(draftFilters.account || '').toLowerCase() === acc.toLowerCase() ? styles.brandPillActive : ''}`}
-            onClick={() => handleBrandChange(acc)}
-          >
-            @{acc}
-          </button>
-        ))}
-      </nav>
-
       {/* Filter Card: Dropdown Rentang Waktu + Calendar + Brand + Platform + Dimensi */}
       <form onSubmit={handleApplySubmit} aria-label="Filter Publishing Stats" className={styles.filterCard}>
         <div className={styles.filterTopRow}>
@@ -676,8 +645,7 @@ export default function ContentFlowAnalytics({ accountQuery = 'all', onAccountCh
                           <td>
                             <button
                               type="button"
-                              className={styles.brandChip}
-                              style={{ cursor: 'pointer' }}
+                              className={styles.brandLink}
                               onClick={() => handleBrandChange(b.brand)}
                             >
                               @{b.brand}
@@ -762,7 +730,7 @@ export default function ContentFlowAnalytics({ accountQuery = 'all', onAccountCh
                       {processedProducts.map(p => (
                         <tr key={`${p.brand}_${p.name}`}>
                           <td><strong>{p.name}</strong></td>
-                          <td><span className={styles.brandChip}>@{p.brand}</span></td>
+                          <td><span className={styles.brandText}>@{p.brand}</span></td>
                           <td className={styles.num}><strong>{p.total_posts ?? 0}</strong></td>
                           <td className={styles.num}>{p.total_assets}</td>
                           <td className={styles.num}>{p.tiktok}</td>
@@ -839,7 +807,7 @@ export default function ContentFlowAnalytics({ accountQuery = 'all', onAccountCh
                         <code style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--action-primary)', fontWeight: 700 }}>
                           {item.video_id}
                         </code>
-                        <span className={styles.brandChip}>@{item.brand}</span>
+                        <span className={styles.brandText}>@{item.brand}</span>
                         <span className={styles.badgePublished}>{String(item.platform || '').toUpperCase()} &bull; Published</span>
                         <span className={styles.badgeSource}>{item.source}</span>
                       </div>
