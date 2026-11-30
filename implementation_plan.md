@@ -1,241 +1,135 @@
-# Implementation Plan: Perbaikan Sidebar Bagian Publishing & Hapus Badge Brand di CF Reporting
+# Implementation Plan: Perbaikan & Redesign CF Performance (`/performance`)
 
 **Tanggal:** 30 November 2026  
-**Target Branch Dev:** `fitur/content-flow-analytics-v2` (dengan merge `fitur/analitik-performa` agar `/performance` aktif kembali di Dev `5020`)  
-**Mode Antislop:** `during`  
-**Catatan Rilis Staging:** Mengingat `fitur/analitik-performa` menambahkan tabel `account_metric_daily`, `post_metric_snapshots`, dan kolom `publishing_accounts.insights_*`, kelayakan naik ke Staging (`main`) tetap menunggu hasil uji Dev dan persetujuan pengguna.
+**Target Branch Dev:** `fitur/content-flow-analytics-v2`  
+**Usulan Acuan:** [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](catatan-kerja/usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md)  
+**Mockup Disetujui:** [public/mockup_cf_performance_v2.html](public/mockup_cf_performance_v2.html)  
 
 ---
 
-## 1. Latar Belakang & Temuan
+## Execution Task List
 
-1. **Kenapa Menu Performance Hilang Setelah Deploy Dev?**
-   - Deploy pertama hari ini (`5051cbb1`) memakai branch `fitur/analitik-performa` (berisi `/performance` dan menu sidebar `Performa Konten`).
-   - Deploy kedua (`4e1dc1b4`) memakai branch `fitur/content-flow-analytics-v2` yang dibuat dari `main` (`v2.73.0`), sedangkan `fitur/analitik-performa` belum di-merge ke `main`. Akibatnya halaman `/performance` dan entri sidebar-nya belum ada di `fitur/content-flow-analytics-v2`.
-   - **Solusi:** Merge `fitur/analitik-performa` ke branch kerja sebelum refactor sidebar & deploy ulang ke Dev (`5020`), sehingga keempat menu bagian **PUBLISHING** berjalan lengkap.
-2. **Perbaikan Sidebar Bagian `PUBLISHING`:**
-   - Hapus menu **ContentFlow Hub** (`/content-flow`) beserta sub-menu daftar brand di bawahnya pada `Sidebar.js`.
-   - Ganti menjadi **4 menu terpisah** (plus `Recipe Exporter` yang tetap dipertahankan):
-     1. **CF Library** → `/content-flow`
-     2. **CF Scheduling** → `/content-flow?view=publishing`
-     3. **CF Publishing** → `/content-flow?view=analytics`
-     4. **CF Performance** → `/performance`
-   - Perbaiki dua celah teknis:
-     - `app/components/Sidebar.js` sebelumnya meng-hardcode daftar href `PUBLISHING` (`['/content-flow', '/recipe-exporter']`) dan hanya mencocokkan `pathname === item.href` (mengabaikan query `?view=publishing` / `?view=analytics`). Hal yang sama juga terjadi di `app/components/MobileNav.js`.
-     - `app/content-flow/page.js` sebelumnya hanya membaca `requestedView` via `useState(initialView)` saat mount, sehingga berpindah antar menu sidebar (`/content-flow` ↔ `/content-flow?view=publishing` ↔ `/content-flow?view=analytics`) tidak memperbarui tab aktif tanpa `useEffect` penyinkron `requestedView`.
-   - Hapus tombol **Schedule Controller (Admin)**, tombol **Sync Seluruh Aset Kampanye** (`Sync All Campaign Assets`), serta baris tab switcher **Content Library | Publishing Scheduler | Analytics & Reporting** (`div.contentflow-view-tabs` di `app/content-flow/page.js` baris 825–917) karena sudah tidak diperlukan setelah pemisahan 4 menu di sidebar (`CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`).
-3. **Hapus Badge Brand pada `ContentFlowAnalytics` (`CF Publishing`):**
-   - Hapus baris pill/badge brand (`<nav className={styles.brandBar}>`) di atas card filter pada `app/content-flow/ContentFlowAnalytics.js` (pilihan brand tetap tersedia rapi di dropdown **Brand**).
-   - Hilangkan styling chip/badge kotak pada nama brand (`styles.brandChip`) di tabel **Ringkasan per Brand**, **Ringkasan per Produk**, dan **Modal Detail Post** sehingga nama brand tampil bersih sebagai teks/tautan polos.
+- [x] **Tahap 1 — Mockup HTML (`public/mockup_cf_performance_v2.html`)**: Mockup interaktif dengan 100% semantic tokens (`Light`/`Dark`), tenant switcher, modal Ambil Data tersaring brand, modal jadwal `00:30 WIB`, matriks Per Brand × Per Platform, dan tabel post telah disetujui pengguna.
+- [x] **Tahap 2 — Shared Brand Mapper & Scoping Collector (`lib/analytics-brand-mapper.js`, `lib/metrics-collector.js`)**: Buat helper pemetaan presisi `publishing_accounts` ke `brand_profiles` milik tenant (tanpa substring match kosong/salah cocok) + helper query `getTenantScopedBrands`, lalu perbaiki `collectMetrics()` agar hanya menarik akun milik brand tenant aktif, menyelaraskan `insights_status`, dan memakai `COALESCE(published_at, updated_at, created_at)`.
+- [x] **Tahap 3 — Multi-Tenant Staggered Scheduler (`lib/metrics-scheduler.js`, `lib/campaign-scheduler.js`)**: Pindahkan logic tick analitik ke modul terpisah dengan jadwal default `00:30 WIB` (jendela `00:30–02:00 WIB`), memproses seluruh tenant aktif secara bertahap (maksimal 1 tenant per tick, kunci harian per `tenantId`).
+- [x] **Tahap 4 — Amankan & Lengkapi Endpoint `/api/v2/analytics/*` (`collect`, `schedule`, `health`, `accounts`, `posts`)**: Terapkan `withTenantContext()`, RBAC brand (`assignedBrandIds`/`assignedBrandNames`), filter `brandId` di level SQL sebelum `LIMIT/OFFSET`, agregasi `brandBreakdown` (Brand × Platform), matrix post counts, cooldown manual collect (HTTP 429), dan endpoint pengaturan jadwal `/api/v2/analytics/schedule`.
+- [x] **Tahap 5 — Redesign Halaman `CF Performance` (`app/performance/page.js`, `app/performance/performance.module.css`)**: Coding ulang UI sesuai mockup yang disetujui menggunakan 100% semantic tokens, dropdown brand dinamis sesuai tenant, modal Ambil Data tersaring brand/tenant, strip & modal jadwal `00:30 WIB`, 4 KPI, tab **Per Brand** & **Per Platform**, tabel/kartu post + modal detail post, serta state Loading/Empty/Error.
+- [x] **Tahap 6 — Unit Test, Kartu Menu, Build & Deploy Dev (`5020`)**: Buat unit test mapper & collector/scheduler scoping (`PG_SEARCH_PATH=dev`), jalankan build lokal (`DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`), perbarui `sot/menus/kartu/performance.md`, commit, push, dan deploy ke Dev (`5020`).
 
 ---
 
-## 2. Execution Task List
+## Potongan Kode Sebelum & Sesudah (Before & After)
 
-- [x] **Tahap 0 — Persiapan Branch & Gabung `/performance`**: Pada branch `fitur/content-flow-analytics-v2`, merge `fitur/analitik-performa` agar halaman `/performance` + API `/api/v2/analytics/*` kembali tersedia, lalu cek tidak ada konflik sidebar.
-- [x] **Tahap 1 — Mockup HTML (`public/mockup_sidebar_publishing_cf.html`)**: Buat mockup mandiri (100% semantic CSS tokens Light/Dark Mode, responsif desktop & mobile drawer) yang menampilkan sidebar bagian **PUBLISHING** baru (`CF Library`, `CF Publishing`, `CF Reporting`, `CF Performance`, `Recipe Exporter` — tanpa `ContentFlow Hub`) serta preview halaman **CF Reporting** tanpa badge/pill brand; sajikan di `http://127.0.0.1:4199/mockup_sidebar_publishing_cf.html` untuk review & persetujuan pengguna sebelum edit React.
-- [x] **Tahap 2 — Update Navigasi Sidebar & Sinkronisasi View (`lib/sidebar-nav.js`, `app/components/Sidebar.js`, `app/components/MobileNav.js`, `app/content-flow/page.js`)**: Ganti menu `ContentFlow Hub` dengan `CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`; perbaiki deteksi active-state berbasis `pathname + ?view=...` pada desktop & mobile; sinkronkan `mainView` terhadap perubahan `searchParams.get('view')`; serta **hapus tombol `Schedule Controller (Admin)`, `Sync Seluruh Aset Kampanye`, dan baris tab switcher `div.contentflow-view-tabs`** di `app/content-flow/page.js`.
-- [x] **Tahap 3 — Hapus Badge Brand di CF Publishing (`app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/ContentFlowAnalytics.module.css`)**: Hapus baris badge pill brand di atas filter dan hilangkan styling `brandChip` pada tabel/modal.
-- [x] **Tahap 4 — Verifikasi, Kartu Menu & Deploy Dev (`5020`)**: Jalankan unit test (`PG_SEARCH_PATH=dev`), `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui [content-flow.md](sot/menus/kartu/content-flow.md) & [sot/menus/_PETA_MENU.md](sot/menus/_PETA_MENU.md), commit, push, dan deploy ke Dev (`5020`).
+### 1. `lib/analytics-brand-mapper.js` (File Baru)
+Memisahkan logic pencocokan brand agar tidak tersebar duplikat di `accounts/route.js` & `posts/route.js` dan dipakai juga oleh `collectMetrics()`.
 
----
-
-## 3. Potongan Kode Sebelum & Sesudah (Before & After)
-
-### 3.1 `lib/sidebar-nav.js`
-
-**Code Sebelum (Current/Before)** (baris 1–6 & 66–69):
+**Code Sesudah (Proposed/After):**
 ```js
-export const menuKeyMap = {
-  '/auto-pipeline': 'auto_pipeline',
-  '/threads-labs': 'threads_labs',
-  '/content-flow': 'content_flow',
-...
-  { section: 'PUBLISHING' },
-  { label: 'ContentFlow Hub', href: '/content-flow', icon: '📊' },
-  { label: 'Recipe Exporter', href: '/recipe-exporter', icon: '📱' },
+export function cleanBrandToken(value) { ... }
+export function resolveAccountBrand(account, brands = []) { ... }
+export async function getTenantScopedBrands(tenantId, user = null) { ... }
+export async function getTenantMappedAccounts({ tenantId, brands, brandId = null, platform = null, accountId = null, onlyMapped = true }) { ... }
+```
+
+### 2. `lib/metrics-collector.js`
+
+**Code Sebelum (Current/Before)** (baris 49–88 & 183–209):
+```js
+export async function collectMetrics({ tenantId = 'default_tenant', now = new Date(), dryRun = false, accountId = null } = {}) {
+  ...
+  let accSql = `
+    SELECT id, tenant_id, platform, display_name, facebook_page_id, instagram_user_id,
+           provider, provider_account_id, token_ciphertext, status
+    FROM publishing_accounts
+    WHERE tenant_id = $1 AND status = 'active'
+  `;
+  ...
+  const accRes = await pgQuery(accSql, accParams);
+  const accounts = accRes.rows;
+  ...
+  SET insights_status = 'ok', ... // dan 'unavailable' untuk FB tanpa Meta
+  ...
+  WHERE tenant_id = $1 AND account_id = $2 AND status = 'published' AND created_at >= $3
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-export const menuKeyMap = {
-  '/auto-pipeline': 'auto_pipeline',
-  '/threads-labs': 'threads_labs',
-  '/content-flow': 'content_flow',
-  '/content-flow?view=publishing': 'content_flow',
-  '/content-flow?view=analytics': 'content_flow',
-  '/performance': 'content_flow',
-...
-export const PUBLISHING_SECTION_HREFS = [
-  '/content-flow',
-  '/content-flow?view=publishing',
-  '/content-flow?view=analytics',
-  '/performance',
-  '/recipe-exporter'
-];
-...
-  { section: 'PUBLISHING' },
-  { label: 'CF Library', href: '/content-flow', icon: '📚' },
-  { label: 'CF Scheduling', href: '/content-flow?view=publishing', icon: '⏱️' },
-  { label: 'CF Publishing', href: '/content-flow?view=analytics', icon: '📊' },
-  { label: 'CF Performance', href: '/performance', icon: '📈' },
-  { label: 'Recipe Exporter', href: '/recipe-exporter', icon: '📱' },
-```
-
----
-
-### 3.2 `app/components/Sidebar.js`
-
-**Code Sebelum (Current/Before)** (baris 9, 11–19, 49–55, 97, 218–240):
-```js
-import { menuKeyMap, navItems, PLANNING_SECTION_HREFS } from '../../lib/sidebar-nav';
-
-function getSectionForPath(pathname, sections) {
-  if (!pathname || pathname === '/' || pathname === '/dashboard') return null;
-  for (const sec of sections) {
-    if (sec.items.some(item => pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href)))) {
-      return sec.name;
-    }
-  }
-  return null;
+export async function collectMetrics({
+  tenantId = 'default_tenant',
+  now = new Date(),
+  dryRun = false,
+  accountId = null,
+  brandId = null,
+  allowedAccountIds = null,
+  allowedBrandsOnly = true
+} = {}) {
+  // Saring akun hanya milik brand_profiles pada tenantId (+ filter brandId / allowedAccountIds)
+  // Catat summary.skippedUnmappedCount
+  // insights_status = 'available' | 'permission_missing' | 'unavailable'
+  // publishing_jobs filter memakai COALESCE(published_at, updated_at, created_at) >= $3
 }
-...
-  const isMenuAllowed = (item) => {
-    if (item.href === '/' || item.href === '/dashboard' || item.href === '/content-flow') return true;
-...
-      { name: 'PUBLISHING', items: navItems.filter(i => i.href && ['/content-flow', '/recipe-exporter'].includes(i.href)) },
-...
-                  const isActive = pathname === item.href;
-                  const isContentFlow = item.href === '/content-flow';
-...
-                      {/* Sub-menu Brand Accounts for ContentFlow Hub */}
-                      {isContentFlow && (pathname.startsWith('/content-flow')) && ( ... )}
+```
+
+### 3. `lib/campaign-scheduler.js` & `lib/metrics-scheduler.js`
+
+**Code Sebelum (Current/Before)** (`lib/campaign-scheduler.js` baris 1054–1079):
+```js
+  // --- CONTENT PERFORMANCE ANALYTICS COLLECTOR TICK ---
+  const analyticsCollectorActive = (await getSetting('analytics_collector_active')) === 'true';
+  ...
+  const result = await collectMetrics({ tenantId: 'default_tenant', now: new Date() });
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-import { menuKeyMap, navItems, PLANNING_SECTION_HREFS, PUBLISHING_SECTION_HREFS } from '../../lib/sidebar-nav';
-
-function isNavItemActive(itemHref, pathname, searchParams) {
-  if (!pathname || !itemHref) return false;
-  const [targetPath, targetQuery] = itemHref.split('?');
-  if (!targetQuery) {
-    if (targetPath === '/content-flow') {
-      const view = searchParams?.get('view');
-      return pathname === '/content-flow' && (!view || view === 'library');
-    }
-    return pathname === targetPath || (targetPath !== '/' && pathname.startsWith(`${targetPath}/`));
+  // --- CONTENT PERFORMANCE ANALYTICS COLLECTOR TICK ---
+  try {
+    const { tickAnalyticsCollector } = await import('./metrics-scheduler.js');
+    await tickAnalyticsCollector();
+  } catch (analyticsCollectorErr) {
+    console.error('[Analytics Collector Error]:', analyticsCollectorErr.message);
   }
-  const targetView = new URLSearchParams(targetQuery).get('view');
-  return pathname === targetPath && searchParams?.get('view') === targetView;
+```
+
+### 4. `app/api/v2/analytics/{collect,health,accounts,posts,schedule}/route.js`
+
+**Code Sebelum (Current/Before):**
+```js
+function getTenantId(req) {
+  const user = getCurrentUser(req);
+  if (user && user.tenantId && user.tenantId !== '__none__') return user.tenantId;
+  return process.env.DEFAULT_TENANT_ID || 'default_tenant';
 }
-...
-  const isMenuAllowed = (item) => {
-    if (item.href === '/' || item.href === '/dashboard' || item.href.startsWith('/content-flow')) return true;
-...
-      { name: 'PUBLISHING', items: navItems.filter(i => i.href && PUBLISHING_SECTION_HREFS.includes(i.href)) },
-...
-                  const isActive = isNavItemActive(item.href, pathname, searchParams);
-                  // Hapus sub-menu brand ContentFlow Hub agar daftar PUBLISHING ringkas (4 menu CF + Recipe Exporter).
-```
-
----
-
-### 3.3 `app/components/MobileNav.js`
-
-**Code Sebelum (Current/Before)** (baris 75–85 & 196–205):
-```js
-  const isMenuAllowed = (href) => {
-    if (href === '/' || href === '/dashboard' || href === '/content-flow') return true;
-...
-                    {sec.items.map((item) => {
-                      const isActive = pathname === item.href;
+export async function GET(req) { ... } // tanpa withTenantContext & posts filter brandId setelah LIMIT
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-  const isMenuAllowed = (href) => {
-    if (href === '/' || href === '/dashboard' || href.startsWith('/content-flow')) return true;
-...
-                    {sec.items.map((item) => {
-                      const isActive = isNavItemActive(item.href, pathname, searchParams);
+export const GET = withTenantContext(async (req, _context, user) => {
+  const tenantId = user.tenantId;
+  const brands = await getTenantScopedBrands(tenantId, user);
+  // Pre-filter accountIds berdasarkan brands (+ filter brandId/platform)
+  // Query SQL memakai publishing_account_id = ANY($2::text[]) sebelum LIMIT/OFFSET
+});
 ```
 
----
+### 5. `app/performance/page.js` & `app/performance/performance.module.css`
 
-### 3.4 `app/content-flow/page.js`
-
-**Code Sebelum (Current/Before)** (baris 107–115 & 825–917):
-```js
-  const requestedView = searchParams.get('view');
-  const initialView = ['library', 'publishing', 'analytics'].includes(requestedView)
-    ? requestedView
-    : 'library';
-
-  const [mainView, setMainView] = useState(initialView);
-...
-            <div style={{ display: 'flex', gap: '10px' }}>
-              {(!currentUser || currentUser.role === 'admin') && (
-                <button onClick={openAdminScheduleModal} ...>📅 Skedul Controller (Admin)</button>
-              )}
-              <button onClick={handleTriggerRetroSync} ...>🔄 Sync Seluruh Aset Kampanye</button>
-            </div>
-          </div>
-
-          {/* Primary View Switcher: Content Library vs Publishing Scheduler vs Analytics */}
-          <div className="contentflow-view-tabs" style={{ display: 'flex', gap: '10px', marginBottom: '20px', paddingBottom: '14px' }}>
-            <button onClick={() => { handleSwitchView('library'); setSchedulePreloadItem(null); }} ...>▣ Content Library</button>
-            <button onClick={() => handleSwitchView('publishing')} ...>⏱️ Publishing Scheduler</button>
-            <button onClick={() => handleSwitchView('analytics')} ...>⌁ Analytics & Reporting</button>
-          </div>
-```
-
-**Code Sesudah (Proposed/After):**
-```js
-  const requestedView = searchParams.get('view');
-  const resolvedView = ['library', 'publishing', 'analytics'].includes(requestedView)
-    ? requestedView
-    : 'library';
-
-  const [mainView, setMainView] = useState(resolvedView);
-
-  useEffect(() => {
-    setMainView(resolvedView);
-  }, [resolvedView]);
-...
-          {/* Tombol Skedul Controller, Sync Seluruh Aset Kampanye, dan baris contentflow-view-tabs dihapus */}
-```
-
----
-
-### 3.5 `app/content-flow/ContentFlowAnalytics.js` & `ContentFlowAnalytics.module.css`
-
-**Code Sebelum (Current/Before)** (baris 318–340 & 533, 608, 667):
+**Code Sebelum (Current/Before)** (`app/performance/page.js` baris 204–209 & 404–405):
 ```jsx
-      {/* Synchronized Brand Quick-Switch Pills */}
-      <nav className={styles.brandBar} aria-label="Pilih Brand">
-        <button type="button" className={`${styles.brandPill} ...`}>Semua Brand</button>
-        {accountsList.map((acc) => (
-          <button key={acc} type="button" className={`${styles.brandPill} ...`}>@{acc}</button>
-        ))}
-      </nav>
+<option value="dapurbotani">Dapur Botani</option>
+<option value="nutribake">NutriBake ID</option>
+<option value="habitfolk">HabitFolk</option>
+<option value="siasatsehat">Siasat Sehat</option>
 ...
-      <button type="button" className={styles.brandChip} ...>@{b.brand}</button>
-...
-      <span className={styles.brandChip}>@{p.brand}</span>
-...
-      <span className={styles.brandChip}>@{item.brand}</span>
+background: acc.provider === 'meta' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(236, 72, 153, 0.15)'
 ```
 
 **Code Sesudah (Proposed/After):**
 ```jsx
-      {/* Bar badge brand dihapus; pilihan brand tetap tersedia di dropdown Filter */}
-...
-      <button type="button" className={styles.brandLink} onClick={() => handleBrandChange(b.brand)}>
-        @{b.brand}
-      </button>
-...
-      <span className={styles.brandText}>@{p.brand}</span>
-...
-      <span className={styles.brandText}>@{item.brand}</span>
+// Dropdown Brand dinamis dari accountsData.brands sesuai tenant aktif & RBAC
+// 100% semantic CSS tokens via performance.module.css
+// Strip jadwal pagi + modal pengaturan jadwal (/api/v2/analytics/schedule)
+// Modal konfirmasi Ambil Data tersaring brand tenant + cooldown handling
+// 4 KPI + Matriks Per Brand & Per Platform (klik untuk drill-down) + Tabel/Kartu Post + Detail Modal
 ```

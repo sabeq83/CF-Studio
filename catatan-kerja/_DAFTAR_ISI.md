@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 29 November 2026
+Terakhir diperbarui: 30 November 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md) | Audit & usulan perbaikan CF Performance (`/performance`): scoping pengambilan data per tenant/brand/RBAC, penjadwalan pagi hari (`00:30–01:30 WIB`) anti-lonjakan multi-tenant, dan redesain UI statistik per post, per platform, & per brand |
 | [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md) | Usulan Halaman Statistik Produksi (`/production-stats`) lintas engine & brand, serta analisis akar masalah + perbaikan timezone tanggal GMT+0 ke WIB (`GMT+7`) di Pillar & Multiplier (`pg` OID `1114` + `lib/date-wib.js`) |
 | [USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md](usulan/USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md) | Analisa infinite loop Remotion item `#2479` di Staging (`417` file MP4 / `425 MB`), 5 akar masalah (absolute path vs `public/`, PostgreSQL BIGINT `"0" === 0`, preset/template hardcoded, missing `await`, symlink `public/rendered`), & usulan mitigasi + hotfix |
 | [USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md](usulan/USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md) | Usulan penghapusan 4 accordion Info Konfigurasi di detail Multiplier, RE Campaign, dan Pillar Campaign, serta analisa penyebab lambat & paginasi Infinite Scroll (20 item/muat) di Multiplier & Pillar Campaign |
@@ -140,6 +141,7 @@ Terakhir diperbarui: 29 November 2026
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [sidebar_publishing_dan_badge_brand_arsip_20261130.md](rencana/sidebar_publishing_dan_badge_brand_arsip_20261130.md) | Arsip Implementation Plan: Perbaikan Sidebar Publishing (`CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`) & Hapus Badge Brand |
 | `analitik_mingguan_implementation_plan.md` | Implementation Plan: Analitik Performa Konten via Repliz (Paket Gold) |
 | `kartu_menu_dan_perapian_folder_implementation_plan.md` | Implementation Plan: Kartu Menu & Perapian Folder (v2.50.1, selesai) |
 | `deconstruct_lab_implementation_plan.md` | Implementation Plan — Rekonstruksi Deconstruct Lab |
