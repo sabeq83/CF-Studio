@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 29 November 2026
+Terakhir diperbarui: 30 November 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md) | Audit & usulan perbaikan CF Performance (`/performance`): scoping pengambilan data per tenant/brand/RBAC, penjadwalan pagi hari (`00:30–01:30 WIB`) anti-lonjakan multi-tenant, dan redesain UI statistik per post, per platform, & per brand |
 | [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md) | Usulan Halaman Statistik Produksi (`/production-stats`) lintas engine & brand, serta analisis akar masalah + perbaikan timezone tanggal GMT+0 ke WIB (`GMT+7`) di Pillar & Multiplier (`pg` OID `1114` + `lib/date-wib.js`) |
 | [USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md](usulan/USULAN_PERBAIKAN_INFINITE_LOOP_REMOTION_PILLAR_2479.md) | Analisa infinite loop Remotion item `#2479` di Staging (`417` file MP4 / `425 MB`), 5 akar masalah (absolute path vs `public/`, PostgreSQL BIGINT `"0" === 0`, preset/template hardcoded, missing `await`, symlink `public/rendered`), & usulan mitigasi + hotfix |
 | [USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md](usulan/USULAN_PERBAIKAN_DETAIL_ACCORDION_DAN_PAGINASI_CAMPAIGN.md) | Usulan penghapusan 4 accordion Info Konfigurasi di detail Multiplier, RE Campaign, dan Pillar Campaign, serta analisa penyebab lambat & paginasi Infinite Scroll (20 item/muat) di Multiplier & Pillar Campaign |
@@ -116,6 +117,7 @@ Terakhir diperbarui: 29 November 2026
 | `antigravity_scraper_foto_produk_instructions.md` | Instruksi Antigravity: Perbaikan Scraper Foto Produk (pilih foto produk saja, tanpa orang) |
 | `antigravity_scraper_foto_produk_revisi_01.md` | Revisi 01: Scraper Foto Produk (setelah v2.49.1) + Tinjau & Ganti Foto di UI |
 | `antigravity_uji_insight_2_halaman.md` | Instruksi Antigravity: Uji Insight Facebook 2 Halaman (Hanya Membaca) |
+| `antigravity_uji_insight_instagram.md` | Instruksi Antigravity: Uji Insight Instagram 2 Akun via Meta Graph & Repliz (Hanya Membaca) |
 | `antigravity_video_studio_finishing_render_instructions.md` | Instruksi Antigravity: Render Penuh dengan Finishing Template di Video Studio |
 | `antigravity_video_studio_sumber_kampanye_instructions.md` | Instruksi Antigravity: Sumber Video dari Kampanye Aktif di Video Studio |
 | `antigravity_vo_narasi_instructions.md` | Instruksi Agent: Perbaikan Narasi VO (Kampanye Pilar & Multiplier) |
@@ -139,6 +141,7 @@ Terakhir diperbarui: 29 November 2026
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [sidebar_publishing_dan_badge_brand_arsip_20261130.md](rencana/sidebar_publishing_dan_badge_brand_arsip_20261130.md) | Arsip Implementation Plan: Perbaikan Sidebar Publishing (`CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`) & Hapus Badge Brand |
 | `analitik_mingguan_implementation_plan.md` | Implementation Plan: Analitik Performa Konten via Repliz (Paket Gold) |
 | `kartu_menu_dan_perapian_folder_implementation_plan.md` | Implementation Plan: Kartu Menu & Perapian Folder (v2.50.1, selesai) |
 | `deconstruct_lab_implementation_plan.md` | Implementation Plan — Rekonstruksi Deconstruct Lab |
@@ -161,6 +164,9 @@ Terakhir diperbarui: 29 November 2026
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [LAPORAN_UJI_INSIGHT_FACEBOOK_2_HALAMAN.md](laporan/LAPORAN_UJI_INSIGHT_FACEBOOK_2_HALAMAN.md) | Laporan Uji Insight Facebook 2 Halaman (Hanya Membaca): Dapur Botani & NutriBake ID via App Meta (Graph API v25.0) vs Repliz API |
+| [LAPORAN_UJI_INSIGHT_INSTAGRAM.md](laporan/LAPORAN_UJI_INSIGHT_INSTAGRAM.md) | Laporan Uji Insight Instagram 2 Akun (Hanya Membaca): @dapur_botani & @nutribake_id via App Meta (Graph API v25.0) vs Repliz API |
+| [LAPORAN_UJI_INSIGHT_TIKTOK_YOUTUBE_THREADS.md](laporan/LAPORAN_UJI_INSIGHT_TIKTOK_YOUTUBE_THREADS.md) | Laporan Uji Insight TikTok, YouTube, dan Threads via Repliz API (Hanya Membaca) |
 | `LAPORAN_UJI_CFA_PTGIM.md` | Laporan Uji CFA PT GIM Week 2 — 4 video (Reno/Maya), temuan & rekomendasi go-live (+ lembar kontak `uji_cfa_ptgim_*_20261117.jpg`, termasuk uji ulang Maya) |
 | `LAPORAN_CHARACTER_LOCK_CUSTOM_STORYBOARD.md` | Laporan: Character Lock untuk Custom Storyboard (CFA) v2.50.2 — terbukti di Staging |
 | `LAPORAN_KARTU_MENU_DAN_PERAPIAN_FOLDER.md` | Laporan Pelaksanaan: Kartu Menu & Perapian Folder Proyek |

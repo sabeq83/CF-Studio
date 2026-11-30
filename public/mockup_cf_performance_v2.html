@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup CF Performance v2 (Tenant, Brand, Platform &amp; Post)</title>
+  <style>
+    /* 100% Semantic Design Tokens selaras app/theme.css */
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-backdrop: rgba(2, 6, 14, 0.78);
+
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8b9bb0;
+
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+
+      --link: #67e8f9;
+      --link-hover: #a5f3fc;
+
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --status-neutral: #a78bfa;
+      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.26);
+      --shadow-modal: 0 24px 72px rgba(0, 0, 0, 0.56);
+
+      --platform-facebook: #60a5fa;
+      --platform-instagram: #f472b6;
+      --platform-tiktok: #2dd4bf;
+      --platform-youtube: #f87171;
+      --platform-threads: #cbd5e1;
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e2e9f2;
+      --input-bg: #ffffff;
+      --overlay-backdrop: rgba(15, 23, 42, 0.54);
+
+      --text-primary: #152033;
+      --text-secondary: #3b4b63;
+      --text-muted: #56657a;
+
+      --border-subtle: #d5dee9;
+      --border-strong: #9eb0c4;
+
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+
+      --link: #075ea8;
+      --link-hover: #054780;
+
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #166e3d;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #8f5706;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --status-neutral: #6548bd;
+      --status-neutral-soft: #f0ecfb;
+
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 10px 28px rgba(31, 45, 61, 0.08);
+      --shadow-modal: 0 24px 72px rgba(31, 45, 61, 0.22);
+
+      --platform-facebook: #1769c2;
+      --platform-instagram: #be185d;
+      --platform-tiktok: #0d9488;
+      --platform-youtube: #c81e1e;
+      --platform-threads: #334155;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a[href], button, summary, select, input[type='checkbox'], input[type='radio'], label[for], [role='button'], [role='tab'] {
+      cursor: pointer;
+    }
+
+    button:disabled, select:disabled, input:disabled {
+      cursor: not-allowed;
+      opacity: 0.58;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Mockup Review Toolbar */
+    .mockup-bar {
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .mockup-bar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mockup-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+      border: 1px solid color-mix(in srgb, var(--status-warning) 35%, transparent);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+    }
+
+    .mockup-control-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .mockup-select, .btn-compact {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background var(--transition), border-color var(--transition);
+    }
+
+    .btn-compact {
+      background: var(--surface-interactive);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-compact:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--text-muted);
+    }
+
+    /* Main Container */
+    .page-shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px 28px 64px;
+    }
+
+    /* Header Section */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 22px;
+    }
+
+    .header-copy h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .header-copy p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+      max-width: 68ch;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background var(--transition), transform var(--transition);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--action-primary-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background var(--transition), border-color var(--transition);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-interactive);
+    }
+
+    /* Schedule & Sync Status Strip */
+    .sync-strip {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .sync-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.ok { background: var(--status-success); }
+    .status-dot.paused { background: var(--status-warning); }
+    .status-dot.error { background: var(--status-danger); }
+
+    .sync-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Filter Bar */
+    .filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      margin-bottom: 22px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .filter-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .filter-field select,
+    .filter-field input[type='search'] {
+      min-height: 44px;
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .filter-field select:hover,
+    .filter-field input[type='search']:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* Feedback Banner */
+    .feedback-banner {
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .feedback-banner.visible { display: flex; }
+    .feedback-banner.info {
+      background: var(--status-info-soft);
+      border-color: color-mix(in srgb, var(--status-info) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .feedback-banner.success {
+      background: var(--status-success-soft);
+      border-color: color-mix(in srgb, var(--status-success) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .feedback-banner.warning {
+      background: var(--status-warning-soft);
+      border-color: color-mix(in srgb, var(--status-warning) 40%, transparent);
+      color: var(--text-primary);
+    }
+    .feedback-banner.danger {
+      background: var(--status-danger-soft);
+      border-color: color-mix(in srgb, var(--status-danger) 40%, transparent);
+      color: var(--text-primary);
+    }
+
+    /* Executive KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kpi-card.kpi-featured {
+      background: var(--surface-raised);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-value {
+      font-size: clamp(1.45rem, 2.3vw, 1.9rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .kpi-delta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .delta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-xs);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-badge.up {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    .delta-badge.down {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    .delta-badge.flat {
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+    }
+
+    /* Section Headers */
+    .section-block {
+      margin-bottom: 30px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .section-title-wrap h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-title-wrap p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .segmented-tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .segmented-tab {
+      min-height: 40px;
+      padding: 6px 14px;
+      border: 0;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .segmented-tab[aria-selected='true'] {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    /* Brand Overview List / Matrix */
+    .brand-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: border-color var(--transition);
+    }
+
+    .brand-card.selected {
+      border-color: var(--action-primary);
+    }
+
+    .brand-card-top {
+      padding: 16px 20px;
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-initial {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-weight: 800;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name-col h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .brand-name-col span {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .brand-totals {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .brand-total-item {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .brand-total-item .label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .brand-total-item .val {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1px;
+      background: var(--border-subtle);
+    }
+
+    .platform-cell {
+      background: var(--surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 0;
+      text-align: left;
+      width: 100%;
+      transition: background var(--transition);
+    }
+
+    .platform-cell:hover {
+      background: var(--surface-raised);
+    }
+
+    .platform-cell.active-cell {
+      background: var(--surface-interactive);
+      box-shadow: inset 0 0 0 2px var(--action-primary);
+    }
+
+    .platform-cell-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .platform-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .plat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .plat-dot.facebook { background: var(--platform-facebook); }
+    .plat-dot.instagram { background: var(--platform-instagram); }
+    .plat-dot.tiktok { background: var(--platform-tiktok); }
+    .plat-dot.youtube { background: var(--platform-youtube); }
+    .plat-dot.threads { background: var(--platform-threads); }
+
+    .conn-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius-xs);
+    }
+
+    .conn-pill.ok {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    .conn-pill.warn {
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+    }
+
+    .platform-metrics-mini {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      font-size: 12.5px;
+    }
+
+    .mini-stat {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mini-stat .k {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .mini-stat .v {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    /* Cross-brand Platform Summary Grid */
+    .platform-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .platform-summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Posts Table Card */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .table-toolbar {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--surface-raised);
+    }
+
+    .active-scope-note {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .active-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 920px;
+      font-size: 13.5px;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    thead th.num,
+    tbody td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background var(--transition);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-raised);
+    }
+
+    tbody td {
+      padding: 13px 14px;
+      vertical-align: middle;
+    }
+
+    .post-title-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      text-align: left;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 13.5px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .post-title-btn:hover {
+      color: var(--link);
+      text-decoration: underline;
+    }
+
+    .post-submeta {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-status.menang {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    .badge-status.standar {
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+    }
+
+    .badge-status.lemah {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    .badge-status.immature {
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+    }
+
+    .score-pill {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      display: inline-block;
+    }
+
+    /* Mobile Post Cards (reflowed alternative below 760px) */
+    .mobile-post-list {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .mobile-post-card {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mobile-post-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Account Health Section */
+    .accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .account-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .account-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .account-handle {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .account-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* State Views (Empty, Loading, Error) */
+    .state-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 36px 24px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .state-panel.visible {
+      display: block;
+    }
+
+    .state-panel h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .state-panel p {
+      margin: 0 auto 18px;
+      max-width: 52ch;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .loading-bars {
+      display: grid;
+      gap: 12px;
+      max-width: 680px;
+      margin: 18px auto 0;
+    }
+
+    .loading-bar {
+      height: 18px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-interactive);
+    }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 620px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-modal);
+      padding: 22px 24px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .modal-close-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .modal-close-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .detail-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .detail-box {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+
+    .detail-box .k {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .detail-box .v {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scope-account-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scope-account-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Responsive Breakpoints (Tablet & Mobile) */
+    @media (max-width: 1080px) {
+      .filter-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .page-shell {
+        padding: 18px 16px 48px;
+      }
+      .mockup-bar {
+        padding: 10px 16px;
+      }
+      .filter-panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .brand-total-item {
+        align-items: flex-start;
+      }
+      .table-scroll {
+        display: none;
+      }
+      .mobile-post-list {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .filter-panel {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .detail-list {
+        grid-template-columns: 1fr;
+      }
+      .header-actions {
+        width: 100%;
+      }
+      .header-actions .btn-primary,
+      .header-actions .btn-secondary {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Bilah Kontrol Mockup untuk Review -->
+  <div class="mockup-bar" role="region" aria-label="Kontrol Simulasi Mockup">
+    <div class="mockup-bar-group">
+      <span class="mockup-tag">SIMULASI DATA MOCKUP</span>
+      <label class="mockup-control-label" for="simTenant">
+        Tenant Aktif:
+        <select id="simTenant" class="mockup-select">
+          <option value="makna_studio">PT Makna Kreatif (4 Brand)</option>
+          <option value="garlibee_corp">Garlibee Indonesia (2 Brand)</option>
+          <option value="tenant_kosong">Tenant Baru (Belum Ada Brand)</option>
+        </select>
+      </label>
+      <label class="mockup-control-label" for="simState">
+        State Layar:
+        <select id="simState" class="mockup-select">
+          <option value="normal">Normal (Terisi Data)</option>
+          <option value="loading">Sedang Memuat</option>
+          <option value="empty">Kosong (Belum Ada Data)</option>
+          <option value="error">Gagal Muat API</option>
+        </select>
+      </label>
+    </div>
+    <div class="mockup-bar-group">
+      <button type="button" id="themeToggleBtn" class="btn-compact">
+        <span id="themeToggleText">Mode Terang</span>
+      </button>
+    </div>
+  </div>
+
+  <main class="page-shell">
+    <!-- Header Halaman -->
+    <header class="page-header">
+      <div class="header-copy">
+        <h1 id="pageTitle">CF Performance</h1>
+        <p id="pageSubtitle">Statistik performa konten per brand, per platform, dan per postingan khusus brand milik tenant aktif.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="openScheduleBtn" class="btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 14"></polyline>
+          </svg>
+          <span>Jadwal Pagi: <strong id="headerScheduleTime">00:30 WIB</strong></span>
+        </button>
+        <button type="button" id="openCollectModalBtn" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span id="collectBtnLabel">Ambil Data Brand Tenant</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Strip Jadwal Harian Anti-Lonjakan -->
+    <section class="sync-strip" aria-label="Status Pengambilan Data Otomatis">
+      <div class="sync-meta">
+        <span class="status-indicator">
+          <span id="schedDot" class="status-dot ok" aria-hidden="true"></span>
+          <span id="schedStatusText">Jadwal Otomatis Aktif (00:30 WIB)</span>
+        </span>
+        <span id="schedModeDesc">Antrean bertahap antar-tenant untuk mencegah lonjakan beban server &amp; batas API.</span>
+        <span>Sync terakhir tenant ini: <strong id="lastRunText">30 Nov 2026, 00:34 WIB</strong></span>
+      </div>
+      <div class="sync-right">
+        <span id="cooldownNote" style="font-size:12.5px;color:var(--text-muted);">Siap tarik manual sesuai brand aktif</span>
+      </div>
+    </section>
+
+    <!-- Feedback Banner Interaktif -->
+    <div id="feedbackBanner" class="feedback-banner" role="status" aria-live="polite">
+      <span id="feedbackMessage"></span>
+      <button type="button" id="dismissFeedbackBtn" class="btn-compact" style="min-height:36px;padding:4px 10px;">Tutup</button>
+    </div>
+
+    <!-- Filter Bar Dinamis Sesuai Tenant -->
+    <section class="filter-panel" aria-label="Filter Analitik Konten">
+      <div class="filter-field">
+        <label for="filterBrand">Brand Tenant</label>
+        <select id="filterBrand"></select>
+      </div>
+      <div class="filter-field">
+        <label for="filterPlatform">Platform</label>
+        <select id="filterPlatform">
+          <option value="all">Semua Platform</option>
+          <option value="facebook">Facebook</option>
+          <option value="instagram">Instagram</option>
+          <option value="tiktok">TikTok</option>
+          <option value="youtube">YouTube</option>
+          <option value="threads">Threads</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterRange">Rentang Waktu</label>
+        <select id="filterRange">
+          <option value="7">7 Hari Terakhir</option>
+          <option value="14">14 Hari Terakhir</option>
+          <option value="30">30 Hari Terakhir</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterSnapshot">Umur Snapshot Post</label>
+        <select id="filterSnapshot">
+          <option value="latest">Terbaru (Latest)</option>
+          <option value="h24">Snapshot 24 Jam</option>
+          <option value="h72">Snapshot 72 Jam</option>
+          <option value="d7">Snapshot 7 Hari</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="filterSearch">Cari Judul Post</label>
+        <input id="filterSearch" type="search" placeholder="Ketik kata kunci konten..." />
+      </div>
+    </section>
+
+    <!-- State Panels (Loading / Empty / Error) -->
+    <section id="loadingStatePanel" class="state-panel" aria-live="polite">
+      <h3>Memuat statistik performa tenant...</h3>
+      <p>Mengambil agregat harian per brand, rincian platform, dan snapshot performa post terbaru.</p>
+      <div class="loading-bars" aria-hidden="true">
+        <div class="loading-bar"></div>
+        <div class="loading-bar" style="width:82%;"></div>
+        <div class="loading-bar" style="width:65%;"></div>
+      </div>
+    </section>
+
+    <section id="emptyStatePanel" class="state-panel" aria-live="polite">
+      <h3 id="emptyTitle">Belum ada data metrik untuk tenant atau filter ini</h3>
+      <p id="emptyDesc">Pastikan brand pada tenant sudah memiliki akun sosial aktif lalu jalankan pengambilan data pertama.</p>
+      <button type="button" id="emptyCollectBtn" class="btn-primary">Tarik Data Brand Tenant Sekarang</button>
+    </section>
+
+    <section id="errorStatePanel" class="state-panel" aria-live="assertive">
+      <h3>Gagal memuat data dari server analitik</h3>
+      <p>Koneksi ke endpoint /api/v2/analytics terganggu atau token Meta/Repliz perlu diperiksa di halaman Settings.</p>
+      <div style="display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <button type="button" id="retryLoadBtn" class="btn-primary">Coba Muat Ulang</button>
+        <button type="button" id="resetFilterErrorBtn" class="btn-secondary">Reset Filter</button>
+      </div>
+    </section>
+
+    <!-- Konten Utama Saat State Normal -->
+    <div id="mainContent">
+      <!-- 1. Kartu KPI Eksekutif -->
+      <section class="kpi-grid" aria-label="Ringkasan Metrik Utama">
+        <article class="kpi-card kpi-featured">
+          <div class="kpi-label">
+            <span>Total Views</span>
+            <span id="kpiScopeBadge" style="font-size:11.5px;color:var(--text-muted);">Semua Brand</span>
+          </div>
+          <div id="kpiViews" class="kpi-value">0</div>
+          <div class="kpi-delta-row">
+            <span id="kpiViewsDelta" class="delta-badge up">+0%</span>
+            <span id="kpiPeriodNote">vs 7 hari sebelumnya</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label"><span>Total Reach</span></div>
+          <div id="kpiReach" class="kpi-value">0</div>
+          <div class="kpi-delta-row">
+            <span id="kpiReachDelta" class="delta-badge up">+0%</span>
+            <span>jangkauan unik gabungan</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label"><span>Total Interaksi</span></div>
+          <div id="kpiInteractions" class="kpi-value">0</div>
+          <div class="kpi-delta-row">
+            <span id="kpiInterDelta" class="delta-badge up">+0%</span>
+            <span>like, komentar, share, simpan</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label"><span>Pertumbuhan Followers</span></div>
+          <div id="kpiFollowers" class="kpi-value">+0</div>
+          <div class="kpi-delta-row">
+            <span id="kpiPostCountBadge" class="delta-badge flat">0 post</span>
+            <span>akumulasi akun brand aktif</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Ringkasan Per Brand & Per Platform -->
+      <section class="section-block" aria-labelledby="matrixHeading">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <h2 id="matrixHeading">Ringkasan Per Brand dan Per Platform</h2>
+            <p>Klik salah satu sel platform pada brand untuk langsung memfilter daftar statistik post di bawah.</p>
+          </div>
+          <div class="segmented-tabs" role="tablist" aria-label="Mode Tampilan Ringkasan">
+            <button type="button" class="segmented-tab" role="tab" id="tabByBrand" aria-selected="true">Per Brand (Rincian Platform)</button>
+            <button type="button" class="segmented-tab" role="tab" id="tabByPlatform" aria-selected="false">Per Platform (Lintas Brand)</button>
+          </div>
+        </div>
+
+        <div id="viewByBrand" class="brand-list"></div>
+        <div id="viewByPlatform" class="platform-summary-grid" hidden></div>
+      </section>
+
+      <!-- 3. Statistik Tiap Post -->
+      <section class="section-block" aria-labelledby="postsHeading">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <h2 id="postsHeading">Statistik Tiap Post</h2>
+            <p id="postsSubheading">Menampilkan performa video/konten beserta skor keterlibatan dan status kelayakan iklan atau replikasi.</p>
+          </div>
+          <div class="filter-field" style="min-width:210px;">
+            <label for="sortPosts">Urutkan Post</label>
+            <select id="sortPosts">
+              <option value="score_desc">Skor Tertinggi</option>
+              <option value="views_desc">Views Terbanyak</option>
+              <option value="interactions_desc">Interaksi Terbanyak</option>
+              <option value="published_desc">Terbaru Dipublish</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-toolbar">
+            <div class="active-scope-note" id="activeScopeNote"></div>
+            <button type="button" id="resetFiltersBtn" class="btn-compact" style="min-height:38px;padding:6px 12px;" hidden>
+              Reset Filter
+            </button>
+          </div>
+
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Post / Konten</th>
+                  <th scope="col">Brand</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col" class="num">Views</th>
+                  <th scope="col" class="num">Reach</th>
+                  <th scope="col" class="num">Klik</th>
+                  <th scope="col" class="num">Interaksi (L/K/S/Sv)</th>
+                  <th scope="col" class="num">Avg Watch</th>
+                  <th scope="col" class="num">Skor</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="postsTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Tampilan Reflow Mobile (< 760px) -->
+          <div id="mobilePostList" class="mobile-post-list"></div>
+        </div>
+      </section>
+
+      <!-- 4. Status Akun Terhubung Pada Tenant -->
+      <section class="section-block" aria-labelledby="accountsHeading">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <h2 id="accountsHeading">Status Akun Terhubung di Tenant Ini</h2>
+            <p>Hanya akun sosial yang terpetakan ke brand milik tenant aktif yang akan ditarik oleh collector.</p>
+          </div>
+        </div>
+        <div id="accountsGrid" class="accounts-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal Konfirmasi Ambil Data (Scoped Brand / Tenant) -->
+  <div id="collectModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="collectModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="collectModalTitle">Ambil Data Performa</h2>
+          <p id="collectModalSubtitle" style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);"></p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="collectModalBackdrop" aria-label="Tutup dialog ambil data">X</button>
+      </div>
+
+      <p style="margin:0 0 8px;font-size:13.5px;color:var(--text-secondary);">
+        Daftar akun brand yang akan ditarik pada eksekusi ini (akun milik tenant lain atau akun tanpa brand tidak akan disentuh):
+      </p>
+      <ul id="collectScopeList" class="scope-account-list"></ul>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" data-close-modal="collectModalBackdrop">Batal</button>
+        <button type="button" id="confirmCollectBtn" class="btn-primary">Jalankan Ambil Data Sekarang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Jadwal Pagi Anti-Lonjakan -->
+  <div id="scheduleModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scheduleModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="scheduleModalTitle">Jadwal Pengambilan Data Otomatis</h2>
+          <p style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);">Menarik data harian seluruh brand tenant pada dini hari agar tidak membentrok jam operasional.</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="scheduleModalBackdrop" aria-label="Tutup dialog jadwal">X</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:18px;">
+        <label style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;">
+          <input type="checkbox" id="schedActiveInput" checked style="width:18px;height:18px;" />
+          Aktifkan pengambilan otomatis harian
+        </label>
+
+        <div class="filter-field">
+          <label for="schedWindowSelect">Jam Mulai Eksekusi (WIB)</label>
+          <select id="schedWindowSelect">
+            <option value="00:15 WIB">00:15 WIB (Cepat, segera setelah tengah malam)</option>
+            <option value="00:30 WIB" selected>00:30 WIB (Direkomendasikan: data D-1 Meta &amp; Repliz sudah stabil)</option>
+            <option value="01:00 WIB">01:00 WIB (Pagi dini hari)</option>
+            <option value="02:00 WIB">02:00 WIB (Cadangan larut)</option>
+          </select>
+        </div>
+
+        <div class="detail-box">
+          <div class="k">Mekanisme Anti-Lonjakan Multi-Tenant</div>
+          <div style="font-size:13px;color:var(--text-secondary);line-height:1.5;">
+            Scheduler mengeksekusi maksimal 1 tenant aktif per siklus tick dengan jeda antar-akun 300 ms dan catatan harian per tenant, sehingga CPU, database pool, dan API eksternal tetap aman.
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" data-close-modal="scheduleModalBackdrop">Tutup</button>
+        <button type="button" id="saveScheduleBtn" class="btn-primary">Simpan Pengaturan Jadwal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detail Statistik Post -->
+  <div id="postModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="postModalTitle">Detail Statistik Post</h2>
+          <p id="postModalSub" style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);"></p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="postModalBackdrop" aria-label="Tutup detail post">X</button>
+      </div>
+      <div id="postModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" data-close-modal="postModalBackdrop">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MOCK_TENANTS = {
+      makna_studio: {
+        name: 'PT Makna Kreatif',
+        lastRun: '30 Nov 2026, 00:34 WIB',
+        brands: [
+          {
+            id: 'dapurbotani',
+            name: 'Dapur Botani',
+            initials: 'DB',
+            accounts: [
+              { id: 'acc-db-ig', handle: '@dapurbotani.id', platform: 'instagram', status: 'available', followersDelta: 420 },
+              { id: 'acc-db-tt', handle: '@dapurbotani', platform: 'tiktok', status: 'available', followersDelta: 615 },
+              { id: 'acc-db-fb', handle: 'Dapur Botani Official', platform: 'facebook', status: 'available', followersDelta: 190 },
+              { id: 'acc-db-yt', handle: 'Dapur Botani Channel', platform: 'youtube', status: 'available', followersDelta: 85 }
+            ]
+          },
+          {
+            id: 'nutribake',
+            name: 'NutriBake ID',
+            initials: 'NB',
+            accounts: [
+              { id: 'acc-nb-ig', handle: '@nutribake.id', platform: 'instagram', status: 'available', followersDelta: 245 },
+              { id: 'acc-nb-tt', handle: '@nutribake_id', platform: 'tiktok', status: 'available', followersDelta: 510 },
+              { id: 'acc-nb-fb', handle: 'NutriBake ID', platform: 'facebook', status: 'permission_missing', followersDelta: 0 },
+              { id: 'acc-nb-th', handle: '@nutribake.id', platform: 'threads', status: 'available', followersDelta: 74 }
+            ]
+          },
+          {
+            id: 'habitfolk',
+            name: 'HabitFolk',
+            initials: 'HF',
+            accounts: [
+              { id: 'acc-hf-ig', handle: '@habitfolk.co', platform: 'instagram', status: 'available', followersDelta: 168 },
+              { id: 'acc-hf-yt', handle: 'HabitFolk Studio', platform: 'youtube', status: 'available', followersDelta: 112 }
+            ]
+          },
+          {
+            id: 'siasatsehat',
+            name: 'Siasat Sehat',
+            initials: 'SS',
+            accounts: [
+              { id: 'acc-ss-tt', handle: '@siasatsehat', platform: 'tiktok', status: 'available', followersDelta: 330 },
+              { id: 'acc-ss-th', handle: '@siasatsehat', platform: 'threads', status: 'available', followersDelta: 62 }
+            ]
+          }
+        ],
+        posts: [
+          {
+            id: 'p1',
+            title: 'Resep Kaldu Jamur Homemade Tanpa MSG 5 Menit',
+            brandId: 'dapurbotani',
+            platform: 'tiktok',
+            publishedAt: '29 Nov 2026, 18:15 WIB',
+            daysAgo: 1,
+            views: 48200,
+            reach: 41900,
+            clicks: 612,
+            likes: 2840,
+            comments: 194,
+            shares: 486,
+            saves: 912,
+            avgWatchSec: 21.4,
+            watchPct: 74,
+            score: 91,
+            status: 'menang',
+            ageHours: 22
+          },
+          {
+            id: 'p2',
+            title: 'Beda Tepung Almond vs Tepung Kelapa untuk Diet Keto',
+            brandId: 'nutribake',
+            platform: 'instagram',
+            publishedAt: '27 Nov 2026, 11:30 WIB',
+            daysAgo: 3,
+            views: 31500,
+            reach: 26800,
+            clicks: 438,
+            likes: 1920,
+            comments: 142,
+            shares: 265,
+            saves: 690,
+            avgWatchSec: 18.7,
+            watchPct: 68,
+            score: 84,
+            status: 'menang',
+            ageHours: 77
+          },
+          {
+            id: 'p3',
+            title: 'Cara Simpan Daun Kemangi Agar Segar 14 Hari di Kulkas',
+            brandId: 'dapurbotani',
+            platform: 'facebook',
+            publishedAt: '26 Nov 2026, 09:00 WIB',
+            daysAgo: 4,
+            views: 19400,
+            reach: 17100,
+            clicks: 295,
+            likes: 940,
+            comments: 87,
+            shares: 318,
+            saves: 210,
+            avgWatchSec: 16.2,
+            watchPct: 61,
+            score: 76,
+            status: 'menang',
+            ageHours: 103
+          },
+          {
+            id: 'p4',
+            title: 'Ritual Pagi 10 Menit Sebelum Buka Laptop',
+            brandId: 'habitfolk',
+            platform: 'youtube',
+            publishedAt: '25 Nov 2026, 07:00 WIB',
+            daysAgo: 5,
+            views: 12800,
+            reach: 10900,
+            clicks: 214,
+            likes: 640,
+            comments: 58,
+            shares: 92,
+            saves: 175,
+            avgWatchSec: 26.8,
+            watchPct: 59,
+            score: 64,
+            status: 'standar',
+            ageHours: 129
+          },
+          {
+            id: 'p5',
+            title: '3 Menu Bekal Tinggi Protein di Bawah 15 Ribu',
+            brandId: 'nutribake',
+            platform: 'tiktok',
+            publishedAt: '29 Nov 2026, 19:40 WIB',
+            daysAgo: 1,
+            views: 9400,
+            reach: 8200,
+            clicks: 118,
+            likes: 412,
+            comments: 31,
+            shares: 54,
+            saves: 148,
+            avgWatchSec: 12.1,
+            watchPct: 49,
+            score: 52,
+            status: 'immature',
+            ageHours: 21
+          },
+          {
+            id: 'p6',
+            title: 'Mitos Minum Air Es Bikin Gendut, Ini Penjelasan Kalorinya',
+            brandId: 'siasatsehat',
+            platform: 'tiktok',
+            publishedAt: '22 Nov 2026, 17:00 WIB',
+            daysAgo: 8,
+            views: 24700,
+            reach: 21200,
+            clicks: 190,
+            likes: 1180,
+            comments: 96,
+            shares: 245,
+            saves: 310,
+            avgWatchSec: 15.5,
+            watchPct: 56,
+            score: 71,
+            status: 'standar',
+            ageHours: 191
+          },
+          {
+            id: 'p7',
+            title: 'Checklist Bahan Dapur Mingguan Anti Mubazir',
+            brandId: 'dapurbotani',
+            platform: 'instagram',
+            publishedAt: '18 Nov 2026, 10:15 WIB',
+            daysAgo: 12,
+            views: 6800,
+            reach: 5400,
+            clicks: 44,
+            likes: 185,
+            comments: 14,
+            shares: 19,
+            saves: 52,
+            avgWatchSec: 8.4,
+            watchPct: 33,
+            score: 34,
+            status: 'lemah',
+            ageHours: 294
+          },
+          {
+            id: 'p8',
+            title: 'Kenapa Serat Larut Penting untuk Gula Darah Pagi',
+            brandId: 'siasatsehat',
+            platform: 'threads',
+            publishedAt: '24 Nov 2026, 08:30 WIB',
+            daysAgo: 6,
+            views: 7200,
+            reach: 6500,
+            clicks: 129,
+            likes: 318,
+            comments: 47,
+            shares: 84,
+            saves: 96,
+            avgWatchSec: 0,
+            watchPct: 0,
+            score: 61,
+            status: 'standar',
+            ageHours: 152
+          },
+          {
+            id: 'p9',
+            title: 'Review Pemanis Stevia Cair vs Bubuk untuk Kopi Susu',
+            brandId: 'nutribake',
+            platform: 'threads',
+            publishedAt: '21 Nov 2026, 15:20 WIB',
+            daysAgo: 9,
+            views: 5900,
+            reach: 5100,
+            clicks: 94,
+            likes: 240,
+            comments: 29,
+            shares: 41,
+            saves: 63,
+            avgWatchSec: 0,
+            watchPct: 0,
+            score: 54,
+            status: 'standar',
+            ageHours: 217
+          },
+          {
+            id: 'p10',
+            title: '5 Kebiasaan Tidur yang Membantu Fokus Kerja',
+            brandId: 'habitfolk',
+            platform: 'instagram',
+            publishedAt: '16 Nov 2026, 20:00 WIB',
+            daysAgo: 14,
+            views: 15400,
+            reach: 13200,
+            clicks: 175,
+            likes: 820,
+            comments: 61,
+            shares: 144,
+            saves: 288,
+            avgWatchSec: 17.9,
+            watchPct: 62,
+            score: 74,
+            status: 'standar',
+            ageHours: 332
+          }
+        ]
+      },
+      garlibee_corp: {
+        name: 'Garlibee Indonesia',
+        lastRun: '30 Nov 2026, 00:36 WIB',
+        brands: [
+          {
+            id: 'garlibee_hijab',
+            name: 'Garlibee Syari',
+            initials: 'GS',
+            accounts: [
+              { id: 'acc-gs-ig', handle: '@garlibee.official', platform: 'instagram', status: 'available', followersDelta: 380 },
+              { id: 'acc-gs-tt', handle: '@garlibee.syari', platform: 'tiktok', status: 'available', followersDelta: 520 },
+              { id: 'acc-gs-fb', handle: 'Garlibee Boutique', platform: 'facebook', status: 'available', followersDelta: 145 }
+            ]
+          },
+          {
+            id: 'garlibee_kids',
+            name: 'Garlibee Kids',
+            initials: 'GK',
+            accounts: [
+              { id: 'acc-gk-ig', handle: '@garlibeekids', platform: 'instagram', status: 'available', followersDelta: 124 },
+              { id: 'acc-gk-yt', handle: 'Garlibee Kids Story', platform: 'youtube', status: 'permission_missing', followersDelta: 0 }
+            ]
+          }
+        ],
+        posts: [
+          {
+            id: 'g1',
+            title: 'Detail Bahan Crinkle Airflow Seri Safira di Bawah Matahari',
+            brandId: 'garlibee_hijab',
+            platform: 'tiktok',
+            publishedAt: '29 Nov 2026, 16:00 WIB',
+            daysAgo: 1,
+            views: 36800,
+            reach: 31900,
+            clicks: 890,
+            likes: 2210,
+            comments: 165,
+            shares: 340,
+            saves: 720,
+            avgWatchSec: 19.6,
+            watchPct: 71,
+            score: 89,
+            status: 'menang',
+            ageHours: 24
+          },
+          {
+            id: 'g2',
+            title: 'Padu Padan Gamis Harian Warna Sage untuk Acara Keluarga',
+            brandId: 'garlibee_hijab',
+            platform: 'instagram',
+            publishedAt: '27 Nov 2026, 13:10 WIB',
+            daysAgo: 3,
+            views: 21400,
+            reach: 18500,
+            clicks: 520,
+            likes: 1340,
+            comments: 92,
+            shares: 185,
+            saves: 412,
+            avgWatchSec: 16.4,
+            watchPct: 63,
+            score: 80,
+            status: 'menang',
+            ageHours: 75
+          },
+          {
+            id: 'g3',
+            title: 'Koko Anak Katun Toyobo Nyaman Dipakai Seharian',
+            brandId: 'garlibee_kids',
+            platform: 'instagram',
+            publishedAt: '25 Nov 2026, 09:45 WIB',
+            daysAgo: 5,
+            views: 11200,
+            reach: 9800,
+            clicks: 248,
+            likes: 540,
+            comments: 44,
+            shares: 76,
+            saves: 152,
+            avgWatchSec: 14.1,
+            watchPct: 55,
+            score: 66,
+            status: 'standar',
+            ageHours: 126
+          }
+        ]
+      },
+      tenant_kosong: {
+        name: 'Tenant Baru',
+        lastRun: 'Belum pernah dijalankan',
+        brands: [],
+        posts: []
+      }
+    };
+
+    const PLATFORM_LABELS = {
+      facebook: 'Facebook',
+      instagram: 'Instagram',
+      tiktok: 'TikTok',
+      youtube: 'YouTube',
+      threads: 'Threads'
+    };
+
+    const SNAPSHOT_MULTIPLIERS = {
+      latest: 1,
+      h24: 0.62,
+      h72: 0.85,
+      d7: 0.96
+    };
+
+    const state = {
+      tenantKey: 'makna_studio',
+      viewState: 'normal',
+      summaryMode: 'by_brand',
+      brandId: 'all',
+      platform: 'all',
+      rangeDays: 7,
+      snapshotWindow: 'latest',
+      search: '',
+      sortBy: 'score_desc',
+      scheduleActive: true,
+      scheduleTime: '00:30 WIB',
+      cooldownUntilMs: 0
+    };
+
+    const el = (id) => document.getElementById(id);
+    const fmtNum = (n) => new Intl.NumberFormat('id-ID').format(Math.round(n || 0));
+
+    function getActiveTenant() {
+      return MOCK_TENANTS[state.tenantKey];
+    }
+
+    function getBrandMap(tenant) {
+      const m = new Map();
+      tenant.brands.forEach((b) => m.set(b.id, b));
+      return m;
+    }
+
+    function getScaledPost(post) {
+      const mult = SNAPSHOT_MULTIPLIERS[state.snapshotWindow] || 1;
+      const views = Math.round(post.views * mult);
+      const reach = Math.round(post.reach * mult);
+      const clicks = Math.round(post.clicks * mult);
+      const likes = Math.round(post.likes * mult);
+      const comments = Math.round(post.comments * mult);
+      const shares = Math.round(post.shares * mult);
+      const saves = Math.round(post.saves * mult);
+      const interactions = likes + comments + shares + saves;
+      return {
+        ...post,
+        views,
+        reach,
+        clicks,
+        likes,
+        comments,
+        shares,
+        saves,
+        interactions
+      };
+    }
+
+    function getFilteredPosts(tenant) {
+      const q = state.search.trim().toLowerCase();
+      let list = tenant.posts
+        .filter((p) => p.daysAgo <= state.rangeDays)
+        .filter((p) => state.brandId === 'all' || p.brandId === state.brandId)
+        .filter((p) => state.platform === 'all' || p.platform === state.platform)
+        .filter((p) => !q || p.title.toLowerCase().includes(q))
+        .map(getScaledPost);
+
+      list.sort((a, b) => {
+        if (state.sortBy === 'views_desc') return b.views - a.views;
+        if (state.sortBy === 'interactions_desc') return b.interactions - a.interactions;
+        if (state.sortBy === 'published_desc') return a.daysAgo - b.daysAgo;
+        return b.score - a.score;
+      });
+      return list;
+    }
+
+    function populateBrandFilter(tenant) {
+      const select = el('filterBrand');
+      const current = state.brandId;
+      select.innerHTML = '';
+
+      const allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = `Semua Brand Tenant (${tenant.brands.length})`;
+      select.appendChild(allOpt);
+
+      tenant.brands.forEach((b) => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = b.name;
+        select.appendChild(opt);
+      });
+
+      const validIds = new Set(['all', ...tenant.brands.map((b) => b.id)]);
+      state.brandId = validIds.has(current) ? current : 'all';
+      select.value = state.brandId;
+    }
+
+    function showFeedback(kind, message) {
+      const banner = el('feedbackBanner');
+      banner.className = `feedback-banner visible ${kind}`;
+      el('feedbackMessage').textContent = message;
+    }
+
+    function updateCollectButtonState() {
+      const tenant = getActiveTenant();
+      const brandMap = getBrandMap(tenant);
+      const btn = el('openCollectModalBtn');
+      const label = el('collectBtnLabel');
+      const now = Date.now();
+
+      if (tenant.brands.length === 0) {
+        btn.disabled = true;
+        label.textContent = 'Belum Ada Brand Tenant';
+        el('cooldownNote').textContent = 'Tambahkan brand di menu Brand Settings terlebih dahulu.';
+        return;
+      }
+
+      if (state.cooldownUntilMs > now) {
+        const secLeft = Math.ceil((state.cooldownUntilMs - now) / 1000);
+        btn.disabled = true;
+        label.textContent = `Jeda Cooldown (${secLeft}d)`;
+        el('cooldownNote').textContent = 'Cooldown aktif untuk mencegah permintaan ganda ke API.';
+        return;
+      }
+
+      btn.disabled = false;
+      if (state.brandId !== 'all' && brandMap.has(state.brandId)) {
+        const brandName = brandMap.get(state.brandId).name;
+        label.textContent = `Ambil Data: ${brandName}`;
+        el('cooldownNote').textContent = `Lingkup aktif: khusus akun brand ${brandName} (${tenant.name}).`;
+      } else {
+        label.textContent = `Ambil Data Semua Brand (${tenant.brands.length})`;
+        el('cooldownNote').textContent = `Lingkup aktif: ${tenant.brands.length} brand milik ${tenant.name}.`;
+      }
+    }
+
+    function renderKPIs(tenant, posts) {
+      const brandMap = getBrandMap(tenant);
+      const views = posts.reduce((acc, p) => acc + p.views, 0);
+      const reach = posts.reduce((acc, p) => acc + p.reach, 0);
+      const interactions = posts.reduce((acc, p) => acc + p.interactions, 0);
+
+      const selectedBrands = state.brandId === 'all'
+        ? tenant.brands
+        : tenant.brands.filter((b) => b.id === state.brandId);
+
+      let followersDelta = 0;
+      selectedBrands.forEach((b) => {
+        b.accounts.forEach((a) => {
+          if (state.platform === 'all' || a.platform === state.platform) {
+            followersDelta += a.followersDelta;
+          }
+        });
+      });
+
+      const scopeLabel = state.brandId === 'all'
+        ? `${tenant.name} (Semua Brand)`
+        : (brandMap.get(state.brandId)?.name || 'Brand');
+
+      el('kpiScopeBadge').textContent = scopeLabel;
+      el('kpiViews').textContent = fmtNum(views);
+      el('kpiReach').textContent = fmtNum(reach);
+      el('kpiInteractions').textContent = fmtNum(interactions);
+      el('kpiFollowers').textContent = `+${fmtNum(followersDelta)}`;
+      el('kpiPeriodNote').textContent = `vs ${state.rangeDays} hari sebelumnya`;
+      el('kpiPostCountBadge').textContent = `${posts.length} post`;
+
+      el('kpiViewsDelta').textContent = posts.length > 0 ? '+14.2%' : '0%';
+      el('kpiViewsDelta').className = `delta-badge ${posts.length > 0 ? 'up' : 'flat'}`;
+      el('kpiReachDelta').textContent = posts.length > 0 ? '+11.8%' : '0%';
+      el('kpiReachDelta').className = `delta-badge ${posts.length > 0 ? 'up' : 'flat'}`;
+      el('kpiInterDelta').textContent = posts.length > 0 ? '+9.4%' : '0%';
+      el('kpiInterDelta').className = `delta-badge ${posts.length > 0 ? 'up' : 'flat'}`;
+    }
+
+    function renderBrandMatrix(tenant) {
+      const container = el('viewByBrand');
+      container.innerHTML = '';
+
+      const rangePosts = tenant.posts
+        .filter((p) => p.daysAgo <= state.rangeDays)
+        .map(getScaledPost);
+
+      const visibleBrands = state.brandId === 'all'
+        ? tenant.brands
+        : tenant.brands.filter((b) => b.id === state.brandId);
+
+      visibleBrands.forEach((brand) => {
+        const brandPosts = rangePosts.filter((p) => p.brandId === brand.id);
+        const totalViews = brandPosts.reduce((s, p) => s + p.views, 0);
+        const totalReach = brandPosts.reduce((s, p) => s + p.reach, 0);
+        const totalInter = brandPosts.reduce((s, p) => s + p.interactions, 0);
+
+        const card = document.createElement('article');
+        card.className = `brand-card ${state.brandId === brand.id ? 'selected' : ''}`;
+
+        const top = document.createElement('div');
+        top.className = 'brand-card-top';
+        top.innerHTML = `
+          <div class="brand-identity">
+            <span class="brand-initial" aria-hidden="true">${brand.initials}</span>
+            <div class="brand-name-col">
+              <h3>${brand.name}</h3>
+              <span>${brand.accounts.length} akun terhubung · ${brandPosts.length} post pada rentang waktu</span>
+            </div>
+          </div>
+          <div class="brand-totals">
+            <div class="brand-total-item">
+              <span class="label">Views</span>
+              <span class="val">${fmtNum(totalViews)}</span>
+            </div>
+            <div class="brand-total-item">
+              <span class="label">Reach</span>
+              <span class="val">${fmtNum(totalReach)}</span>
+            </div>
+            <div class="brand-total-item">
+              <span class="label">Interaksi</span>
+              <span class="val">${fmtNum(totalInter)}</span>
+            </div>
+            <button type="button" class="btn-compact" data-select-brand="${brand.id}">
+              ${state.brandId === brand.id ? 'Lihat Semua Brand' : 'Fokus Brand Ini'}
+            </button>
+          </div>
+        `;
+        card.appendChild(top);
+
+        const grid = document.createElement('div');
+        grid.className = 'platform-grid';
+
+        brand.accounts.forEach((acc) => {
+          const pPosts = brandPosts.filter((p) => p.platform === acc.platform);
+          const pViews = pPosts.reduce((s, p) => s + p.views, 0);
+          const pInter = pPosts.reduce((s, p) => s + p.interactions, 0);
+          const isSelectedCell = state.brandId === brand.id && state.platform === acc.platform;
+
+          const cellBtn = document.createElement('button');
+          cellBtn.type = 'button';
+          cellBtn.className = `platform-cell ${isSelectedCell ? 'active-cell' : ''}`;
+          cellBtn.setAttribute('data-drill-brand', brand.id);
+          cellBtn.setAttribute('data-drill-platform', acc.platform);
+          cellBtn.innerHTML = `
+            <div class="platform-cell-head">
+              <span class="platform-name">
+                <span class="plat-dot ${acc.platform}" aria-hidden="true"></span>
+                ${PLATFORM_LABELS[acc.platform]}
+              </span>
+              <span class="conn-pill ${acc.status === 'available' ? 'ok' : 'warn'}">
+                ${acc.status === 'available' ? 'Aktif' : 'Perlu Tautkan'}
+              </span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);">${acc.handle}</div>
+            <div class="platform-metrics-mini">
+              <div class="mini-stat">
+                <span class="k">Views</span>
+                <span class="v">${fmtNum(pViews)}</span>
+              </div>
+              <div class="mini-stat">
+                <span class="k">Interaksi</span>
+                <span class="v">${fmtNum(pInter)}</span>
+              </div>
+              <div class="mini-stat">
+                <span class="k">Post</span>
+                <span class="v">${pPosts.length}</span>
+              </div>
+              <div class="mini-stat">
+                <span class="k">Followers</span>
+                <span class="v">+${fmtNum(acc.followersDelta)}</span>
+              </div>
+            </div>
+          `;
+          grid.appendChild(cellBtn);
+        });
+
+        card.appendChild(grid);
+        container.appendChild(card);
+      });
+    }
+
+    function renderPlatformSummary(tenant) {
+      const container = el('viewByPlatform');
+      container.innerHTML = '';
+
+      const rangePosts = tenant.posts
+        .filter((p) => p.daysAgo <= state.rangeDays)
+        .filter((p) => state.brandId === 'all' || p.brandId === state.brandId)
+        .map(getScaledPost);
+
+      Object.keys(PLATFORM_LABELS).forEach((platKey) => {
+        const pPosts = rangePosts.filter((p) => p.platform === platKey);
+        const accountsCount = tenant.brands
+          .filter((b) => state.brandId === 'all' || b.id === state.brandId)
+          .flatMap((b) => b.accounts)
+          .filter((a) => a.platform === platKey).length;
+
+        if (accountsCount === 0 && pPosts.length === 0) return;
+
+        const views = pPosts.reduce((s, p) => s + p.views, 0);
+        const reach = pPosts.reduce((s, p) => s + p.reach, 0);
+        const inter = pPosts.reduce((s, p) => s + p.interactions, 0);
+
+        const card = document.createElement('article');
+        card.className = 'platform-summary-card';
+        card.innerHTML = `
+          <div class="platform-cell-head">
+            <span class="platform-name" style="font-size:15px;">
+              <span class="plat-dot ${platKey}" aria-hidden="true"></span>
+              ${PLATFORM_LABELS[platKey]}
+            </span>
+            <span style="font-size:12px;color:var(--text-muted);">${accountsCount} akun · ${pPosts.length} post</span>
+          </div>
+          <div class="platform-metrics-mini">
+            <div class="mini-stat"><span class="k">Total Views</span><span class="v">${fmtNum(views)}</span></div>
+            <div class="mini-stat"><span class="k">Total Reach</span><span class="v">${fmtNum(reach)}</span></div>
+            <div class="mini-stat"><span class="k">Total Interaksi</span><span class="v">${fmtNum(inter)}</span></div>
+            <div class="mini-stat"><span class="k">Rata-rata Views</span><span class="v">${pPosts.length ? fmtNum(views / pPosts.length) : '0'}</span></div>
+          </div>
+          <button type="button" class="btn-compact" style="min-height:38px;justify-content:center;" data-filter-platform="${platKey}">
+            ${state.platform === platKey ? 'Tampilkan Semua Platform' : `Filter Post ${PLATFORM_LABELS[platKey]}`}
+          </button>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function statusLabel(status) {
+      if (status === 'menang') return 'Menang';
+      if (status === 'lemah') return 'Lemah';
+      if (status === 'immature') return 'Belum Matang <72j';
+      return 'Standar';
+    }
+
+    function renderPosts(tenant, posts) {
+      const brandMap = getBrandMap(tenant);
+      const tbody = el('postsTableBody');
+      const mobileList = el('mobilePostList');
+      tbody.innerHTML = '';
+      mobileList.innerHTML = '';
+
+      const scopeChips = [];
+      if (state.brandId !== 'all' && brandMap.has(state.brandId)) {
+        scopeChips.push(`Brand: ${brandMap.get(state.brandId).name}`);
+      }
+      if (state.platform !== 'all') {
+        scopeChips.push(`Platform: ${PLATFORM_LABELS[state.platform]}`);
+      }
+      if (state.search.trim()) {
+        scopeChips.push(`Cari: "${state.search.trim()}"`);
+      }
+
+      const scopeNote = el('activeScopeNote');
+      scopeNote.innerHTML = `<span>Menampilkan <strong>${posts.length}</strong> post (${state.rangeDays} hari, snapshot ${state.snapshotWindow})</span>`;
+      scopeChips.forEach((chipText) => {
+        const span = document.createElement('span');
+        span.className = 'active-filter-chip';
+        span.textContent = chipText;
+        scopeNote.appendChild(span);
+      });
+
+      el('resetFiltersBtn').hidden = scopeChips.length === 0;
+
+      if (posts.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" style="text-align:center;padding:28px;color:var(--text-muted);">
+              Tidak ada post yang cocok dengan kombinasi filter saat ini. Klik Reset Filter atau ubah rentang waktu.
+            </td>
+          </tr>
+        `;
+        mobileList.innerHTML = `
+          <div style="text-align:center;padding:20px;color:var(--text-muted);font-size:13.5px;">
+            Tidak ada post yang cocok dengan filter saat ini.
+          </div>
+        `;
+        return;
+      }
+
+      posts.forEach((p) => {
+        const brandName = brandMap.get(p.brandId)?.name || p.brandId;
+        const watchText = p.avgWatchSec > 0 ? `${p.avgWatchSec.toFixed(1)}d (${p.watchPct}%)` : 'Format Teks/Gambar';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <button type="button" class="post-title-btn" data-open-post="${p.id}">${p.title}</button>
+            <div class="post-submeta">
+              <span>${p.publishedAt}</span>
+              <span>Umur ${p.ageHours}j</span>
+            </div>
+          </td>
+          <td><strong>${brandName}</strong></td>
+          <td>
+            <span class="platform-name">
+              <span class="plat-dot ${p.platform}" aria-hidden="true"></span>
+              ${PLATFORM_LABELS[p.platform]}
+            </span>
+          </td>
+          <td class="num"><strong>${fmtNum(p.views)}</strong></td>
+          <td class="num">${fmtNum(p.reach)}</td>
+          <td class="num">${fmtNum(p.clicks)}</td>
+          <td class="num">
+            <strong>${fmtNum(p.interactions)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);">${fmtNum(p.likes)} / ${fmtNum(p.comments)} / ${fmtNum(p.shares)} / ${fmtNum(p.saves)}</div>
+          </td>
+          <td class="num">${watchText}</td>
+          <td class="num"><span class="score-pill">${p.score}</span></td>
+          <td><span class="badge-status ${p.status}">${statusLabel(p.status)}</span></td>
+        `;
+        tbody.appendChild(tr);
+
+        const mCard = document.createElement('article');
+        mCard.className = 'mobile-post-card';
+        mCard.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <span class="platform-name" style="font-size:12.5px;">
+              <span class="plat-dot ${p.platform}" aria-hidden="true"></span>
+              ${brandName} · ${PLATFORM_LABELS[p.platform]}
+            </span>
+            <span class="badge-status ${p.status}">${statusLabel(p.status)}</span>
+          </div>
+          <button type="button" class="post-title-btn" data-open-post="${p.id}">${p.title}</button>
+          <div class="post-submeta">${p.publishedAt}</div>
+          <div class="mobile-post-stats">
+            <div class="mini-stat"><span class="k">Views</span><span class="v">${fmtNum(p.views)}</span></div>
+            <div class="mini-stat"><span class="k">Reach</span><span class="v">${fmtNum(p.reach)}</span></div>
+            <div class="mini-stat"><span class="k">Skor</span><span class="v">${p.score}</span></div>
+          </div>
+        `;
+        mobileList.appendChild(mCard);
+      });
+    }
+
+    function renderAccounts(tenant) {
+      const grid = el('accountsGrid');
+      grid.innerHTML = '';
+
+      const accounts = tenant.brands
+        .filter((b) => state.brandId === 'all' || b.id === state.brandId)
+        .flatMap((b) => b.accounts.map((a) => ({ ...a, brandName: b.name })));
+
+      accounts.forEach((acc) => {
+        const card = document.createElement('article');
+        card.className = 'account-card';
+        card.innerHTML = `
+          <div class="account-card-head">
+            <div>
+              <div class="account-handle">${acc.handle}</div>
+              <div class="account-sub">${acc.brandName} · ${PLATFORM_LABELS[acc.platform]}</div>
+            </div>
+            <span class="conn-pill ${acc.status === 'available' ? 'ok' : 'warn'}">
+              ${acc.status === 'available' ? 'Insights Aktif' : 'Perlu Ditautkan'}
+            </span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-secondary);">
+            ${acc.status === 'available'
+              ? `Pertumbuhan periode ini: +${fmtNum(acc.followersDelta)} followers`
+              : 'Halaman Facebook belum memiliki izin Page Token di Settings Meta.'}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      const tenant = getActiveTenant();
+      populateBrandFilter(tenant);
+
+      el('pageTitle').textContent = `CF Performance (${tenant.name})`;
+      el('lastRunText').textContent = tenant.lastRun;
+      el('headerScheduleTime').textContent = state.scheduleActive ? state.scheduleTime : 'Nonaktif';
+      el('schedDot').className = `status-dot ${state.viewState === 'error' ? 'error' : (state.scheduleActive ? 'ok' : 'paused')}`;
+      el('schedStatusText').textContent = state.scheduleActive
+        ? `Jadwal Otomatis Aktif (${state.scheduleTime})`
+        : 'Jadwal Otomatis Dijeda';
+
+      updateCollectButtonState();
+
+      const effectiveState = tenant.brands.length === 0 && state.viewState === 'normal'
+        ? 'empty'
+        : state.viewState;
+
+      el('loadingStatePanel').classList.toggle('visible', effectiveState === 'loading');
+      el('emptyStatePanel').classList.toggle('visible', effectiveState === 'empty');
+      el('errorStatePanel').classList.toggle('visible', effectiveState === 'error');
+      el('mainContent').hidden = effectiveState !== 'normal';
+
+      if (effectiveState === 'empty') {
+        if (tenant.brands.length === 0) {
+          el('emptyTitle').textContent = `Tenant ${tenant.name} belum memiliki brand terdaftar`;
+          el('emptyDesc').textContent = 'Buat profil brand di menu Brand Settings terlebih dahulu sebelum menarik metrik performa.';
+          el('emptyCollectBtn').hidden = true;
+        } else {
+          el('emptyTitle').textContent = 'Belum ada data metrik tersimpan';
+          el('emptyDesc').textContent = 'Klik tombol di bawah untuk menjalankan pengambilan data pertama khusus brand pada tenant ini.';
+          el('emptyCollectBtn').hidden = false;
+        }
+        return;
+      }
+
+      if (effectiveState !== 'normal') return;
+
+      const posts = getFilteredPosts(tenant);
+      renderKPIs(tenant, posts);
+      renderBrandMatrix(tenant);
+      renderPlatformSummary(tenant);
+      renderPosts(tenant, posts);
+      renderAccounts(tenant);
+
+      el('viewByBrand').hidden = state.summaryMode !== 'by_brand';
+      el('viewByPlatform').hidden = state.summaryMode !== 'by_platform';
+      el('tabByBrand').setAttribute('aria-selected', String(state.summaryMode === 'by_brand'));
+      el('tabByPlatform').setAttribute('aria-selected', String(state.summaryMode === 'by_platform'));
+    }
+
+    function openCollectModal() {
+      const tenant = getActiveTenant();
+      const brandMap = getBrandMap(tenant);
+      const targetBrands = state.brandId === 'all'
+        ? tenant.brands
+        : tenant.brands.filter((b) => b.id === state.brandId);
+
+      const scopeTitle = state.brandId === 'all'
+        ? `Semua brand pada tenant ${tenant.name} (${targetBrands.length} brand)`
+        : `Khusus brand ${brandMap.get(state.brandId)?.name} (${tenant.name})`;
+
+      el('collectModalSubtitle').textContent = scopeTitle;
+      const list = el('collectScopeList');
+      list.innerHTML = '';
+
+      targetBrands.forEach((b) => {
+        b.accounts.forEach((acc) => {
+          const li = document.createElement('li');
+          li.className = 'scope-account-item';
+          li.innerHTML = `
+            <div>
+              <strong>${acc.handle}</strong>
+              <span style="color:var(--text-muted);"> (${b.name} · ${PLATFORM_LABELS[acc.platform]})</span>
+            </div>
+            <span class="conn-pill ${acc.status === 'available' ? 'ok' : 'warn'}">
+              ${acc.status === 'available' ? 'Akan Ditarik' : 'Dilewati (Perlu Tautkan)'}
+            </span>
+          `;
+          list.appendChild(li);
+        });
+      });
+
+      el('collectModalBackdrop').classList.add('open');
+    }
+
+    function openPostDetail(postId) {
+      const tenant = getActiveTenant();
+      const raw = tenant.posts.find((p) => p.id === postId);
+      if (!raw) return;
+      const p = getScaledPost(raw);
+      const brandName = getBrandMap(tenant).get(p.brandId)?.name || p.brandId;
+
+      el('postModalTitle').textContent = p.title;
+      el('postModalSub').textContent = `${brandName} · ${PLATFORM_LABELS[p.platform]} · Dipublish ${p.publishedAt}`;
+      el('postModalBody').innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="badge-status ${p.status}">${statusLabel(p.status)}</span>
+          <span class="score-pill">Skor ${p.score}</span>
+          <span style="font-size:12.5px;color:var(--text-muted);">Snapshot aktif: ${state.snapshotWindow}</span>
+        </div>
+        <div class="detail-list">
+          <div class="detail-box"><div class="k">Views</div><div class="v">${fmtNum(p.views)}</div></div>
+          <div class="detail-box"><div class="k">Reach</div><div class="v">${fmtNum(p.reach)}</div></div>
+          <div class="detail-box"><div class="k">Likes</div><div class="v">${fmtNum(p.likes)}</div></div>
+          <div class="detail-box"><div class="k">Komentar</div><div class="v">${fmtNum(p.comments)}</div></div>
+          <div class="detail-box"><div class="k">Share</div><div class="v">${fmtNum(p.shares)}</div></div>
+          <div class="detail-box"><div class="k">Simpan (Save)</div><div class="v">${fmtNum(p.saves)}</div></div>
+          <div class="detail-box"><div class="k">Klik Tautan</div><div class="v">${fmtNum(p.clicks)}</div></div>
+          <div class="detail-box"><div class="k">Durasi Tonton Rata-rata</div><div class="v">${p.avgWatchSec > 0 ? `${p.avgWatchSec.toFixed(1)} detik (${p.watchPct}%)` : 'Tidak berlaku'}</div></div>
+        </div>
+      `;
+      el('postModalBackdrop').classList.add('open');
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+    }
+
+    // Event Listeners
+    el('themeToggleBtn').addEventListener('click', () => {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      el('themeToggleText').textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    el('simTenant').addEventListener('change', (e) => {
+      state.tenantKey = e.target.value;
+      state.brandId = 'all';
+      state.platform = 'all';
+      state.search = '';
+      el('filterSearch').value = '';
+      el('filterPlatform').value = 'all';
+      el('feedbackBanner').classList.remove('visible');
+      renderAll();
+    });
+
+    el('simState').addEventListener('change', (e) => {
+      state.viewState = e.target.value;
+      renderAll();
+    });
+
+    el('filterBrand').addEventListener('change', (e) => {
+      state.brandId = e.target.value;
+      renderAll();
+    });
+
+    el('filterPlatform').addEventListener('change', (e) => {
+      state.platform = e.target.value;
+      renderAll();
+    });
+
+    el('filterRange').addEventListener('change', (e) => {
+      state.rangeDays = Number(e.target.value);
+      renderAll();
+    });
+
+    el('filterSnapshot').addEventListener('change', (e) => {
+      state.snapshotWindow = e.target.value;
+      renderAll();
+    });
+
+    el('filterSearch').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderAll();
+    });
+
+    el('sortPosts').addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderAll();
+    });
+
+    el('tabByBrand').addEventListener('click', () => {
+      state.summaryMode = 'by_brand';
+      renderAll();
+    });
+
+    el('tabByPlatform').addEventListener('click', () => {
+      state.summaryMode = 'by_platform';
+      renderAll();
+    });
+
+    el('resetFiltersBtn').addEventListener('click', () => {
+      state.brandId = 'all';
+      state.platform = 'all';
+      state.search = '';
+      el('filterSearch').value = '';
+      el('filterBrand').value = 'all';
+      el('filterPlatform').value = 'all';
+      renderAll();
+    });
+
+    el('retryLoadBtn').addEventListener('click', () => {
+      state.viewState = 'normal';
+      el('simState').value = 'normal';
+      showFeedback('success', 'Koneksi analitik pulih. Data performa berhasil dimuat.');
+      renderAll();
+    });
+
+    el('resetFilterErrorBtn').addEventListener('click', () => {
+      state.viewState = 'normal';
+      state.brandId = 'all';
+      state.platform = 'all';
+      el('simState').value = 'normal';
+      el('filterPlatform').value = 'all';
+      renderAll();
+    });
+
+    el('emptyCollectBtn').addEventListener('click', () => {
+      state.viewState = 'normal';
+      el('simState').value = 'normal';
+      openCollectModal();
+    });
+
+    el('openCollectModalBtn').addEventListener('click', openCollectModal);
+
+    el('confirmCollectBtn').addEventListener('click', () => {
+      const tenant = getActiveTenant();
+      const brandMap = getBrandMap(tenant);
+      const targetBrands = state.brandId === 'all'
+        ? tenant.brands
+        : tenant.brands.filter((b) => b.id === state.brandId);
+
+      const eligibleCount = targetBrands
+        .flatMap((b) => b.accounts)
+        .filter((a) => a.status === 'available').length;
+
+      const labelScope = state.brandId === 'all'
+        ? `${targetBrands.length} brand milik ${tenant.name}`
+        : `brand ${brandMap.get(state.brandId)?.name} (${tenant.name})`;
+
+      tenant.lastRun = 'Baru saja (Simulasi WIB)';
+      state.cooldownUntilMs = Date.now() + 30000;
+      closeAllModals();
+      showFeedback(
+        'success',
+        `Pengambilan data selesai untuk ${labelScope}: ${eligibleCount} akun aktif diperbarui, akun tenant lain tidak disentuh.`
+      );
+      renderAll();
+    });
+
+    el('openScheduleBtn').addEventListener('click', () => {
+      el('schedActiveInput').checked = state.scheduleActive;
+      el('schedWindowSelect').value = state.scheduleTime;
+      el('scheduleModalBackdrop').classList.add('open');
+    });
+
+    el('saveScheduleBtn').addEventListener('click', () => {
+      state.scheduleActive = el('schedActiveInput').checked;
+      state.scheduleTime = el('schedWindowSelect').value;
+      closeAllModals();
+      showFeedback(
+        'info',
+        state.scheduleActive
+          ? `Jadwal harian diatur ke ${state.scheduleTime} dengan eksekusi bertahap antar-tenant.`
+          : 'Jadwal otomatis dini hari dijeda sementara.'
+      );
+      renderAll();
+    });
+
+    el('dismissFeedbackBtn').addEventListener('click', () => {
+      el('feedbackBanner').classList.remove('visible');
+    });
+
+    document.addEventListener('click', (e) => {
+      const closeTarget = e.target.closest('[data-close-modal]');
+      if (closeTarget) {
+        closeAllModals();
+        return;
+      }
+
+      if (e.target.classList.contains('modal-backdrop')) {
+        closeAllModals();
+        return;
+      }
+
+      const brandBtn = e.target.closest('[data-select-brand]');
+      if (brandBtn) {
+        const id = brandBtn.getAttribute('data-select-brand');
+        state.brandId = state.brandId === id ? 'all' : id;
+        if (state.brandId === 'all') state.platform = 'all';
+        el('filterBrand').value = state.brandId;
+        el('filterPlatform').value = state.platform;
+        renderAll();
+        return;
+      }
+
+      const drillCell = e.target.closest('[data-drill-brand]');
+      if (drillCell) {
+        const bId = drillCell.getAttribute('data-drill-brand');
+        const plat = drillCell.getAttribute('data-drill-platform');
+        const alreadySame = state.brandId === bId && state.platform === plat;
+        state.brandId = alreadySame ? 'all' : bId;
+        state.platform = alreadySame ? 'all' : plat;
+        el('filterBrand').value = state.brandId;
+        el('filterPlatform').value = state.platform;
+        renderAll();
+        return;
+      }
+
+      const platBtn = e.target.closest('[data-filter-platform]');
+      if (platBtn) {
+        const plat = platBtn.getAttribute('data-filter-platform');
+        state.platform = state.platform === plat ? 'all' : plat;
+        el('filterPlatform').value = state.platform;
+        renderAll();
+        return;
+      }
+
+      const postBtn = e.target.closest('[data-open-post]');
+      if (postBtn) {
+        openPostDetail(postBtn.getAttribute('data-open-post'));
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAllModals();
+      }
+    });
+
+    setInterval(() => {
+      if (state.cooldownUntilMs > 0 && state.cooldownUntilMs > Date.now() - 1500) {
+        updateCollectButtonState();
+      }
+    }, 1000);
+
+    renderAll();
+  </script>
+</body>
+</html>

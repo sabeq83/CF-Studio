@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup — Sidebar PUBLISHING (CF Library / Scheduling / Publishing / Performance)</title>
+  <style>
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --canvas: #080c14;
+      --sidebar: #0c121e;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-backdrop: rgba(2, 6, 14, 0.76);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --link: #67e8f9;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --platform-tiktok: #2dd4bf;
+      --platform-facebook: #60a5fa;
+      --platform-instagram: #f472b6;
+      --platform-youtube: #ef4444;
+      --platform-threads: #cbd5e1;
+      --platform-linkedin: #38bdf8;
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --sidebar: #ffffff;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --overlay-backdrop: rgba(15, 23, 42, 0.54);
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5c6b80;
+      --border-subtle: #d8e0ea;
+      --border-strong: #aebccd;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --link: #075ea8;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 10px 28px rgba(31, 45, 61, 0.08);
+      --platform-tiktok: #0d9488;
+      --platform-facebook: #1769c2;
+      --platform-instagram: #be185d;
+      --platform-youtube: #c81e1e;
+      --platform-threads: #334155;
+      --platform-linkedin: #0369a1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    button, select, input { font: inherit; color: inherit; }
+    :focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus-ring) 78%, transparent);
+      outline-offset: 2px;
+    }
+
+    .mockup-bar {
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .mockup-pill {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--status-info-soft);
+      color: var(--status-info);
+      font-weight: 700;
+    }
+    .btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 36px;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    /* App Shell Layout */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      min-height: calc(100vh - 56px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .brand-logo {
+      padding: 4px 8px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .sec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+    }
+    .sec-count {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+      font-size: 10px;
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-item {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      text-align: left;
+      min-height: 40px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-item:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .nav-item.active {
+      background: var(--surface-interactive);
+      border-color: var(--action-primary);
+      color: var(--action-primary);
+    }
+    .nav-badge-new {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    /* Mobile top bar */
+    .mobile-header {
+      display: none;
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Content Area */
+    .main-area {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+    .route-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+      width: fit-content;
+    }
+    .route-pill code { font-family: var(--font-mono); color: var(--action-primary); font-weight: 700; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .field-control {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 40px;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .stat-val { font-family: var(--font-mono); font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .plat-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .plat-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+    }
+    .plat-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .plat-num { font-family: var(--font-mono); font-size: 22px; font-weight: 800; margin-top: 6px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th {
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      font-size: 12px;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-family: var(--font-mono); }
+    .brand-text-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--link);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .brand-text-btn:hover { text-decoration: underline; }
+
+    /* Mobile Drawer */
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      z-index: 900;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer-panel {
+      width: 270px;
+      max-width: 85vw;
+      height: 100%;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (max-width: 1024px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .mobile-header { display: flex; }
+      .plat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .main-area { padding: 14px; }
+      .hero-stats { grid-template-columns: 1fr; }
+      .plat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-item, .btn, .field-control { min-height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-bar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="mockup-pill">MOCKUP SIDEBAR PUBLISHING</span>
+      <span>Hapus <strong>ContentFlow Hub</strong> &rarr; 4 Menu Terpisah + Hapus Badge Brand di CF Publishing</span>
+    </div>
+    <button type="button" class="btn" onclick="toggleTheme()">🌙 Dark / ☀️ Light</button>
+  </div>
+
+  <header class="mobile-header">
+    <strong>MAKNA Flow</strong>
+    <button type="button" class="btn" onclick="openDrawer(true)">☰ Menu</button>
+  </header>
+
+  <div class="drawer-backdrop" id="mobileDrawer" onclick="openDrawer(false)">
+    <aside class="drawer-panel" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
+        <strong>Menu Navigasi</strong>
+        <button type="button" class="btn" onclick="openDrawer(false)">Tutup</button>
+      </div>
+      <div id="mobilePublishingList"></div>
+    </aside>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Sidebar Utama">
+      <div class="brand-logo">
+        <div class="brand-title">MAKNA Flow</div>
+        <div class="brand-sub">Internal Enterprise</div>
+      </div>
+
+      <button type="button" class="nav-item" onclick="alert('Navigasi ke /dashboard')">
+        <span>◈</span><span>Dashboard</span>
+      </button>
+
+      <div>
+        <button type="button" class="sec-header" aria-expanded="false">
+          <span>PLANNING</span><span class="sec-count">10</span>
+        </button>
+      </div>
+      <div>
+        <button type="button" class="sec-header" aria-expanded="false">
+          <span>WORKFLOW</span><span class="sec-count">7</span>
+        </button>
+      </div>
+      <div>
+        <button type="button" class="sec-header" aria-expanded="true">
+          <span>PUBLISHING</span><span class="sec-count">5</span>
+        </button>
+        <div class="nav-list" id="desktopPublishingList"></div>
+      </div>
+      <div>
+        <button type="button" class="sec-header" aria-expanded="false">
+          <span>TOOLS</span><span class="sec-count">2</span>
+        </button>
+      </div>
+      <div>
+        <button type="button" class="sec-header" aria-expanded="false">
+          <span>SYSTEM</span><span class="sec-count">4</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div class="route-pill">
+        <span>Rute Aktif:</span>
+        <code id="activeRouteLabel">/content-flow?view=analytics</code>
+      </div>
+
+      <div id="pageContent"></div>
+    </main>
+  </div>
+
+  <script>
+    const PUBLISHING_MENUS = [
+      { id: 'library', label: 'CF Library', href: '/content-flow', icon: '📚' },
+      { id: 'publishing', label: 'CF Scheduling', href: '/content-flow?view=publishing', icon: '⏱️' },
+      { id: 'reporting', label: 'CF Publishing', href: '/content-flow?view=analytics', icon: '📊' },
+      { id: 'performance', label: 'CF Performance', href: '/performance', icon: '📈' },
+      { id: 'exporter', label: 'Recipe Exporter', href: '/recipe-exporter', icon: '📱' }
+    ];
+
+    let activeMenu = 'reporting';
+    let selectedBrand = 'momais_story';
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+
+    function openDrawer(open) {
+      document.getElementById('mobileDrawer').classList.toggle('open', open);
+    }
+
+    function selectMenu(id) {
+      activeMenu = id;
+      openDrawer(false);
+      render();
+    }
+
+    function renderMenuItems(containerId) {
+      document.getElementById(containerId).innerHTML = `
+        <div class="nav-list">
+          ${PUBLISHING_MENUS.map(m => `
+            <button type="button" class="nav-item ${activeMenu === m.id ? 'active' : ''}" onclick="selectMenu('${m.id}')">
+              <span>${m.icon}</span>
+              <span>${m.label}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function render() {
+      renderMenuItems('desktopPublishingList');
+      renderMenuItems('mobilePublishingList');
+
+      const current = PUBLISHING_MENUS.find(m => m.id === activeMenu);
+      document.getElementById('activeRouteLabel').textContent = current.href;
+
+      const content = document.getElementById('pageContent');
+      if (activeMenu !== 'reporting') {
+        content.innerHTML = `
+          <section class="card">
+            <h1 style="margin:0;font-size:20px;font-weight:800;">${current.icon} ${current.label}</h1>
+            <p style="margin:0;color:var(--text-secondary);font-size:13px;">
+              Menu aktif di sidebar menunjuk tepat ke <code>${current.href}</code> (active state dibedakan berdasarkan pathname + query <code>?view=...</code>).
+            </p>
+          </section>
+        `;
+        return;
+      }
+
+      content.innerHTML = `
+        <div>
+          <h1 style="margin:0;font-size:22px;font-weight:800;">ContentFlow Hub — Publishing Stats</h1>
+          <p style="margin:4px 0 0;font-size:13px;color:var(--text-secondary);">
+            Tanpa bar badge/pill brand di atas filter &mdash; pemilihan brand cukup lewat dropdown <strong>Brand</strong>.
+          </p>
+        </div>
+
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <strong style="font-size:14px;">Filter Publishing Stats</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn">Export CSV Harian</button>
+              <button type="button" class="btn">Export CSV Brand</button>
+              <button type="button" class="btn btn-primary">Terapkan Filter</button>
+            </div>
+          </div>
+          <div class="filter-grid">
+            <div>
+              <label class="field-label" for="rSel">Rentang Waktu</label>
+              <select id="rSel" class="field-control">
+                <option selected>Hari Ini (WIB)</option>
+                <option>Kemarin (WIB)</option>
+                <option>7 Hari Terakhir</option>
+                <option>Custom Tanggal (Pilih Kalender)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="bSel">Brand</label>
+              <select id="bSel" class="field-control" onchange="selectedBrand=this.value;render()">
+                <option value="all" ${selectedBrand==='all'?'selected':''}>Semua Brand</option>
+                <option value="momais_story" ${selectedBrand==='momais_story'?'selected':''}>@momais_story</option>
+                <option value="nutribake" ${selectedBrand==='nutribake'?'selected':''}>@nutribake</option>
+                <option value="dapurbotani" ${selectedBrand==='dapurbotani'?'selected':''}>@dapurbotani</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="pSel">Platform</label>
+              <select id="pSel" class="field-control">
+                <option>Semua Platform (6 Kanal)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="dSel">Berdasarkan Tanggal</label>
+              <select id="dSel" class="field-control">
+                <option>Tanggal Publish (Default · WIB)</option>
+                <option>Tanggal Produksi (Created)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="hero-stats">
+          <div class="stat-card">
+            <div class="stat-label">Total Post Published</div>
+            <div class="stat-val">5</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Video Unik Tayang</div>
+            <div class="stat-val">5</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Platform Aktif Terisi</div>
+            <div class="stat-val">2 / 6</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <strong style="font-size:15px;">Total Post Published per Platform</strong>
+          <div class="plat-grid">
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-tiktok)"></span>TikTok</div><div class="plat-num">3</div></div>
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-facebook)"></span>Facebook</div><div class="plat-num">2</div></div>
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-instagram)"></span>Instagram</div><div class="plat-num">0</div></div>
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-youtube)"></span>YouTube</div><div class="plat-num">0</div></div>
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-threads)"></span>Threads</div><div class="plat-num">0</div></div>
+            <div class="plat-card"><div class="plat-head"><span class="dot" style="background:var(--platform-linkedin)"></span>LinkedIn</div><div class="plat-num">0</div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <strong style="font-size:15px;">Ringkasan per Brand (tanpa badge chip)</strong>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Brand</th><th class="num">Total Post</th><th class="num">TT</th><th class="num">FB</th><th class="num">IG</th><th class="num">YT</th><th class="num">TH</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><button type="button" class="brand-text-btn" onclick="selectedBrand='momais_story';render()">@momais_story</button></td>
+                  <td class="num"><strong>5</strong></td><td class="num">3</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <strong style="font-size:15px;">Ringkasan per Produk (tanpa badge chip)</strong>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Nama Produk</th><th>Brand</th><th class="num">Total Post</th><th class="num">TT</th><th class="num">FB</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Mom Uung Mylkflow Susu Pelancar ASI French Vanilla 5 x 30 g</strong></td>
+                  <td><span style="font-weight:600;color:var(--text-secondary);">@momais_story</span></td>
+                  <td class="num"><strong>2</strong></td><td class="num">1</td><td class="num">1</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>

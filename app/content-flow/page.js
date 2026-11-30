@@ -105,13 +105,17 @@ function ContentFlowHubPageContent() {
   const router = useRouter();
   const accountQuery = searchParams.get('account') || 'all';
   const requestedView = searchParams.get('view');
-  const initialView = ['library', 'publishing', 'analytics'].includes(requestedView)
+  const resolvedView = ['library', 'publishing', 'analytics'].includes(requestedView)
     ? requestedView
     : 'library';
 
-  const [mainView, setMainView] = useState(initialView);
+  const [mainView, setMainView] = useState(resolvedView);
   const [schedulePreloadItem, setSchedulePreloadItem] = useState(null);
   const [bulkPreloadItems, setBulkPreloadItems] = useState(null);
+
+  useEffect(() => {
+    setMainView(resolvedView);
+  }, [resolvedView]);
 
   const handleSwitchView = useCallback((newView) => {
     setMainView(newView);
@@ -120,6 +124,17 @@ function ContentFlowHubPageContent() {
       params.delete('view');
     } else {
       params.set('view', newView);
+    }
+    router.replace(`/content-flow?${params.toString()}`);
+  }, [searchParams, router]);
+
+  const handleSelectBrandTab = useCallback((newAccount) => {
+    setAccountFilter(newAccount);
+    const params = new URLSearchParams(searchParams.toString());
+    if (!newAccount || newAccount === 'all') {
+      params.set('account', 'all');
+    } else {
+      params.set('account', newAccount);
     }
     router.replace(`/content-flow?${params.toString()}`);
   }, [searchParams, router]);
@@ -813,96 +828,22 @@ function ContentFlowHubPageContent() {
                 </div>
                 <div>
                   <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                    ContentFlow Publishing Tracker Hub
+                    {mainView === 'publishing'
+                      ? 'CF Scheduling'
+                      : mainView === 'analytics'
+                        ? 'CF Publishing'
+                        : 'CF Library'}
                   </h1>
                   <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '2px 0 0' }}>
-                    Pusat pemantauan & manajemen status tayang konten media sosial dari seluruh mesin kampanye CF Studio.
+                    {mainView === 'publishing'
+                      ? 'Penjadwalan & antrean tayang konten ke akun media sosial.'
+                      : mainView === 'analytics'
+                        ? 'Statistik jumlah post ter-publish per tanggal WIB, brand, dan platform.'
+                        : 'Pusat aset video & artikel siap tayang dari seluruh mesin kampanye CF Studio.'}
                   </p>
                 </div>
               </div>
             </div>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-              {(!currentUser || currentUser.role === 'admin') && (
-                <button
-                  onClick={openAdminScheduleModal}
-                  style={{
-                    padding: '10px 18px', background: 'linear-gradient(135deg, var(--status-neutral) 0%, var(--status-neutral) 100%)',
-                    color: 'var(--text-primary)', border: '1px solid var(--status-neutral)', borderRadius: '10px', fontWeight: 700, cursor: 'pointer',
-                    fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(168, 85, 247, 0.35)'
-                  }}
-                  title="Atur 5 Produk Aktif & Target Posting (Admin Only)"
-                >
-                  <span>📅 Skedul Controller (Admin)</span>
-                </button>
-              )}
-              <button
-                onClick={handleTriggerRetroSync}
-                disabled={syncing}
-                style={{
-                  padding: '10px 18px', background: syncing ? 'var(--bg-secondary)' : 'linear-gradient(135deg, var(--status-success) 0%, var(--status-success) 100%)',
-                  color: 'var(--text-primary)', border: '1px solid var(--status-success)', borderRadius: '10px', fontWeight: 700, cursor: syncing ? 'not-allowed' : 'pointer',
-                  fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 14px var(--status-success-soft)'
-                }}
-              >
-                <RefreshCwIcon style={{ width: 14, height: 14, animation: syncing ? 'spin 1s linear infinite' : 'none' }} />
-                <span>{syncing ? '⏳ Menyinkronkan...' : '🔄 Sync Seluruh Aset Kampanye'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Primary View Switcher: Content Library vs Publishing Scheduler vs Analytics */}
-          <div className="contentflow-view-tabs" style={{ display: 'flex', gap: '10px', marginBottom: '20px', paddingBottom: '14px' }}>
-            <button
-              onClick={() => { handleSwitchView('library'); setSchedulePreloadItem(null); }}
-              className={`content-action contentflow-view-tab ${mainView === 'library' ? 'contentflow-view-tab-active' : ''}`}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: 750,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <LayersIcon style={{ width: 15, height: 15 }} />
-              <span>▣ Content Library</span>
-            </button>
-            <button
-              onClick={() => handleSwitchView('publishing')}
-              className={`content-action contentflow-view-tab ${mainView === 'publishing' ? 'contentflow-view-tab-active' : ''}`}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: 750,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <ClockIcon style={{ width: 15, height: 15 }} />
-              <span>⏱️ Publishing Scheduler</span>
-            </button>
-            <button
-              onClick={() => handleSwitchView('analytics')}
-              className={`content-action contentflow-view-tab ${mainView === 'analytics' ? 'contentflow-view-tab-active' : ''}`}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: 750,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <span>⌁ Analytics & Reporting</span>
-            </button>
           </div>
 
           {mainView === 'publishing' ? (
@@ -917,7 +858,7 @@ function ContentFlowHubPageContent() {
               }}
             />
           ) : mainView === 'analytics' ? (
-            <ContentFlowAnalytics accountQuery={accountQuery} />
+            <ContentFlowAnalytics accountQuery={accountQuery} onAccountChange={handleSelectBrandTab} />
           ) : (
             <>
               {/* Modal Overlay Scheduler — tampil di atas library tanpa pindah tab (Unified Single & Bulk) */}
@@ -1166,10 +1107,7 @@ function ContentFlowHubPageContent() {
             }}>
               <button
                 className={`contentflow-brand-tab ${accountFilter === 'all' ? 'contentflow-brand-tab-active' : ''}`}
-                onClick={() => {
-                  setAccountFilter('all');
-                  router.push('/content-flow?account=all');
-                }}
+                onClick={() => handleSelectBrandTab('all')}
                 style={{
                   padding: '7px 16px',
                   borderRadius: '20px',
@@ -1197,10 +1135,7 @@ function ContentFlowHubPageContent() {
                     <button
                       className={`contentflow-brand-tab ${isSelected ? 'contentflow-brand-tab-active' : ''}`}
                       key={acc}
-                      onClick={() => {
-                        setAccountFilter(acc);
-                        router.push(`/content-flow?account=${encodeURIComponent(acc)}`);
-                      }}
+                      onClick={() => handleSelectBrandTab(acc)}
                       style={{
                         padding: '7px 16px',
                         borderRadius: '20px',

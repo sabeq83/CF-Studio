@@ -4,12 +4,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import ContentFlowLogo from './ContentFlowLogo';
 import ThemeToggle from './ThemeToggle';
-import { menuKeyMap } from '../../lib/sidebar-nav';
+import { menuKeyMap, isNavItemActive } from '../../lib/sidebar-nav';
 
 export default function MobileNav({
   user,
   groupedSections = [],
   pathname,
+  currentView = null,
   currentAccount = 'all',
   userBrandAccounts = [],
   handleLogout
@@ -22,21 +23,21 @@ export default function MobileNav({
   // Accordion state di dalam drawer
   const [openSection, setOpenSection] = useState(null);
 
-  // Auto-expand section aktif berdasarkan pathname
+  // Auto-expand section aktif berdasarkan pathname & ?view=
   useEffect(() => {
     if (!pathname) return;
     for (const sec of groupedSections) {
-      if (sec.items.some(item => pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href)))) {
+      if (sec.items.some(item => isNavItemActive(item.href, pathname, currentView))) {
         setOpenSection(sec.name);
         break;
       }
     }
-  }, [pathname, groupedSections]);
+  }, [pathname, currentView, groupedSections]);
 
-  // Tutup drawer secara otomatis saat rute berpindah
+  // Tutup drawer secara otomatis saat rute atau view berpindah
   useEffect(() => {
     setIsOpen(false);
-  }, [pathname]);
+  }, [pathname, currentView]);
 
   // Kunci scroll halaman belakang dan atur fokus keyboard saat drawer terbuka
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function MobileNav({
 
   // Cek hak akses untuk item bilah bawah
   const isMenuAllowed = (href) => {
-    if (href === '/' || href === '/dashboard' || href === '/content-flow') return true;
+    if (href === '/' || href === '/dashboard' || href.startsWith('/content-flow')) return true;
     if (!user) return true;
     if (user.role === 'admin' || user.role === 'superadmin') return true;
 
@@ -194,7 +195,7 @@ export default function MobileNav({
                 {isExpanded && (
                   <div className="mobile-drawer-section-items">
                     {sec.items.map((item) => {
-                      const isActive = pathname === item.href;
+                      const isActive = isNavItemActive(item.href, pathname, currentView);
                       return (
                         <Link
                           key={item.href}
@@ -264,8 +265,8 @@ export default function MobileNav({
             href="/content-flow"
             className={`mobile-bottom-item ${pathname?.startsWith('/content-flow') ? 'active' : ''}`}
           >
-            <span className="mobile-bottom-icon">📊</span>
-            <span className="mobile-bottom-label">ContentFlow</span>
+            <span className="mobile-bottom-icon">📚</span>
+            <span className="mobile-bottom-label">CF Library</span>
           </Link>
         )}
 

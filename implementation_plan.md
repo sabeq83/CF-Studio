@@ -1,146 +1,135 @@
-# Rencana Implementasi: Dashboard Statistik Produksi (`/dashboard`) & Perbaikan Timezone WIB (`GMT+7`)
+# Implementation Plan: Perbaikan & Redesign CF Performance (`/performance`)
 
-**Branch:** `fitur/dashboard-production-stats-wib`  
-**Basis Usulan:** [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](catatan-kerja/usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md)
-
-## Keputusan Desain yang Disetujui Pengguna
-1. **Pengganti `/dashboard`**: Statistik Produksi menggantikan halaman [app/dashboard/page.js](file:///Users/sabeqmmursyid/_cfstudio/app/dashboard/page.js) secara langsung (tidak menambah menu baru di sidebar; `cf_get_studio_stats` MCP tetap dilayani oleh `/api/v2/dashboard/stats` untuk kompatibilitas mundur).
-2. **Tanpa Kartu Biaya Token**: Ringkasan biaya token (`ai_token_usage_ledger`) tidak ditampilkan di `/dashboard` dan tetap dipusatkan di `/reports`.
-3. **Konsistensi Tanggal WIB Menyeluruh**: Perbaikan timezone ke WIB (`Asia/Jakarta`, `GMT+7`) diterapkan pada Pillar Campaign, Multiplier Labs, serta diseragamkan sekalian ke Recipe Labs (`RecipeLabsConfigurationForm.js`) dan RE Campaign (`ReCampaignConfigurationForm.js`).
-4. **Cakupan Dashboard, Penamaan Engine & Penyamaran Mesin Render**: Statistik Produksi di `/dashboard` mencakup seluruh jalur produksi (**Pillar**, **Multiplier**, **Auto Pipeline**, **RE Campaign**, **Recipe Labs**). Label tampilan engine disederhanakan menjadi **`Pillar`** (bukan `Pillar / OPC`) dan **`Multiplier`** (bukan `Multiplier Labs`). Seluruh label/teks UI tidak menampilkan nama `G-Labs` secara eksplisit (disamarkan menjadi **Mesin Render Visual** / **Render Engine**).
+**Tanggal:** 30 November 2026  
+**Target Branch Dev:** `fitur/content-flow-analytics-v2`  
+**Usulan Acuan:** [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](catatan-kerja/usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md)  
+**Mockup Disetujui:** [public/mockup_cf_performance_v2.html](public/mockup_cf_performance_v2.html)  
 
 ---
 
 ## Execution Task List
 
-- [x] **Tahap 1 — Mockup HTML Interaktif (`public/mockup_dashboard_production_stats.html`)**: Buat mockup standalone (Light/Dark Mode, Semantic CSS Tokens dari `app/theme.css`, responsif desktop/tablet/mobile, simulasi state Normal/Empty/Loading/Error, filter WIB, grafik tren harian semua engine, matriks brand & engine dengan label `Pillar` dan `Multiplier`, diagnosa bottleneck dengan nama mesin render disamarkan + aksi cepat, serta preview perbandingan perbaikan timestamp WIB di Pillar & Multiplier) dan sajikan di `http://127.0.0.1:4199/mockup_dashboard_production_stats.html` untuk review pengguna sebelum mengedit backend atau React/Next.js.
-- [x] **Tahap 2 — Perbaikan Timezone Backend & Helper WIB (`lib/db-pg.js`, `lib/date-wib.js`, `lib/re-multiplier-worker.js`)**: Tambahkan parser OID `1114` (`TIMESTAMP WITHOUT TIME ZONE`) di `lib/db-pg.js` agar string naive PostgreSQL (`Etc/UTC`) dibaca sebagai UTC (bukan timezone OS `Asia/Jakarta`), buat helper bersama `lib/date-wib.js` (`parseDbTimestampUtc`, `formatWibDateTime`, `formatWibTime`, `getWibDateKey`), dan tambahkan unit test `tests/date-wib-timezone.test.js`.
-- [x] **Tahap 3 — Pembaruan Tampilan Tanggal WIB di UI Campaign (`app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`, `app/multiplier-lab/[id]/page.js`, `app/components/campaign-forms/MultiplierConfigurationForm.js`, `RecipeLabsConfigurationForm.js`, `ReCampaignConfigurationForm.js`)**: Ganti seluruh `.toLocaleString('id-ID')` / `.toLocaleTimeString('id-ID')` di halaman daftar & detail kampanye menjadi helper WIB (`Asia/Jakarta` + label `WIB`).
-- [x] **Tahap 4 — Backend Statistik Produksi (`lib/production-stats.js`, `app/api/v2/dashboard/production-stats/route.js`)**: Bangun agregasi PostgreSQL terisolasi tenant + RBAC brand untuk seluruh engine (`pillar_campaign_items`, `re_multiplier_tasks`, `auto_pipeline_jobs`, `re_campaign_items`, `recipe_items`, `glabs_tasks` yang dilabeli netral sebagai Mesin Render Visual, `content_flow_items`, `publishing_jobs`) berbasis hari WIB (`00:00–23:59`), lengkap dengan endpoint export CSV dan unit test `tests/production-stats.test.js`.
-- [x] **Tahap 5 — Implementasi UI `/dashboard` (`app/dashboard/page.js`)**: Ganti halaman Dashboard lama dengan antarmuka Statistik Produksi terpadu semua engine sesuai mockup yang disetujui (label `Pillar` dan `Multiplier`, tanpa menyebut nama `G-Labs`, 100% semantic tokens, Light/Dark mode, mobile-ready, empty/loading/error state).
-- [x] **Tahap 6 — Verifikasi, Build & Deploy Dev (`5020`)**: Jalankan unit test (`PG_SEARCH_PATH=dev`), `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, perbarui kartu menu [dashboard.md](file:///Users/sabeqmmursyid/_cfstudio/sot/menus/kartu/dashboard.md), push branch `fitur/dashboard-production-stats-wib`, dan deploy ke server Dev (`5020`).
+- [x] **Tahap 1 — Mockup HTML (`public/mockup_cf_performance_v2.html`)**: Mockup interaktif dengan 100% semantic tokens (`Light`/`Dark`), tenant switcher, modal Ambil Data tersaring brand, modal jadwal `00:30 WIB`, matriks Per Brand × Per Platform, dan tabel post telah disetujui pengguna.
+- [x] **Tahap 2 — Shared Brand Mapper & Scoping Collector (`lib/analytics-brand-mapper.js`, `lib/metrics-collector.js`)**: Buat helper pemetaan presisi `publishing_accounts` ke `brand_profiles` milik tenant (tanpa substring match kosong/salah cocok) + helper query `getTenantScopedBrands`, lalu perbaiki `collectMetrics()` agar hanya menarik akun milik brand tenant aktif, menyelaraskan `insights_status`, dan memakai `COALESCE(published_at, updated_at, created_at)`.
+- [x] **Tahap 3 — Multi-Tenant Staggered Scheduler (`lib/metrics-scheduler.js`, `lib/campaign-scheduler.js`)**: Pindahkan logic tick analitik ke modul terpisah dengan jadwal default `00:30 WIB` (jendela `00:30–02:00 WIB`), memproses seluruh tenant aktif secara bertahap (maksimal 1 tenant per tick, kunci harian per `tenantId`).
+- [x] **Tahap 4 — Amankan & Lengkapi Endpoint `/api/v2/analytics/*` (`collect`, `schedule`, `health`, `accounts`, `posts`)**: Terapkan `withTenantContext()`, RBAC brand (`assignedBrandIds`/`assignedBrandNames`), filter `brandId` di level SQL sebelum `LIMIT/OFFSET`, agregasi `brandBreakdown` (Brand × Platform), matrix post counts, cooldown manual collect (HTTP 429), dan endpoint pengaturan jadwal `/api/v2/analytics/schedule`.
+- [x] **Tahap 5 — Redesign Halaman `CF Performance` (`app/performance/page.js`, `app/performance/performance.module.css`)**: Coding ulang UI sesuai mockup yang disetujui menggunakan 100% semantic tokens, dropdown brand dinamis sesuai tenant, modal Ambil Data tersaring brand/tenant, strip & modal jadwal `00:30 WIB`, 4 KPI, tab **Per Brand** & **Per Platform**, tabel/kartu post + modal detail post, serta state Loading/Empty/Error.
+- [x] **Tahap 6 — Unit Test, Kartu Menu, Build & Deploy Dev (`5020`)**: Buat unit test mapper & collector/scheduler scoping (`PG_SEARCH_PATH=dev`), jalankan build lokal (`DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`), perbarui `sot/menus/kartu/performance.md`, commit, push, dan deploy ke Dev (`5020`).
 
 ---
 
-## Ringkasan Perubahan (Before & After)
+## Potongan Kode Sebelum & Sesudah (Before & After)
 
-### 1. `lib/db-pg.js` (Parser OID `1114` `TIMESTAMP WITHOUT TIME ZONE` sebagai UTC)
+### 1. `lib/analytics-brand-mapper.js` (File Baru)
+Memisahkan logic pencocokan brand agar tidak tersebar duplikat di `accounts/route.js` & `posts/route.js` dan dipakai juga oleh `collectMetrics()`.
 
-**Code Sebelum (Current/Before):**
+**Code Sesudah (Proposed/After):**
 ```js
-// Parse tipe PostgreSQL DATE (OID: 1082) sebagai raw string 'YYYY-MM-DD'
-// Mencegah pergeseran hari akibat konversi UTC vs Local Timezone
-types.setTypeParser(1082, (val) => val);
+export function cleanBrandToken(value) { ... }
+export function resolveAccountBrand(account, brands = []) { ... }
+export async function getTenantScopedBrands(tenantId, user = null) { ... }
+export async function getTenantMappedAccounts({ tenantId, brands, brandId = null, platform = null, accountId = null, onlyMapped = true }) { ... }
+```
+
+### 2. `lib/metrics-collector.js`
+
+**Code Sebelum (Current/Before)** (baris 49–88 & 183–209):
+```js
+export async function collectMetrics({ tenantId = 'default_tenant', now = new Date(), dryRun = false, accountId = null } = {}) {
+  ...
+  let accSql = `
+    SELECT id, tenant_id, platform, display_name, facebook_page_id, instagram_user_id,
+           provider, provider_account_id, token_ciphertext, status
+    FROM publishing_accounts
+    WHERE tenant_id = $1 AND status = 'active'
+  `;
+  ...
+  const accRes = await pgQuery(accSql, accParams);
+  const accounts = accRes.rows;
+  ...
+  SET insights_status = 'ok', ... // dan 'unavailable' untuk FB tanpa Meta
+  ...
+  WHERE tenant_id = $1 AND account_id = $2 AND status = 'published' AND created_at >= $3
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-// Parse tipe PostgreSQL DATE (OID: 1082) sebagai raw string 'YYYY-MM-DD'
-// Mencegah pergeseran hari akibat konversi UTC vs Local Timezone
-types.setTypeParser(1082, (val) => val);
-
-// PostgreSQL server memakai TimeZone = Etc/UTC, sehingga kolom TIMESTAMP WITHOUT TIME ZONE (OID: 1114)
-// menyimpan jam UTC tanpa offset. Paksa parsing sebagai UTC agar node-postgres tidak menganggapnya
-// sebagai waktu lokal proses Node.js (TZ=Asia/Jakarta) dan menggesernya mundur -7 jam.
-types.setTypeParser(1114, (val) => parsePgTimestampAsUtc(val));
+export async function collectMetrics({
+  tenantId = 'default_tenant',
+  now = new Date(),
+  dryRun = false,
+  accountId = null,
+  brandId = null,
+  allowedAccountIds = null,
+  allowedBrandsOnly = true
+} = {}) {
+  // Saring akun hanya milik brand_profiles pada tenantId (+ filter brandId / allowedAccountIds)
+  // Catat summary.skippedUnmappedCount
+  // insights_status = 'available' | 'permission_missing' | 'unavailable'
+  // publishing_jobs filter memakai COALESCE(published_at, updated_at, created_at) >= $3
+}
 ```
 
----
+### 3. `lib/campaign-scheduler.js` & `lib/metrics-scheduler.js`
 
-### 2. `lib/date-wib.js` (File Baru — Helper Parsing & Format Tanggal WIB)
-
-**Code Sebelum (Current/Before):**
+**Code Sebelum (Current/Before)** (`lib/campaign-scheduler.js` baris 1054–1079):
 ```js
-// Belum ada helper bersama; setiap halaman memanggil langsung:
-new Date(c.created_at).toLocaleString('id-ID')
+  // --- CONTENT PERFORMANCE ANALYTICS COLLECTOR TICK ---
+  const analyticsCollectorActive = (await getSetting('analytics_collector_active')) === 'true';
+  ...
+  const result = await collectMetrics({ tenantId: 'default_tenant', now: new Date() });
 ```
 
 **Code Sesudah (Proposed/After):**
 ```js
-export const WIB_TIME_ZONE = 'Asia/Jakarta';
-
-export function parseTimestampSafe(value) { ... }
-export function formatWibDateTime(value, { includeSeconds = true, includeSuffix = true } = {}) { ... }
-export function formatWibTime(value, { includeSeconds = true, includeSuffix = true } = {}) { ... }
-export function getWibDateString(dateObj = new Date()) { ... }
+  // --- CONTENT PERFORMANCE ANALYTICS COLLECTOR TICK ---
+  try {
+    const { tickAnalyticsCollector } = await import('./metrics-scheduler.js');
+    await tickAnalyticsCollector();
+  } catch (analyticsCollectorErr) {
+    console.error('[Analytics Collector Error]:', analyticsCollectorErr.message);
+  }
 ```
 
----
-
-### 3. `app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`, `app/multiplier-lab/[id]/page.js`, `MultiplierConfigurationForm.js`, `RecipeLabsConfigurationForm.js`, `ReCampaignConfigurationForm.js`
+### 4. `app/api/v2/analytics/{collect,health,accounts,posts,schedule}/route.js`
 
 **Code Sebelum (Current/Before):**
+```js
+function getTenantId(req) {
+  const user = getCurrentUser(req);
+  if (user && user.tenantId && user.tenantId !== '__none__') return user.tenantId;
+  return process.env.DEFAULT_TENANT_ID || 'default_tenant';
+}
+export async function GET(req) { ... } // tanpa withTenantContext & posts filter brandId setelah LIMIT
+```
+
+**Code Sesudah (Proposed/After):**
+```js
+export const GET = withTenantContext(async (req, _context, user) => {
+  const tenantId = user.tenantId;
+  const brands = await getTenantScopedBrands(tenantId, user);
+  // Pre-filter accountIds berdasarkan brands (+ filter brandId/platform)
+  // Query SQL memakai publishing_account_id = ANY($2::text[]) sebelum LIMIT/OFFSET
+});
+```
+
+### 5. `app/performance/page.js` & `app/performance/performance.module.css`
+
+**Code Sebelum (Current/Before)** (`app/performance/page.js` baris 204–209 & 404–405):
 ```jsx
-// app/pillar-campaigns/page.js:2741
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/pillar-campaigns/page.js:2522
-{schedulerDetail.last_tick_at ? new Date(schedulerDetail.last_tick_at).toLocaleTimeString('id-ID') : 'belum ada'}
-// app/pillar-campaigns/[id]/page.js:3766 & 3956
-{new Date(campaign.created_at).toLocaleString('id-ID')}
-{new Date(item.created_at).toLocaleString('id-ID')}
-// app/multiplier-lab/[id]/page.js:793
-{firstTask?.created_at ? new Date(firstTask.created_at).toLocaleString('id-ID') : '-'}
-// app/components/campaign-forms/MultiplierConfigurationForm.js:3315
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/components/campaign-forms/RecipeLabsConfigurationForm.js:2710
-{new Date(c.created_at).toLocaleString('id-ID')}
-// app/components/campaign-forms/ReCampaignConfigurationForm.js:2378
-{new Date(c.created_at).toLocaleString('id-ID')}
-```
-
-**Code Sesudah (Proposed/After):**
-```jsx
-import { formatWibDateTime, formatWibTime } from '@/lib/date-wib';
-
-// Seluruh titik tampilan tanggal/waktu memakai helper WIB konsisten:
-{formatWibDateTime(c.created_at)}
-{schedulerDetail.last_tick_at ? formatWibTime(schedulerDetail.last_tick_at) : 'belum ada'}
-{formatWibDateTime(campaign.created_at)}
-{formatWibDateTime(item.created_at)}
-{firstTask?.created_at ? formatWibDateTime(firstTask.created_at) : '-'}
-```
-
----
-
-### 4. `lib/production-stats.js` & `app/api/v2/dashboard/production-stats/route.js` (File Baru)
-
-**Code Sebelum (Current/Before):**
-```js
-// Sebelumnya /dashboard hanya memanggil:
-// GET /api/stats -> getStats() (angka total statis tanpa filter tanggal/engine)
-// GET /api/v2/dashboard/stats -> stok & published count per brand dari content_flow_items
-```
-
-**Code Sesudah (Proposed/After):**
-```js
-// app/api/v2/dashboard/production-stats/route.js
-// GET /api/v2/dashboard/production-stats?range=30d&brand=all&engine=all&format=json|csv
-// Dilindungi withTenantContext(user), memfilter tenant_id dan RBAC user.assignedBrandNames.
-// Cakupan engine: Pillar, Multiplier, Auto Pipeline, RE Campaign, Recipe Labs,
-// plus kesehatan Mesin Render Visual (glabs_tasks) dan handoff/tayang (content_flow_items, publishing_jobs).
-// Mengembalikan: { kpis, dailyTrend, brandMatrix, engineBreakdown, bottlenecks, attentionItems, renderHealth }
-// Catatan: /api/v2/dashboard/stats tetap dipertahankan untuk MCP cf_get_studio_stats.
-```
-
----
-
-### 5. `app/dashboard/page.js` (Penggantian Halaman Dashboard Lama)
-
-**Code Sebelum (Current/Before):**
-```jsx
-// app/dashboard/page.js (434 baris)
-// Menampilkan 4 kartu statis (contentReadyCount, activeCampaignCount, productCount, platformStats),
-// tabel 5 item terbaru content_flow_items, serta 2 kolom brand stock & platform progress.
+<option value="dapurbotani">Dapur Botani</option>
+<option value="nutribake">NutriBake ID</option>
+<option value="habitfolk">HabitFolk</option>
+<option value="siasatsehat">Siasat Sehat</option>
+...
+background: acc.provider === 'meta' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(236, 72, 153, 0.15)'
 ```
 
 **Code Sesudah (Proposed/After):**
 ```jsx
-// app/dashboard/page.js
-// Halaman Statistik Produksi Terpadu berbasis /api/v2/dashboard/production-stats:
-// - Filter Bar WIB (Rentang Waktu, Brand, Engine: Pillar / Multiplier / Auto Pipeline / Recipe Labs / RE Campaign, Refresh, Export CSV)
-// - 5 Kartu KPI Produksi (Selesai & Rasio Sukses, Total Dimulai, Proses/Review, Gagal & Macet >=60m, Durasi & Sync ContentFlow)
-// - Grafik Tren Harian WIB (toggle Per Status vs Per Engine)
-// - Diagnosa Bottleneck (failed_stage Multiplier, tahap gagal Pillar, Throughput Mesin Render Visual tanpa menyebut G-Labs)
-// - Matriks Per Brand & Perbandingan Per Engine (label "Pillar" dan "Multiplier")
-// - Tabel Item Perlu Tindakan (Gagal, Macet >=60m, Waiting Approval) dengan tautan langsung
+// Dropdown Brand dinamis dari accountsData.brands sesuai tenant aktif & RBAC
+// 100% semantic CSS tokens via performance.module.css
+// Strip jadwal pagi + modal pengaturan jadwal (/api/v2/analytics/schedule)
+// Modal konfirmasi Ambil Data tersaring brand tenant + cooldown handling
+// 4 KPI + Matriks Per Brand & Per Platform (klik untuk drill-down) + Tabel/Kartu Post + Detail Modal
 ```
