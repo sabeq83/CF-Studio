@@ -210,6 +210,7 @@ Terakhir diperbarui: 1 Desember 2026
 
 | File | Ringkasan |
 |---|---|
+| [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
 | [opc_generation_validation_arsip_20261201.md](rencana/opc_generation_validation_arsip_20261201.md) | Arsip Implementation Plan: Gerbang Validasi Output Generate (`VO`, `T2I`, `I2V`, `T2V`, `Caption`) & Smart Resume (`fitur/opc-generation-validation-smart-resume`, dirilis v2.75.0, 1 Des 2026) |
 | [content_flow_performance_v2_arsip_20261130.md](rencana/content_flow_performance_v2_arsip_20261130.md) | Arsip Implementation Plan: Perbaikan & Redesign CF Performance (`/performance`, `fitur/content-flow-analytics-v2`, 30 Nov 2026) |

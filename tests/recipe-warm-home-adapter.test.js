@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRecipeCreativePrompts, processRecipeCampaignCreative } from '../lib/recipe-production-adapter.js';
-import { compileVeoAmbientOnlyPrompt } from '../lib/veo-native-audio.js';
+import { compileVeoAmbientOnlyPrompt, sanitizeAsmrSfxCue } from '../lib/veo-native-audio.js';
+import { buildPlaywrightAudioMix } from '../lib/finishing-overlay-renderer.js';
 import { buildMultiplierPhase2Prompt } from '../lib/prompts.js';
 
 function makeBaseItem(recipeVisualStyle = 'default') {
@@ -204,4 +205,25 @@ test('Blender completeness: smoothie recipe prompt specifies complete countertop
   );
   assert.ok(mulPrompt.includes('APPLIANCE COMPLETENESS'));
   assert.ok(mulPrompt.includes('matte electric motor base with control dial'));
+});
+
+test('ASMR anti-hum: sanitizeAsmrSfxCue strips hum/drone words and no_vo Playwright mix avoids loudnorm boost', () => {
+  assert.equal(
+    sanitizeAsmrSfxCue('Subtle air bubble pop and rich velvety texture hum'),
+    'Subtle air bubble pop and rich velvety texture'
+  );
+  const veoPrompt = compileVeoAmbientOnlyPrompt({
+    basePrompt: 'Clip 6 prompt',
+    sfxCue: 'Creamy vortex blend hum with room tone',
+    withAmbience: false,
+    withSfx: true
+  });
+  assert.ok(!/\bhum\b/i.test(veoPrompt.split('Audio direction:')[1].replace('ZERO continuous background hum', '')));
+
+  const noVoMix = buildPlaywrightAudioMix({ sfxCues: [], totalDuration: 32, loudnessTarget: -21, isNoVoMode: true });
+  assert.ok(!noVoMix.audioFilterComplex.includes('loudnorm'));
+  assert.ok(noVoMix.audioFilterComplex.includes('alimiter=limit=0.89:level=disabled'));
+
+  const voMix = buildPlaywrightAudioMix({ sfxCues: [], totalDuration: 32, loudnessTarget: -14, isNoVoMode: false });
+  assert.ok(voMix.audioFilterComplex.includes('loudnorm=I=-14'));
 });
