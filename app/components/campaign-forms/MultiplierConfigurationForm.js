@@ -89,6 +89,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
 
   const [narrativeMode, setNarrativeMode] = useState('Storytelling');
   const [visualStyle, setVisualStyle] = useState('Cinematic');
+  const [recipeVisualStyle, setRecipeVisualStyle] = useState('default');
   const [targetAi, setTargetAi] = useState('Google Veo (8s)');
   const [videoModel, setVideoModel] = useState('veo_31_lite');
   const [clipDuration, setClipDuration] = useState(8);
@@ -231,6 +232,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
     // Accordion 2: Aesthetics & Visual Settings
     if (config.visual_engine) {
       setVisualStyle(config.visual_engine.visual_style || 'Cinematic');
+      setRecipeVisualStyle(config.visual_engine.recipe_visual_style || 'default');
       setVisualMode(config.visual_engine.visual_mode || 'hybrid_lock');
       setVideoModel(config.visual_engine.video_model || 'veo_31_lite');
       const dur = Number(config.visual_engine.clip_duration ?? 8);
@@ -336,6 +338,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       },
       visual_engine: {
         visual_style: visualStyle,
+        recipe_visual_style: recipeVisualStyle,
         visual_mode: visualMode,
         video_model: videoModel,
         face_visibility: faceVisibility,
@@ -974,7 +977,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
           niche_kb_name: row.niche_kb_name || selectedNicheKb || ''
         })),
         vso_config_json: JSON.stringify({
-          narrativeMode, visualStyle, targetAi, videoModel, clipDuration, aspectRatio, faceVisibility, wordsPerClip,
+          narrativeMode, visualStyle, recipe_visual_style: recipeVisualStyle, targetAi, videoModel, clipDuration, aspectRatio, faceVisibility, wordsPerClip,
           isVsoActive,
           characterConcept: isVsoActive && visualIdentity?.preset_id === 'custom' ? (visualIdentity.visual_overrides_json?.character_concept || characterConcept) : characterConcept,
           subjectDemographic: (isVsoActive && visualIdentity?.preset_id && visualIdentity.preset_id !== 'custom' && visualIdentity.preset_id !== 'inline') ? 'preset_bound' : (isVsoActive && visualIdentity?.preset_id === 'custom' ? (visualIdentity.visual_overrides_json?.subject_demographic || subjectDemographic) : subjectDemographic),
@@ -2574,6 +2577,37 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                           <option value="Macrophotography">Macrophotography</option>
                         </select>
                       </div>
+
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="multiplier-recipe-visual-style">Gaya Visual Dapur / Memasak</label>
+                        <select
+                          id="multiplier-recipe-visual-style"
+                          className="form-input"
+                          value={recipeVisualStyle}
+                          onChange={e => setRecipeVisualStyle(e.target.value)}
+                        >
+                          <option value="default">Bawaan Multiplier (Standard Framing)</option>
+                          <option value="warm_home_close_sequential">Dapur Hangat: Dekat &amp; Runut (ASMR)</option>
+                        </select>
+                      </div>
+
+                      {recipeVisualStyle === 'warm_home_close_sequential' && (
+                        <div
+                          className="form-group"
+                          style={{
+                            gridColumn: 'span 2',
+                            padding: '12px 14px',
+                            borderRadius: 'var(--radius-sm, 8px)',
+                            border: '1px solid var(--action-primary)',
+                            background: 'var(--status-success-soft)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.84rem',
+                            lineHeight: 1.5
+                          }}
+                        >
+                          <strong>Gaya Dapur Hangat Aktif:</strong> Kamera memakai bidikan super dekat Shot A–E (tanpa bidikan lebar), 1 gerakan fisik per klip berurutan, dan unit blender lengkap beserta dudukan mesin &amp; tutup; mendukung baik Voice Over (VO) maupun mode Tanpa VO (ASMR anti-dengung).
+                        </div>
+                      )}
 
                       <div className="form-group" style={{ gridColumn: 'span 2' }}>
                         <label className="form-label">Visual Mode</label>

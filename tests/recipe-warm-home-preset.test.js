@@ -47,4 +47,32 @@ test('T7: Preset Manager form source wires recipe_visual_style in state, mapper,
   assert.ok(pageSrc.includes("recipe_visual_style: f.recipe_visual_style || 'default'"));
   assert.ok(pageSrc.includes('id="preset-recipe-visual-style"'));
   assert.ok(pageSrc.includes('warm_home_close_sequential'));
+  assert.ok(pageSrc.includes("form.campaign_kinds.includes('multiplier_campaign')"));
+});
+
+test('MT5: multiplier_warm_home_asmr_omni4 system preset and MultiplierConfigurationForm wire recipe_visual_style', () => {
+  assert.equal(isSystemOperatorPreset('multiplier_warm_home_asmr_omni4'), true);
+
+  const mulPreset = resolveOperatorPreset('multiplier_warm_home_asmr_omni4');
+  assert.deepEqual(mulPreset.campaign_kinds, ['multiplier_campaign']);
+  assert.equal(mulPreset.basic_strategy.audio_engine_mode, 'no_vo');
+  assert.equal(mulPreset.basic_strategy.generate_recipe, true);
+  assert.equal(mulPreset.visual_engine.video_model, 'omni_flash');
+  assert.equal(mulPreset.visual_engine.clip_duration, 4);
+  assert.equal(mulPreset.visual_engine.target_clips_count, 8);
+  assert.equal(mulPreset.visual_engine.recipe_visual_style, 'warm_home_close_sequential');
+  assert.equal(mulPreset.product_bridging.is_bridging_active, true);
+  assert.equal(mulPreset.product_bridging.vo_product_mention, 'none');
+  assert.equal(mulPreset.workflow.enable_native_ambience, false);
+  assert.equal(mulPreset.workflow.loudness_target, -21);
+  assert.equal(mulPreset.workflow.motion_text_style, 'minimal_white');
+  assert.equal(mulPreset.workflow.motion_text_position, 'top');
+
+  const mulPresets = listOperatorPresetsForCampaignKind('multiplier_campaign', '', 'clean_isolated_tenant');
+  assert.ok(mulPresets.some(p => p.key === 'multiplier_warm_home_asmr_omni4'));
+
+  const formSrc = fs.readFileSync(path.join(process.cwd(), 'app/components/campaign-forms/MultiplierConfigurationForm.js'), 'utf8');
+  assert.ok(formSrc.includes("const [recipeVisualStyle, setRecipeVisualStyle] = useState('default')"));
+  assert.ok(formSrc.includes('setRecipeVisualStyle(config.visual_engine.recipe_visual_style'));
+  assert.ok(formSrc.includes('id="multiplier-recipe-visual-style"'));
 });

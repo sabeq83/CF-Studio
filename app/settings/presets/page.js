@@ -1158,7 +1158,7 @@ export default function PresetsPage() {
                       <input type="number" className="form-input" min="1" max="12" value={form.target_clips_count} onChange={e => setForm({ ...form, target_clips_count: e.target.value })} />
                     </label>
 
-                    {Array.isArray(form.campaign_kinds) && form.campaign_kinds.includes('recipe_campaign') && (
+                    {Array.isArray(form.campaign_kinds) && (form.campaign_kinds.includes('recipe_campaign') || form.campaign_kinds.includes('multiplier_campaign')) && (
                       <div style={{
                         padding: '12px 14px',
                         borderRadius: 'var(--radius-sm)',
@@ -1168,7 +1168,7 @@ export default function PresetsPage() {
                         gap: 6
                       }}>
                         <label className="form-label" htmlFor="preset-recipe-visual-style" style={{ margin: 0 }}>
-                          Gaya Visual Resep
+                          Gaya Visual Dapur / Resep
                           <select
                             id="preset-recipe-visual-style"
                             className="form-select"

@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI — Multiplier Lab &amp; Preset Gaya Dapur Hangat (ASMR)</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-neutral: #a78bfa;
+      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5a6a80;
+      --border-subtle: #d8e0ea;
+      --border-strong: #9fb0c5;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-neutral: #6548bd;
+      --status-neutral-soft: #f0ecfb;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 12px 34px rgba(31, 45, 61, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--action-primary);
+      margin: 0 0 4px;
+    }
+
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--text-primary);
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      border-color: var(--action-primary);
+    }
+
+    .grid-two {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-raised);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-body {
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input,
+    .select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .highlight-box {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      display: grid;
+      gap: 8px;
+    }
+
+    .highlight-box.is-warm {
+      border-color: var(--action-primary);
+      background: var(--status-success-soft);
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    .badge-info {
+      background: var(--status-info-soft);
+      color: var(--status-info);
+      border-color: transparent;
+    }
+
+    .badge-success {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+      border-color: transparent;
+    }
+
+    .badge-warning {
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+      border-color: transparent;
+    }
+
+    .badge-neutral {
+      background: var(--status-neutral-soft);
+      color: var(--status-neutral);
+      border-color: transparent;
+    }
+
+    .toggle-group {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .toggle-choice {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      display: grid;
+      gap: 2px;
+    }
+
+    .toggle-choice[aria-pressed="true"] {
+      border-color: var(--action-primary);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    .toggle-choice strong {
+      font-size: 13px;
+    }
+
+    .toggle-choice span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .timeline-list {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 58px 46px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      font-size: 12.5px;
+    }
+
+    .timeline-item.is-bridge {
+      border-color: var(--status-info);
+      background: var(--status-info-soft);
+    }
+
+    .shot-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      padding: 3px 6px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-interactive);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .shot-card {
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      display: grid;
+      gap: 4px;
+    }
+
+    .shot-card strong {
+      font-size: 12px;
+      color: var(--action-primary);
+    }
+
+    .shot-card span {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .checkbox-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .code-preview {
+      margin: 0;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+      .grid-two,
+      .form-grid,
+      .toggle-group,
+      .shot-grid {
+        grid-template-columns: 1fr;
+      }
+      .timeline-item {
+        grid-template-columns: 54px 42px minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Tahap 1 · Mockup UI Sebelum Edit Kode</p>
+        <h1 class="page-title">Multiplier Lab &amp; Preset: Gaya "Dapur Hangat — Dekat &amp; Runut (ASMR)"</h1>
+        <p class="page-subtitle">Pratinjau kontrol gaya dapur, bridging produk afiliasi visual-only, dan integrasi Preset Manager.</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="theme-toggle" aria-label="Ganti tema Light atau Dark">
+          <span id="theme-icon">☀️</span>
+          <span id="theme-label">Mode Terang</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Tampilan menu">
+      <button type="button" class="tab-btn" role="tab" id="tab-multiplier" aria-selected="true" aria-controls="panel-multiplier">
+        🔀 Form Multiplier Lab
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-preset" aria-selected="false" aria-controls="panel-preset">
+        📋 Preset Manager &amp; Katalog
+      </button>
+    </div>
+
+    <!-- PANEL 1: MULTIPLIER CONFIGURATION FORM -->
+    <section id="panel-multiplier" role="tabpanel" aria-labelledby="tab-multiplier">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Konfigurasi Remix Multiplier</h2>
+            <div class="badge-row" id="active-badges">
+              <span class="badge badge-success">🍳 Dapur Hangat</span>
+              <span class="badge badge-neutral">🔇 Tanpa VO (ASMR)</span>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Preset Selector -->
+            <div class="preset-bar">
+              <div class="field" style="flex: 1; min-width: 240px;">
+                <label class="label" for="mul-preset">Gunakan Preset</label>
+                <select id="mul-preset" class="select">
+                  <option value="multiplier_warm_home_asmr_omni4" selected>
+                    Multiplier Dapur Hangat ASMR, 8 Klip Omni 4 dtk (System)
+                  </option>
+                  <option value="multiplier_deconstruct_remix">
+                    Multiplier Deconstruct Remix (System)
+                  </option>
+                  <option value="custom">
+                    -- Buat dari Awal (Tanpa Preset) --
+                  </option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-primary">Simpan sebagai Preset</button>
+            </div>
+
+            <!-- Accordion 2: Visual & Aesthetics -->
+            <div class="form-grid">
+              <div class="field">
+                <label class="label" for="mul-video-model">Model Video</label>
+                <select id="mul-video-model" class="select">
+                  <option value="omni_flash" selected>Google Omni Flash (4s/clip)</option>
+                  <option value="veo_31_lite">Google Veo 3.1 Lite (5-8s)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="label" for="mul-clips">Jumlah Klip × Durasi</label>
+                <input id="mul-clips" class="input" type="text" readonly value="8 klip × 4 detik (32 dtk)" />
+              </div>
+
+              <div class="field">
+                <label class="label" for="mul-visual-style">Visual Style</label>
+                <select id="mul-visual-style" class="select">
+                  <option value="Macrophotography" selected>Macrophotography</option>
+                  <option value="Cinematic">Cinematic</option>
+                  <option value="UGC">UGC</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="label" for="multiplier-recipe-visual-style">Gaya Visual Dapur / Memasak (Baru)</label>
+                <select id="multiplier-recipe-visual-style" class="select">
+                  <option value="warm_home_close_sequential" selected>Dapur Hangat: Dekat &amp; Runut (ASMR)</option>
+                  <option value="default">Bawaan Multiplier (Standard Framing)</option>
+                </select>
+              </div>
+
+              <div class="field-full highlight-box is-warm" id="warm-home-callout">
+                <strong style="font-size: 13px;">Aturan Aktif: Dapur Hangat — Dekat &amp; Runut (ASMR)</strong>
+                <p class="hint" id="warm-home-desc">
+                  Kamera super dekat memakai bidikan A–E (tanpa bidikan lebar), 1 gerakan fisik per klip berurutan dari teaser hasil jadi sampai sajian akhir, audio ASMR bersih tanpa dengung (`no_vo`), blender wajib lengkap dengan dudukan mesin &amp; tutup.
+                </p>
+                <div class="shot-grid" aria-label="Katalog Bidikan A sampai E">
+                  <div class="shot-card"><strong>Shot A</strong><span>Overhead 90° wadah penuh layar</span></div>
+                  <div class="shot-card"><strong>Shot B</strong><span>30° tuang/aduk &amp; mesin blender utuh</span></div>
+                  <div class="shot-card"><strong>Shot C</strong><span>Makro ekstrem tekstur/tuang kental</span></div>
+                  <div class="shot-card"><strong>Shot D</strong><span>Tangan mengangkat sendok/sajian</span></div>
+                  <div class="shot-card"><strong>Shot E</strong><span>Sajian akhir sudut 30° hangat</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Accordion 3: Bridging Produk Afiliasi -->
+            <div class="highlight-box">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <strong style="font-size: 13.5px;">Sisipan Produk Afiliasi (Product Bridging)</strong>
+                <span class="badge badge-info" id="bridging-badge">Visual-Only di Klip #2</span>
+              </div>
+              <div class="toggle-group" role="group" aria-label="Mode produk Multiplier">
+                <button type="button" class="toggle-choice" id="mode-affiliate" aria-pressed="true">
+                  <strong>Sisipkan Produk Afiliasi</strong>
+                  <span>Produk muncul visual di klip bridging + link keranjang/Shopee di caption</span>
+                </button>
+                <button type="button" class="toggle-choice" id="mode-organic" aria-pressed="false">
+                  <strong>Organik Tanpa Produk</strong>
+                  <span>Resep murni tanpa kemasan merek, wadah dapur generik polos</span>
+                </button>
+              </div>
+              <div class="form-grid" id="affiliate-controls">
+                <div class="field">
+                  <label class="label" for="mul-product">Produk Target</label>
+                  <select id="mul-product" class="select">
+                    <option value="madu" selected>Madu Murni Nusantara 350g (Aff Link Aktif)</option>
+                    <option value="blender">Mini Countertop Blender Pro 300W</option>
+                    <option value="cocoa">Nutribake Premix Cocoa Powder</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="label" for="mul-bridge-clip">Mulai Muncul di Klip</label>
+                  <select id="mul-bridge-clip" class="select">
+                    <option value="2" selected>Klip #2 (Saat bahan masuk berurutan)</option>
+                    <option value="3">Klip #3 (Bahan tambahan / pemanis)</option>
+                    <option value="7">Klip #7 (Pelengkap saat plating)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE STORYBOARD & PROMPT CONTRACT PREVIEW -->
+        <aside class="card" aria-label="Simulasi Susunan 8 Klip">
+          <div class="card-header">
+            <h2 class="card-title">Pratinjau Alur 8 Klip × 4 dtk</h2>
+            <span class="badge" id="timeline-mode-tag">ASMR + Afiliasi</span>
+          </div>
+          <div class="card-body">
+            <ul class="timeline-list" id="timeline-list"></ul>
+            <div class="field">
+              <span class="label">Ringkasan Payload ke Worker &amp; G-Labs</span>
+              <pre class="code-preview" id="payload-preview"></pre>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PANEL 2: PRESET MANAGER -->
+    <section id="panel-preset" class="hidden" role="tabpanel" aria-labelledby="tab-preset">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Editor Preset Manager (`/settings/presets`)</h2>
+            <span class="badge badge-info">Multi-Campaign Support</span>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <span class="label">Digunakan untuk Campaign (centang untuk menguji visibilitas dropdown):</span>
+              <div class="checkbox-list">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chk-recipe" />
+                  <span>Resep Kuliner (`recipe_campaign`)</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chk-multiplier" checked />
+                  <span>Campaign Multiplier / Remix (`multiplier_campaign`)</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="chk-product" />
+                  <span>Promosi Produk (`product_campaign`)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="highlight-box is-warm" id="preset-style-wrap">
+              <label class="label" for="preset-recipe-visual-style">Gaya Visual Dapur / Resep</label>
+              <select id="preset-recipe-visual-style" class="select">
+                <option value="default">Bawaan (Dapur Nordik, 45° dari atas)</option>
+                <option value="warm_home_close_sequential" selected>Dapur Hangat: Dekat &amp; Runut (ASMR)</option>
+              </select>
+              <p class="hint">
+                Kini muncul juga saat <code>multiplier_campaign</code> dicentang (sebelumnya hanya muncul untuk <code>recipe_campaign</code>).
+              </p>
+            </div>
+
+            <div class="highlight-box hidden" id="preset-style-hidden-msg">
+              <p class="hint">Dropdown <strong>Gaya Visual Dapur / Resep</strong> disembunyikan karena baik <code>recipe_campaign</code> maupun <code>multiplier_campaign</code> sedang tidak dicentang.</p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card">
+          <div class="card-header">
+            <h2 class="card-title">Kartu Preset Sistem Baru</h2>
+            <span class="badge badge-success">System</span>
+          </div>
+          <div class="card-body">
+            <div class="highlight-box">
+              <strong style="font-size: 14px;">Multiplier Dapur Hangat ASMR, 8 Klip Omni 4 dtk</strong>
+              <p class="hint">Key: <code>multiplier_warm_home_asmr_omni4</code></p>
+              <div class="badge-row">
+                <span class="badge badge-info">🔀 Multiplier</span>
+                <span class="badge badge-success">🍳 Dapur Hangat</span>
+                <span class="badge badge-neutral">🔇 No VO (ASMR)</span>
+                <span class="badge badge-warning">🛍️ Bridging Visual #2</span>
+              </div>
+              <p class="hint" style="margin-top: 6px;">
+                Model: <code>omni_flash</code> · 8 × 4 dtk · Teks layar: <code>minimal_white (top)</code> · Resep lengkap di caption (`generate_recipe: true`).
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+
+    themeToggle.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      themeIcon.textContent = next === 'dark' ? '☀️' : '🌙';
+      themeLabel.textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    const tabMul = document.getElementById('tab-multiplier');
+    const tabPre = document.getElementById('tab-preset');
+    const panelMul = document.getElementById('panel-multiplier');
+    const panelPre = document.getElementById('panel-preset');
+
+    function switchTab(target) {
+      const isMul = target === 'mul';
+      tabMul.setAttribute('aria-selected', String(isMul));
+      tabPre.setAttribute('aria-selected', String(!isMul));
+      panelMul.classList.toggle('hidden', !isMul);
+      panelPre.classList.toggle('hidden', isMul);
+    }
+    tabMul.addEventListener('click', () => switchTab('mul'));
+    tabPre.addEventListener('click', () => switchTab('pre'));
+
+    // Interactive Multiplier state
+    const mulPreset = document.getElementById('mul-preset');
+    const mulStyle = document.getElementById('multiplier-recipe-visual-style');
+    const mulVideoModel = document.getElementById('mul-video-model');
+    const mulClips = document.getElementById('mul-clips');
+    const mulVisualStyle = document.getElementById('mul-visual-style');
+    const warmCallout = document.getElementById('warm-home-callout');
+    const activeBadges = document.getElementById('active-badges');
+
+    const btnAffiliate = document.getElementById('mode-affiliate');
+    const btnOrganic = document.getElementById('mode-organic');
+    const affControls = document.getElementById('affiliate-controls');
+    const mulProduct = document.getElementById('mul-product');
+    const mulBridgeClip = document.getElementById('mul-bridge-clip');
+    const bridgingBadge = document.getElementById('bridging-badge');
+    const timelineList = document.getElementById('timeline-list');
+    const timelineTag = document.getElementById('timeline-mode-tag');
+    const payloadPreview = document.getElementById('payload-preview');
+
+    let isAffiliate = true;
+
+    function renderMultiplierPreview() {
+      const isWarm = mulStyle.value === 'warm_home_close_sequential';
+      const bridgeClip = Number(mulBridgeClip.value || 2);
+      const prodName = mulProduct.options[mulProduct.selectedIndex].text.split(' (')[0];
+
+      warmCallout.classList.toggle('is-warm', isWarm);
+      document.getElementById('warm-home-desc').textContent = isWarm
+        ? 'Kamera super dekat memakai bidikan A–E (tanpa bidikan lebar), 1 gerakan fisik per klip berurutan dari teaser hasil jadi sampai sajian akhir, audio ASMR bersih tanpa dengung (no_vo), blender lengkap mesin & tutup.'
+        : 'Mode standar Multiplier: framing mengikuti Visual Identity & blueprint asli tanpa pembatasan Shot A–E.';
+
+      activeBadges.innerHTML = [
+        isWarm ? '<span class="badge badge-success">🍳 Dapur Hangat</span>' : '<span class="badge">🎬 Standar</span>',
+        mulPreset.value === 'multiplier_warm_home_asmr_omni4'
+          ? '<span class="badge badge-neutral">🔇 Tanpa VO (ASMR)</span>'
+          : '<span class="badge badge-info">🎙️ MiniMax TTS VO</span>'
+      ].join('');
+
+      affControls.classList.toggle('hidden', !isAffiliate);
+      bridgingBadge.textContent = isAffiliate ? `Visual-Only di Klip #${bridgeClip}` : 'Organik (Tanpa Kemasan)';
+      timelineTag.textContent = `${isWarm ? 'Dapur Hangat' : 'Standar'} · ${isAffiliate ? 'Afiliasi' : 'Organik'}`;
+
+      const steps = isWarm
+        ? [
+            { shot: 'Shot D', text: 'Teaser dekat hasil smoothie/hidangan matang (Teks: hook <=5 kata)' },
+            { shot: 'Shot A', text: 'Masukkan bahan utama ke gelas blender di atas mesin motor' },
+            { shot: 'Shot B', text: 'Tuang susu / cairan perlahan ke gelas blender (30°)' },
+            { shot: 'Shot C', text: 'Tekstur detail topping / bahan pelengkap jatuh perlahan' },
+            { shot: 'Shot B', text: 'Proses blender berputar — unit lengkap mesin, gelas & tutup rapat' },
+            { shot: 'Shot C', text: 'Makro pusaran adonan mengental siap tuang' },
+            { shot: 'Shot B', text: 'Tuang hasil dari gelas blender ke gelas saji tinggi' },
+            { shot: 'Shot E', text: 'Sajian akhir sudut 30° hangat (Teks CTA singkat <=5 kata)' }
+          ]
+        : [
+            { shot: 'Std 1', text: 'Hook viral sesuai blueprint asli' },
+            { shot: 'Std 2', text: 'Konteks & setup masalah' },
+            { shot: 'Std 3', text: 'Proses persiapan / demonstrasi' },
+            { shot: 'Std 4', text: 'Pembuktian visual & manfaat' },
+            { shot: 'Std 5', text: 'Hasil akhir & CTA penutup' }
+          ];
+
+      timelineList.innerHTML = steps.map((st, idx) => {
+        const clipNum = idx + 1;
+        const isBridge = isAffiliate && clipNum === bridgeClip;
+        const desc = isBridge
+          ? `${st.text} — Tampilkan "${prodName}" (Product Truth)`
+          : st.text;
+        return `<li class="timeline-item ${isBridge ? 'is-bridge' : ''}">
+          <strong>Klip #${clipNum}</strong>
+          <span class="shot-pill">${st.shot}</span>
+          <span>${desc}</span>
+        </li>`;
+      }).join('');
+
+      const payloadObj = {
+        preset_key: mulPreset.value,
+        vso_config: {
+          recipe_visual_style: mulStyle.value,
+          video_model: mulVideoModel.value,
+          clip_duration: mulPreset.value === 'multiplier_warm_home_asmr_omni4' ? 4 : 5
+        },
+        audio_config: {
+          audio_engine_mode: mulPreset.value === 'multiplier_warm_home_asmr_omni4' ? 'no_vo' : 'minimax_tts',
+          enable_native_ambience: false,
+          loudness_target: mulPreset.value === 'multiplier_warm_home_asmr_omni4' ? -21 : -14
+        },
+        bridging_config: isAffiliate
+          ? { is_bridging_active: true, bridge_at_clip: bridgeClip, bridge_duration_clips: 1, vo_product_mention: 'none', product: prodName }
+          : { is_bridging_active: false, bridging_mode: 'none' }
+      };
+      payloadPreview.textContent = JSON.stringify(payloadObj, null, 2);
+    }
+
+    mulPreset.addEventListener('change', () => {
+      if (mulPreset.value === 'multiplier_warm_home_asmr_omni4') {
+        mulStyle.value = 'warm_home_close_sequential';
+        mulVideoModel.value = 'omni_flash';
+        mulVisualStyle.value = 'Macrophotography';
+        mulClips.value = '8 klip × 4 detik (32 dtk)';
+      } else if (mulPreset.value === 'multiplier_deconstruct_remix') {
+        mulStyle.value = 'default';
+        mulVideoModel.value = 'veo_31_lite';
+        mulVisualStyle.value = 'Cinematic';
+        mulClips.value = '5 klip × 5 detik (25 dtk)';
+      }
+      renderMultiplierPreview();
+    });
+
+    mulStyle.addEventListener('change', renderMultiplierPreview);
+    mulProduct.addEventListener('change', renderMultiplierPreview);
+    mulBridgeClip.addEventListener('change', renderMultiplierPreview);
+
+    btnAffiliate.addEventListener('click', () => {
+      isAffiliate = true;
+      btnAffiliate.setAttribute('aria-pressed', 'true');
+      btnOrganic.setAttribute('aria-pressed', 'false');
+      renderMultiplierPreview();
+    });
+
+    btnOrganic.addEventListener('click', () => {
+      isAffiliate = false;
+      btnAffiliate.setAttribute('aria-pressed', 'false');
+      btnOrganic.setAttribute('aria-pressed', 'true');
+      renderMultiplierPreview();
+    });
+
+    // Preset Manager campaign_kinds toggle
+    const chkRecipe = document.getElementById('chk-recipe');
+    const chkMul = document.getElementById('chk-multiplier');
+    const presetStyleWrap = document.getElementById('preset-style-wrap');
+    const presetHiddenMsg = document.getElementById('preset-style-hidden-msg');
+
+    function updatePresetStyleVisibility() {
+      const show = chkRecipe.checked || chkMul.checked;
+      presetStyleWrap.classList.toggle('hidden', !show);
+      presetHiddenMsg.classList.toggle('hidden', show);
+    }
+    chkRecipe.addEventListener('change', updatePresetStyleVisibility);
+    chkMul.addEventListener('change', updatePresetStyleVisibility);
+
+    renderMultiplierPreview();
+    updatePresetStyleVisibility();
+  </script>
+</body>
+</html>
