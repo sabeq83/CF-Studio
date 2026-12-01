@@ -8,6 +8,8 @@ import {
   buildWarmHomeStyleMandate,
   buildWarmHomeMicroPacing,
   resolveWarmHomeCookwareOverride,
+  isWarmHomeCampaignConfig,
+  buildMultiplierWarmHomeMandate,
   WARM_HOME_SHOT_TYPES
 } from '../lib/recipe-visual-styles.js';
 
@@ -60,4 +62,16 @@ test('resolveWarmHomeCookwareOverride adapts vessel shapes for loaf, pie, puddin
   assert.ok(resolveWarmHomeCookwareOverride('dessert', 'Mint Chia Pudding')?.plating_vessel.includes('tumbler'));
   assert.ok(resolveWarmHomeCookwareOverride('minuman', 'Acar Kolang-Kaling')?.pan_bakeware.includes('glass storage jar'));
   assert.equal(resolveWarmHomeCookwareOverride('masakan', 'Tumis Kangkung'), null);
+});
+
+test('MT1: isWarmHomeCampaignConfig and buildMultiplierWarmHomeMandate support Multiplier configs', () => {
+  assert.equal(isWarmHomeCampaignConfig({ recipe_visual_style: 'warm_home_close_sequential' }), true);
+  assert.equal(isWarmHomeCampaignConfig({}, { video_dna: { visual_style: 'warm_home_authentic' } }), true);
+  assert.equal(isWarmHomeCampaignConfig({ recipe_visual_style: 'default' }, {}), false);
+
+  const mulMandate = buildMultiplierWarmHomeMandate({ clipDuration: 4, targetClips: 8 });
+  assert.ok(mulMandate.includes('8 sequential 4s clips'));
+  assert.ok(mulMandate.includes('A)'));
+  assert.ok(mulMandate.includes('E)'));
+  assert.ok(mulMandate.includes('electric motor base + rotary dial + fitted lid'));
 });
