@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import path from 'path';
 import fs from 'fs';
 import { resolveWhisperCliConfig } from '../lib/word-alignment-engine.js';
-import { concatRawVideoOnlyClips } from '../lib/video-studio-processor.js';
+import { concatRawVideoOnlyClips, computeAsmrClipGainDb } from '../lib/video-studio-processor.js';
 
 test('Fase 6: Whisper CLI availability check', () => {
   const cfg = resolveWhisperCliConfig();
@@ -93,6 +93,19 @@ test('Fase 6: Fallback without Whisper and VO text sets captionMode to none', ()
   }
 
   assert.equal(effectiveCaptionMode, 'none', 'Should disable captions when VO text and Whisper are both absent');
+});
+
+test('computeAsmrClipGainDb lifts quiet crisp foley toward -6 dB while capping floor at -34 dB', () => {
+  // Quiet spoon clink clip (opc_261201_kuilpa clip_0): -59 dB mean, -24.4 dB peak -> capped at +15 dB
+  assert.equal(computeAsmrClipGainDb({ meanDb: -59.0, maxDb: -24.4 }), 15);
+  // Mango thud clip_1: -51.9 dB mean, -22.7 dB peak -> +15 dB
+  assert.equal(computeAsmrClipGainDb({ meanDb: -51.9, maxDb: -22.7 }), 15);
+  // Blender hum clip_4: -45.0 dB mean, -29.6 dB peak -> capped by noise floor (-34 - (-45) = +11 dB)
+  assert.equal(computeAsmrClipGainDb({ meanDb: -45.0, maxDb: -29.6 }), 11);
+  // Loud honey pour clip_3: -35.7 dB mean, -1.4 dB peak -> attenuated -3 dB
+  assert.equal(computeAsmrClipGainDb({ meanDb: -35.7, maxDb: -1.4 }), -3);
+  // Dead/silent clip: max <= -45 dB -> 0 dB (do not amplify dead silence)
+  assert.equal(computeAsmrClipGainDb({ meanDb: -91.0, maxDb: -55.0 }), 0);
 });
 
 test.after(async () => {

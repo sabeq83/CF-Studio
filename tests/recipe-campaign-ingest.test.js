@@ -114,3 +114,101 @@ test('ingestRecipePlannerToPillarCampaign successfully ingests recipe planner ro
   await db.prepare('DELETE FROM content_planner_rows WHERE planner_id = ?').run(testPlannerId);
   await db.prepare('DELETE FROM content_planners WHERE id = ?').run(testPlannerId);
 });
+
+test('ingestRecipePlannerToPillarCampaign hydrates recipe_warm_home_asmr_omni4 no_vo & recipe_visual_style and preserves caller overrides', async () => {
+  const db = getDb();
+  const ts = Date.now();
+  const testPlannerId = `test_pln_warm_${ts}`;
+  const testPlannerId2 = `test_pln_warm2_${ts}`;
+  const testTenantId = 'default_tenant';
+
+  for (const [pid, rid] of [[testPlannerId, `cpr_warm_${ts}_1`], [testPlannerId2, `cpr_warm2_${ts}_1`]]) {
+    await db.prepare(`
+      INSERT INTO content_planners (
+        id, title, account_name, planner_focus, recipe_config_json, products_snapshot_json, status, target_audience, tenant_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      pid,
+      'Test Warm Home Recipe Ingest',
+      'culinary_test_account',
+      'recipe_campaign',
+      JSON.stringify({ category: 'kue', product_ids: [] }),
+      JSON.stringify([]),
+      'planned',
+      'genz_casual',
+      testTenantId
+    );
+
+    const idea = {
+      title: 'Cookie Pie Lumer',
+      category: 'kue',
+      hook: 'Cookie Pie Lumer!',
+      visual_highlight: 'Golden spoon breaking warm cookie pie'
+    };
+
+    await db.prepare(`
+      INSERT INTO content_planner_rows (
+        id, planner_id, sequence, title, hook, status, recipe_idea_json,
+        pillar, category_cep, ws_matrix, context, vfo, strategic_angle, video_id, tenant_id, visual_action
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      rid, pid, 1, idea.title, idea.hook, 'planned', JSON.stringify(idea),
+      'Recipe Campaign', 'kue', 'Resep & Tutorial', idea.title, 'Kreasi Praktis', 'Resep Cepat', 'REC-WARM-1', testTenantId, idea.visual_highlight
+    );
+  }
+
+  const createdCampaignIds = [];
+  try {
+    const warmRes = await ingestRecipePlannerToPillarCampaign({
+      plannerId: testPlannerId,
+      tenantId: testTenantId,
+      globalSettings: {
+        operator_preset_key: 'recipe_warm_home_asmr_omni4',
+        local_scheduler: 0
+      }
+    });
+    createdCampaignIds.push(warmRes.campaign_id);
+
+    const warmCampaign = await db.prepare('SELECT * FROM pillar_campaigns WHERE id = ?').get(warmRes.campaign_id);
+    const warmItems = await db.prepare('SELECT * FROM pillar_campaign_items WHERE campaign_id = ?').all(warmRes.campaign_id);
+    const warmPayload = JSON.parse(warmItems[0].row_creative_payload);
+
+    assert.equal(warmCampaign.audio_engine_mode, 'no_vo');
+    assert.equal(Number(warmCampaign.enable_tts), 0);
+    assert.equal(warmCampaign.no_vo_audio_bed, 'native_sfx_ambience');
+    assert.equal(warmCampaign.on_screen_text_mode, 'short_caption_overlay');
+    assert.equal(Number(warmCampaign.target_clips_count), 8);
+    assert.equal(Number(warmCampaign.clip_duration), 4);
+    assert.equal(Number(warmCampaign.enable_motion_text), 1);
+    assert.equal(warmCampaign.motion_text_style, 'minimal_white');
+    assert.equal(warmCampaign.motion_text_position, 'top');
+    assert.equal(warmPayload.recipe_visual_style, 'warm_home_close_sequential');
+
+    // T6: caller overrides win over preset hydrated defaults
+    const overrideRes = await ingestRecipePlannerToPillarCampaign({
+      plannerId: testPlannerId2,
+      tenantId: testTenantId,
+      globalSettings: {
+        operator_preset_key: 'recipe_campaign',
+        approval_mode: 'start_frames',
+        scheduler_pause_at: 'glabs',
+        local_scheduler: 0
+      }
+    });
+    createdCampaignIds.push(overrideRes.campaign_id);
+
+    const overrideCampaign = await db.prepare('SELECT * FROM pillar_campaigns WHERE id = ?').get(overrideRes.campaign_id);
+    assert.equal(overrideCampaign.approval_mode, 'start_frames');
+    assert.equal(overrideCampaign.scheduler_pause_at, 'glabs');
+    assert.equal(overrideCampaign.audio_engine_mode, 'minimax_tts');
+  } finally {
+    for (const cid of createdCampaignIds) {
+      await db.prepare('DELETE FROM pillar_campaign_items WHERE campaign_id = ?').run(cid);
+      await db.prepare('DELETE FROM pillar_campaigns WHERE id = ?').run(cid);
+    }
+    for (const pid of [testPlannerId, testPlannerId2]) {
+      await db.prepare('DELETE FROM content_planner_rows WHERE planner_id = ?').run(pid);
+      await db.prepare('DELETE FROM content_planners WHERE id = ?').run(pid);
+    }
+  }
+});

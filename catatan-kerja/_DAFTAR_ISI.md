@@ -73,12 +73,15 @@ Terakhir diperbarui: 1 Desember 2026
 | [USULAN_LAYOUT_MOBILE_TAHAP2.md](usulan/USULAN_LAYOUT_MOBILE_TAHAP2.md) | Usulan pemolesan layout mobile Tahap 2: Dashboard, Auto Pipeline, ContentFlow Hub, Radar Produk, dan Product Database |
 | [USULAN_LAYOUT_MOBILE_TAHAP3.md](usulan/USULAN_LAYOUT_MOBILE_TAHAP3.md) | Usulan pemolesan layout mobile Tahap 3: Finalisasi seluruh 16 menu tersisa (Planning, Workflow, Tools, System) |
 | `USULAN_PERBAIKAN_SCRAPER_LAMBAT_GEMINI_WATERFALL.md` | Analisa & Usulan Perbaikan: Scrape Produk di Dev Terlihat Diam >3 Menit (Macet di Waterfall Gemini 180 Detik) |
+| [USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md](usulan/USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md) | Usulan (rev. 2) gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)": kamera super dekat, adegan runut, Omni 4 dtk, tanpa VO (cuplikan di `usulan/gaya-resep-referensi/`) |
+| [USULAN_PERBAIKAN_BLENDER_UTUH_DENGAN_MESIN.md](usulan/USULAN_PERBAIKAN_BLENDER_UTUH_DENGAN_MESIN.md) | Analisa & usulan perbaikan `opc_261201_1bz03h`: blender selalu muncul tanpa mesin karena `getCookwareKit` menulis `transparent blender jar` + framing makro memotong alas motor & tutup |
 | `USULAN_PERBAIKAN_ENRICH_VISION_KEMASAN_PRODUK.md` | Analisa & Usulan Perbaikan: Enrich AI & Scraper Salah Menebak Kemasan Produk (Buta Foto / Multimodal Vision Enrich) |
 
 ## INSTRUKSI-AGENT
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [RENCANA_IMPLEMENTASI_GAYA_RESEP_DAPUR_HANGAT.md](instruksi-agent/RENCANA_IMPLEMENTASI_GAYA_RESEP_DAPUR_HANGAT.md) | Rencana implementasi gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)": audit kode, perbaikan alur preset→kampanye resep, mode tanpa VO, preset Omni 4 dtk, task list |
 | `antigravity_radar_hotfix_scraper_dan_url_kurator_instructions.md` | Instruksi Antigravity — A: hotfix scraper `normalizeUrl` (produk baru gagal disimpan, test jalur insert, pemulihan 3 kandidat); B: tombol Simpan & Tandai Terverifikasi menolak saat kolom kosong walau URL riset ada (mockup dulu) |
 | [antigravity_layout_mobile_tahap1_instructions.md](instruksi-agent/antigravity_layout_mobile_tahap1_instructions.md) | Instruksi Antigravity — Layout Mobile Tahap 1 (fondasi bersama): mockup dulu, MobileNav di dalam Sidebar, tiga titik patah, aturan pelindung global, uji di Dev, desktop tidak boleh berubah |
 | [antigravity_layout_mobile_tahap2_instructions.md](instruksi-agent/antigravity_layout_mobile_tahap2_instructions.md) | Instruksi Antigravity — Layout Mobile Tahap 2 (Prioritas 1 & 2): pemolesan 5 halaman utama (Dashboard, Auto Pipeline, ContentFlow Hub, Radar Produk, Product Database), mockup dulu, uji di Dev |
@@ -207,7 +210,10 @@ Terakhir diperbarui: 1 Desember 2026
 
 | File | Ringkasan |
 |---|---|
+| [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
+| [gaya_resep_dapur_hangat_arsip_20261201.md](rencana/gaya_resep_dapur_hangat_arsip_20261201.md) | Arsip Implementation Plan: Gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)" (`fitur/gaya-resep-dapur-hangat`, dirilis v2.76.0, 1 Des 2026) |
+| [opc_generation_validation_arsip_20261201.md](rencana/opc_generation_validation_arsip_20261201.md) | Arsip Implementation Plan: Gerbang Validasi Output Generate (`VO`, `T2I`, `I2V`, `T2V`, `Caption`) & Smart Resume (`fitur/opc-generation-validation-smart-resume`, dirilis v2.75.0, 1 Des 2026) |
 | [content_flow_performance_v2_arsip_20261130.md](rencana/content_flow_performance_v2_arsip_20261130.md) | Arsip Implementation Plan: Perbaikan & Redesign CF Performance (`/performance`, `fitur/content-flow-analytics-v2`, 30 Nov 2026) |
 | [public_affiliate_catalog_arsip_20261126.md](rencana/public_affiliate_catalog_arsip_20261126.md) | Arsip Implementation Plan: Halaman Publik Katalog Link Affiliate `/aff` tanpa login (`fitur/public-affiliate-catalog`, dirilis v2.66.0, 26 Nov 2026) |
 | [repliz_drive_cleanup_arsip_20261126.md](rencana/repliz_drive_cleanup_arsip_20261126.md) | Arsip Implementation Plan: Pembersihan Otomatis Berbasis Status & Deduplikasi File Staging Google Drive `REPLIZ Publishing` `fitur/repliz-drive-cleanup` (dirilis v2.65.0, 26 Nov 2026) |

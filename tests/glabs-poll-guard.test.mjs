@@ -8,6 +8,7 @@ import {
   GLABS_STALE_TASK_AGE_MS,
   evaluateGlabsPollFailure,
   evaluatePollRetryBudget,
+  inspectDownloadedVideoFrameHealth,
   isTransientGlabsNetworkError,
   shouldSkipZombiePillarPoll,
 } from '../lib/glabs-poll-guard.js';
@@ -84,4 +85,28 @@ test('scheduler-processors and campaign-scheduler integrate glabs poll guard cle
 
   const schedSrc = fs.readFileSync(path.join(ROOT, 'lib/campaign-scheduler.js'), 'utf8');
   assert.ok(schedSrc.includes('shouldSkipZombiePillarPoll'));
+  assert.ok(procSrc.includes('inspectDownloadedVideoFrameHealth'));
+});
+
+test('inspectDownloadedVideoFrameHealth rejects solid-black outputs and accepts normal frames', async () => {
+  const black = await inspectDownloadedVideoFrameHealth('/tmp/fake_black.mp4', {
+    probeFn: async () => 'lavfi.signalstats.YAVG=16.0177\nlavfi.signalstats.YAVG=16.04\n'
+  });
+  assert.equal(black.ok, false);
+  assert.equal(black.reason, 'black_video');
+  assert.ok(black.avgYavg < 19);
+
+  const valid = await inspectDownloadedVideoFrameHealth('/tmp/fake_valid.mp4', {
+    probeFn: async () => 'lavfi.signalstats.YAVG=128.5\nlavfi.signalstats.YAVG=132.1\n'
+  });
+  assert.equal(valid.ok, true);
+  assert.ok(valid.avgYavg > 100);
+
+  const pollBlack = evaluateGlabsPollFailure({
+    err: Object.assign(new Error('Black/blank video detected from G-Labs for clip #2 (avgYavg=16.02)'), { isBlackVideo: true }),
+    taskId: '462e2213'
+  });
+  assert.equal(pollBlack.fatal, false);
+  assert.equal(pollBlack.isBlackVideo, true);
+  assert.equal(pollBlack.markGlabsFailed, true);
 });
