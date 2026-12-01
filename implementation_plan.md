@@ -1,570 +1,471 @@
-# Rencana Implementasi: Gerbang Validasi Output Generate (`VO`, `T2I`, `I2V`, `T2V`, `Caption`) & Smart Resume
+# Rencana Implementasi: Gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)"
 
-- **Acuan Usulan:** `usulan-cf-studio-validasi-output-generate-dan-smart-resume.md` (`2026-12-01`)
-- **Basis Codebase:** `/Users/sabeqmmursyid/_cfstudio` (branch aktif saat ini: `main` / `v2.74.1`)
-- **Rencana Branch Baru:** `fitur/opc-generation-validation-smart-resume`
-- **Catatan UI:** Perubahan ini 100% berada pada lapisan backend/worker/scheduler/recovery (`lib/` & `tests/`), tidak mengubah UI halaman web app sehingga tidak memerlukan Mockup HTML (`public/mockup_*.html`).
+- **Acuan Usulan:** [`catatan-kerja/usulan/USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md`](../usulan/USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md) (revisi 2, 1 Des 2026)
+- **Basis Codebase:** `main` @ `8948624` (v2.75.0 — gerbang validasi OPC & smart resume sudah naik)
+- **Branch baru:** `fitur/gaya-resep-dapur-hangat` (dari `main` terbaru)
+- **Melibatkan UI:** Ya (dropdown di Preset Manager) → **Tahap 1 = mockup HTML**, wajib disetujui sebelum menyentuh backend/React.
+- **Perubahan database / migrasi:** **Tidak ada.** Semua kolom yang dibutuhkan sudah ada di `pillar_campaigns`; gaya disimpan di JSON preset dan JSON payload item.
+- **Dampak ke Staging:** Preset lama `recipe_campaign` tidak diubah isinya. Ada satu perbaikan bug alur preset → kampanye resep (B1) yang ikut memengaruhi kampanye resep lama → wajib uji regresi (Tahap 6).
+
+> **Catatan untuk agent pelaksana:** salin file ini menjadi `implementation_plan.md` di folder utama setelah membuat branch, dan arsipkan `implementation_plan.md` lama (rencana gerbang validasi OPC, sudah rilis v2.75.0) ke `catatan-kerja/rencana/opc_generation_validation_arsip_20261201.md` + daftarkan di `_DAFTAR_ISI.md`.
 
 ---
 
-## Ringkasan Audit Kode Aktual vs Usulan
+## A. Ringkasan Gaya (yang ingin dicapai)
 
-Dari pengecekan langsung di `_cfstudio`, seluruh celah pada usulan terkonfirmasi dan ditemukan beberapa detail penting tambahan pada kode aktual:
+1. **Kamera super dekat** — setiap klip memakai satu dari 5 bidikan: A mangkuk penuh layar (90°), B tuang dekat (30°), C tekstur super dekat, D tangan ke lensa, E sajian. Tidak ada bidikan lebar.
+2. **Adegan runut** — klip 1 = teaser hasil jadi; klip 2 dst mengikuti urutan resep, satu gerakan per klip, tiap klip mulai dari keadaan akhir klip sebelumnya, perubahan mentah → matang wajib lewat adegan penghubung.
+3. **Google Omni Flash 4 detik**, 8 klip (32 dtk) bawaan.
+4. **Tanpa narasi — ASMR saja** — mode `no_vo` + `native_sfx_ambience`; hook dan outro jadi teks layar; resep lengkap di caption.
 
-1. **Nama & Lokasi Fungsi Aktual (`lib/scheduler-processors.js`):**
-   - Generator OPC berjalan di **`processPillarGenerator`** (`baris 5373–7547`), bukan `processPillarCampaignGeneration`.
-   - Worker video G-Labs berjalan di **`processPillarGlabs`** (`baris 7860–8611`).
-2. **Urutan Eksekusi T2I Start Frame (`baris 6470–7189` vs `7221`):**
-   - Di `processPillarGenerator`, **pre-rendering T2I Start Frame & Visual QC** (`shouldRunT2i`, `baris 6475–7189`) berjalan **sebelum** update `generation_status: 'completed'` (`baris 7221`).
-   - Jika gerbang validasi + repair + retry hanya ditaruh di baris `7221`, kuota T2I Start Frame (6 gambar) dan Visual QC tetap terbakar dulu sebelum kegagalan dideteksi.
-   - **Desain rencana ini:** Jalankan **Validasi + Targeted Repair (Tingkat 1) + Full Generate Retry (Tingkat 2) + Fail-Fast (Tingkat 3)** tepat setelah `newVideoPlan` & `voiceover` selesai dibentuk (sekitar **baris `6208`**, *sebelum* VO compliance/quality gate & Start Frame T2I), lalu jalankan **final assertion tanpa LLM** tepat sebelum baris `7221` untuk memastikan proses downstream (VO compliance rewrite, VO quality gate, replacements) tidak mengosongkan field apa pun.
-3. **Celah Sinkronisasi `i2v_prompts` & `t2v_prompts` (`baris 6146–6151` & `8472–8539`):**
-   - Saat ini hanya `parsed.t2i_prompts` yang disinkronkan dari `newVideoPlan`, dan itu pun hanya jika `parsed.t2i_prompts.length > 0`. `parsed.i2v_prompts` dan `parsed.t2v_prompts` tidak disinkronkan, padahal `processPillarGlabs` (`baris 8251`, `8279`, `8472`, `8535`) membacanya secara langsung.
-4. **Celah `parseGeminiJSON` Strategy 6 (`lib/json-parser.js` baris `57–71`):**
-   - Bila 5 strategi JSON parse gagal, Strategy 6 tidak melempar error melainkan mengembalikan `{ storyboard: [], voiceover: [], t2v_prompts: [], ... }`. Tanpa gerbang validasi, hasil kosong ini bisa lolos. Gerbang validasi baru akan menandainya sebagai kerusakan menyeluruh (`storyboard.length !== targetClips`) sehingga otomatis memicu Tingkat 2 (Full Generate Retry).
-5. **Celah Ganda pada Auto-Retry & Error Logging (`lib/campaign-scheduler.js` & `lib/pillar-retry-helper.js`):**
-   - Bukan hanya `resolvePillarItemSmartResumeStep()` (`lib/pillar-retry-helper.js`) yang mengirim item prompt-hilang kembali ke `step: 'visuals'`; **auto-retry internal scheduler** di `lib/campaign-scheduler.js` (`baris 846–855`) juga langsung mereset `visual_status === 'failed'` ke `visuals` hingga `3x`.
-   - Di `processPillarGlabs` (`lib/scheduler-processors.js` `baris 8602–8610`), blok `catch` belum menyimpan pesan error ke `review_reason`, sehingga `item` di DB tidak menyimpan jejak `"I2V prompt for clip X not found"`.
+---
+
+## B. Hasil Audit Kode (temuan yang menentukan langkah)
+
+| # | Temuan | Lokasi | Akibat bila diabaikan |
+|---|---|---|---|
+| **B1** | **Bug:** `buildPresetHydratedGlobalFields(presetCfg, effectivePresetKey)` dipanggil dengan 2 argumen posisi, padahal fungsinya menerima **satu objek** `{ effectivePresetKey, presetConfig, executionMode, overrides }`. Hasilnya `presetConfig` = `undefined` → semua nilai jatuh ke bawaan (`audio_engine_mode: 'minimax_tts'`, dst). | `lib/recipe-campaign-ingest.js:78`, `lib/autonomous-engine.js:111` | Pengaturan preset (mode suara, scheduler_pause_at, approval) tidak terbawa lewat jalur ini. |
+| **B2** | `campaignData` kampanye resep **tidak mengirim** `audio_engine_mode`, `no_vo_audio_bed`, `on_screen_text_mode`. `createPillarCampaign` lalu menebak: `enable_tts=0` → `'native_veo'`. | `lib/recipe-campaign-ingest.js:150-218`, `lib/db.js:2426` | Preset ASMR tersimpan sebagai `native_veo` (bukan `no_vo`). Akibatnya: (a) prompt Omni tidak diberi arahan "tanpa suara manusia/musik" (`compileVeoAmbientOnlyPrompt` hanya untuk `no_vo`, `scheduler-processors.js:8597`); (b) gerbang validasi v2.75.0 menganggap VO **wajib** untuk `native_veo` (`opc-generation-validator.js:48`) → smart resume (`pillar-retry-helper.js:141`) akan **terus mengulang generate** saat ada kegagalan hilir. |
+| **B3** | Kontrak resep **memaksa** VO klip 1 = hook persis: `enforceExactRecipeHook()` menimpa `voice_over` klip 1, dan `validateRecipeProductionPackage()` melempar error bila tidak sama. | `lib/recipe-campaign-contract.js:76-108`, `lib/recipe-production-adapter.js:592,638` | Mode tanpa VO akan selalu punya narasi di klip 1, atau gagal validasi. |
+| **B4** | Adapter resep selalu meminta `voice_over` per adegan dan menyebut `max ${wordsPerClip}`; tidak membaca mode suara sama sekali. | `lib/recipe-production-adapter.js:431-432, 472, 520-524` | Gemini tetap menulis narasi. |
+| **B5** | Isian suara ASMR per klip dibaca G-Labs dari **`ambient_sfx_cue`**, sedangkan adapter resep menulis **`sfx_prompt`**. | `scheduler-processors.js:8582-8586` vs adapter `:618` | Suara ASMR per gerakan tidak pernah sampai ke Omni. |
+| **B6** | Helper siap pakai untuk mode tanpa VO sudah ada tapi **belum diekspor**: `resolvePromptAudioEngineConfig()` dan `buildNoVoVisualStorytellingBlock()`. | `lib/prompts.js:77, 120` | — (dipakai ulang, tidak menulis ulang aturan). |
+| **B7** | Jalur hilir tanpa VO **sudah siap**: TTS dilewati (`scheduler-processors.js:7679`), FFmpeg menerima `audioEngineMode`, `noVoAudioBed`, `onScreenTexts` dari `scenes[].on_screen_text` (`:8995-9013`), `isMissingTtsBatchForItem` aman untuk `skipped` (`:8735`). | — | Tidak perlu diubah. |
+| **B8** | Form Preset menyusun ulang `visual_engine` secara eksplisit (field yang tidak dikenal hilang saat disimpan). `visual_style` divalidasi enum oleh `operator-content-contract.js:124`. | `app/settings/presets/page.js:40-74, 136-150, 261-268` | Gaya baru **jangan** memakai `visual_style`; pakai field baru `recipe_visual_style` dan tambahkan di 3 tempat form. |
+| **B9** | Kampanye resep diproses lewat `processPillarGenerator` yang langsung `return processRecipeCampaignCreative(...)` (`scheduler-processors.js:5431-5434`) **sebelum** gerbang validasi tingkat-1 (`:5905`). Jadi gerbang hanya menyentuh resep lewat smart resume. | — | Cukup pastikan `audio_engine_mode='no_vo'` tersimpan benar (B2). |
+| **B10** | Adapter sudah membaca `clip_duration` (bawaan 4) dan `target_clips_count` dari kampanye; `omni_flash` mendukung 4 dtk (`words-per-clip-presets.js:11`). | — | Tidak perlu perubahan model. |
+
+---
+
+## C. Rancangan Teknis
+
+- **Field preset baru:** `visual_engine.recipe_visual_style` = `'default'` | `'warm_home_close_sequential'` (bawaan `'default'` → perilaku lama 100%).
+- **Alur data:** preset → `autonomous-engine` (resolve) / `recipe-campaign-ingest` (baca dari `presetCfg`) → **`row_creative_payload.recipe_visual_style`** per item (tanpa kolom DB baru) → adapter.
+- **Modul baru `lib/recipe-visual-styles.js`:** semua teks gaya (susunan adegan, bidikan A–E, look, ASMR) dikumpulkan di sini agar adapter tetap ringkas dan mudah diuji.
+- **Mode tanpa VO di adapter:** pakai `resolvePromptAudioEngineConfig(campaign, payload)`; bila `isNoVoMode` → VO kosong, hook → `on_screen_text` klip 1, outro → `on_screen_text` klip terakhir, `ambient_sfx_cue` wajib per klip, gate kualitas VO dilewati.
+- **Preset sistem baru:** `recipe_warm_home_asmr_omni4` — Omni Flash, 4 dtk, 8 klip, `no_vo`, `native_sfx_ambience`, `short_caption_overlay`, `recipe_visual_style: 'warm_home_close_sequential'`, bridging nonaktif.
+
+---
+
+## D. Rincian Perubahan per File (Sebelum → Sesudah)
+
+### D1. `lib/recipe-campaign-ingest.js` — perbaikan B1, B2 + bawa gaya ke payload
+
+**Code Sebelum (baris 75-89):**
+```js
+const presetCfg = await getOperatorPresetConfigAsync(effectivePresetKey, tId);
+if (presetCfg) {
+  const hydrated = buildPresetHydratedGlobalFields(presetCfg, effectivePresetKey);
+  const pb = presetCfg.product_bridging || {};
+  effectiveGlobalSettings = {
+    ...hydrated,
+    // ...bridging...
+    ...effectiveGlobalSettings
+  };
+}
+```
+
+**Code Sesudah:**
+```js
+const presetCfg = await getOperatorPresetConfigAsync(effectivePresetKey, tId);
+if (presetCfg) {
+  const hydrated = buildPresetHydratedGlobalFields({
+    effectivePresetKey,
+    presetConfig: presetCfg,
+    executionMode: effectiveGlobalSettings.execution_mode,
+    overrides: {}
+  });
+  const pb = presetCfg.product_bridging || {};
+  effectiveGlobalSettings = {
+    ...hydrated,
+    recipe_visual_style: presetCfg.visual_engine?.recipe_visual_style || 'default',
+    // ...bridging (tetap)...
+    ...effectiveGlobalSettings
+  };
+}
+```
+
+**Code Sebelum (`campaignData`, sekitar baris 186-188):**
+```js
+words_per_clip: effectiveGlobalSettings.words_per_clip || '8-9 kata',
+enable_tts: effectiveGlobalSettings.enable_tts !== undefined ? (effectiveGlobalSettings.enable_tts ? 1 : 0) : 1,
+```
+
+**Code Sesudah (meniru `lib/pillar-campaign-ingest.js:298-303`):**
+```js
+words_per_clip: effectiveGlobalSettings.words_per_clip || '8-9 kata',
+audio_engine_mode: effectiveGlobalSettings.audio_engine_mode
+  || ((effectiveGlobalSettings.enable_tts === 0 || effectiveGlobalSettings.enable_tts === false) ? 'native_veo' : 'minimax_tts'),
+no_vo_audio_bed: effectiveGlobalSettings.no_vo_audio_bed || 'native_sfx_ambience',
+on_screen_text_mode: effectiveGlobalSettings.on_screen_text_mode || 'short_caption_overlay',
+enable_tts: ['no_vo', 'native_veo'].includes(effectiveGlobalSettings.audio_engine_mode)
+  ? 0
+  : (effectiveGlobalSettings.enable_tts !== undefined ? (effectiveGlobalSettings.enable_tts ? 1 : 0) : 1),
+```
+
+**Code Sebelum (`creativePayload`, sekitar baris 249-251):**
+```js
+  promotion_context: planner.promotion_context || '',
+  custom_instructions: planner.custom_instructions || ''
+};
+```
+
+**Code Sesudah:**
+```js
+  promotion_context: planner.promotion_context || '',
+  custom_instructions: planner.custom_instructions || '',
+  recipe_visual_style: effectiveGlobalSettings.recipe_visual_style || 'default'
+};
+```
+
+> ⚠️ Perbaikan B1 membuat nilai preset (mis. `scheduler_pause_at`, `approval_mode`, `enable_vo_audit`) kini ikut terbawa bila UI/engine tidak mengirimnya. Nilai yang dikirim pemanggil tetap menang (`...effectiveGlobalSettings` di akhir). Wajib uji regresi T6.
+
+### D2. `lib/autonomous-engine.js` — perbaikan B1 + teruskan gaya
+
+**Code Sebelum (baris 111):**
+```js
+const hydratedFields = buildPresetHydratedGlobalFields(operatorPreset, activePresetKey);
+```
+
+**Code Sesudah:**
+```js
+const hydratedFields = buildPresetHydratedGlobalFields({
+  effectivePresetKey: activePresetKey,
+  presetConfig: operatorPreset,
+  overrides: {}
+});
+```
+
+**Tambahan di objek return (setelah `words_per_clip`):**
+```js
+words_per_clip: ve.words_per_clip || '8-9 kata',
+recipe_visual_style: ve.recipe_visual_style || 'default',
+```
+
+Tidak perlu perubahan lain di `executeAutonomousRecipePipeline`: `globalSettings` dirakit dengan `...preset` (baris 358-359) lalu diteruskan ke `ingestRecipePlannerToPillarCampaign` (baris 392), jadi `recipe_visual_style`, `audio_engine_mode`, `no_vo_audio_bed`, dan `on_screen_text_mode` ikut terbawa otomatis.
+
+### D3. `lib/prompts.js` — ekspor helper (B6)
+
+**Code Sebelum:**
+```js
+function resolvePromptAudioEngineConfig(source = {}, secondary = {}) {
+...
+function buildNoVoVisualStorytellingBlock({ noVoAudioBed = 'native_sfx_ambience', ... } = {}) {
+```
+
+**Code Sesudah:**
+```js
+export function resolvePromptAudioEngineConfig(source = {}, secondary = {}) {
+...
+export function buildNoVoVisualStorytellingBlock({ noVoAudioBed = 'native_sfx_ambience', ... } = {}) {
+```
+(Isi fungsi tidak diubah.)
+
+### D4. `lib/recipe-visual-styles.js` — **file baru**
+
+**Code Sebelum:** (belum ada)
+
+**Code Sesudah (kerangka):**
+```js
+export const RECIPE_VISUAL_STYLES = ['default', 'warm_home_close_sequential'];
+
+export function normalizeRecipeVisualStyle(v) {
+  return RECIPE_VISUAL_STYLES.includes(v) ? v : 'default';
+}
+
+export function isWarmHomeStyle(v) {
+  return normalizeRecipeVisualStyle(v) === 'warm_home_close_sequential';
+}
+
+// Susunan adegan runut: 8 klip bawaan, variasi 6/10, resep tanpa masak
+export function buildWarmHomeSceneNames(n, { isNoCook = false } = {}) { /* tabel 3a usulan */ }
+
+export const WARM_HOME_SHOT_TYPES = {
+  A: 'Top-down 90deg bowl-fill: bowl rim almost touching frame edges, contents fill 80-90% of frame',
+  B: 'Low 30deg pour close-up: receiving vessel fills ~70% of frame, pour stream centered',
+  C: 'Extreme texture macro: lens almost touching the food, food fills 90-100% of frame, background fully blurred',
+  D: 'Hand-to-lens at counter height: fingers lift or pull apart the food toward the lens, food fills ~70% of frame',
+  E: 'Serving shot 30-45deg: spoon/fork entering the dish, dish fills ~70% of frame'
+};
+
+export const WARM_HOME_DEFAULTS = {
+  environment: 'on a warm wooden countertop / cutting board in a tidy home kitchen, heavily blurred background (window, plant, glass jars)',
+  lighting: 'soft side window daylight, warm appetizing tones, gentle soft shadows',
+  optics: 'high-end smartphone footage, natural authentic look, shallow depth of field',
+  props: 'brass/gold spoons, ceramic, glass or wooden bowls, glass jars, scattered raw ingredients as garnish'
+};
+
+export function buildWarmHomeStyleMandate({ clipDuration, targetClips }) { /* blok 3d usulan */ }
+export function buildWarmHomeMicroPacing(clipDuration) {
+  return `0.0s-${clipDuration}.0s: (single continuous action that starts exactly from the previous clip's end state)`;
+}
+```
+
+### D5. `lib/recipe-production-adapter.js` — terapkan gaya + mode tanpa VO (B3, B4, B5)
+
+**Code Sebelum (baris 330-335):**
+```js
+const environmentLock = visualIdentity?.resolved?.environment_prompt
+  || 'in a modern bright Nordic style kitchen, featuring clean white marble countertops and light oak wood cabinets';
+const lightingLock = visualIdentity?.resolved?.lighting_prompt
+  || 'illuminated by soft natural daylight coming from a side window, realistic soft-shadow roll-off, clean highlights';
+```
+
+**Code Sesudah:**
+```js
+const recipeVisualStyle = normalizeRecipeVisualStyle(payload.recipe_visual_style);
+const isWarmHome = isWarmHomeStyle(recipeVisualStyle);
+const { isNoVoMode, noVoAudioBed, onScreenTextMode } = resolvePromptAudioEngineConfig(campaign || {}, payload);
+
+const environmentLock = visualIdentity?.resolved?.environment_prompt
+  || (isWarmHome ? WARM_HOME_DEFAULTS.environment
+     : 'in a modern bright Nordic style kitchen, featuring clean white marble countertops and light oak wood cabinets');
+const lightingLock = visualIdentity?.resolved?.lighting_prompt
+  || (isWarmHome ? WARM_HOME_DEFAULTS.lighting
+     : 'illuminated by soft natural daylight coming from a side window, realistic soft-shadow roll-off, clean highlights');
+```
+
+**Code Sebelum (baris 374-379, `buildSceneNames`) & 385-387 (`framingInstruction`):**
+```js
+const buildSceneNames = (n) => {
+  if (n <= 4) return 'Hook (Retention), Preparation, Cooking Action, Plating & CTA';
+  ...
+};
+const framingInstruction = isFoodFirstMacro ? `- FRAMING: Satisfying culinary macro ...` : `- FRAMING: Top-down 45-degree ...`;
+```
+
+**Code Sesudah:**
+```js
+const buildSceneNames = (n) => {
+  if (isWarmHome) return buildWarmHomeSceneNames(n, { isNoCook: /puding|pudding|minuman|drink|smoothie|salad/i.test(`${category} ${recipeTitle}`) });
+  if (n <= 4) return 'Hook (Retention), Preparation, Cooking Action, Plating & CTA';
+  ...
+};
+const framingInstruction = isWarmHome
+  ? `- FRAMING (MANDATORY, pick ONE per scene, never a wide shot):\n${Object.entries(WARM_HOME_SHOT_TYPES).map(([k, v]) => `  ${k}) ${v}`).join('\n')}`
+  : (isFoodFirstMacro ? `...lama...` : `...lama...`);
+```
+
+**`visualMandate` (baris 393-411):** bila `isWarmHome`, ganti baris `STEP-BY-STEP FOOD TRANSFORMATION` menjadi versi runut + pengecualian klip 1:
+```js
+isWarmHome
+  ? `- SEQUENTIAL FOOD TRANSFORMATION: Scene 1 is a teaser of the FINISHED "${recipeTitle}". From Scene 2 follow the real recipe order: ingredients added one at a time -> mixing -> transfer to ${cookwareKit.pan_bakeware} -> visible bridge scene for raw->cooked (oven / simmering / chilling) -> cooked result -> final serving matching Scene 1 from another angle. Each scene STARTS from the exact end state of the previous scene.`
+  : `- STEP-BY-STEP FOOD TRANSFORMATION: ...lama...`,
+```
+dan tambahkan `buildWarmHomeStyleMandate({ clipDuration, targetClips })` di akhir array.
+
+**Code Sebelum (baris 415-416, `visualModeInstruction`):** memuat `Shot on Phase One XF IQ4 (150MP), 100mm Macro Food Photography lens` dan `0.0s-2.0s: (Top-down 45-degree camera focusing smoothly on action)`.
+
+**Code Sesudah:** bila `isWarmHome`, optik diganti `WARM_HOME_DEFAULTS.optics`, angle diganti `[Shot type A-E chosen for this scene]`, micro-pacing diganti `buildWarmHomeMicroPacing(clipDuration)`. Perlakuan sama untuk contoh JSON baris 435-436 dan template di baris 520-527. Gaya lama tidak berubah.
+
+**Code Sebelum (baris 431-432, `sceneRequirementsPrompt`):**
+```js
+`Each scene MUST contain: index, scene_function (...), duration_seconds (${clipDuration}), ${visualActionInstruction}, on_screen_text (short overlay graphic / measurement text), voice_over (natural ${targetLanguage}, max ${wordsPerClip}), sfx_prompt (culinary ambient sounds), t2i_prompt (...), i2v_prompt (...), recipe_step_indices, product_ids.`
+```
+
+**Code Sesudah:**
+```js
+const voFieldSpec = isNoVoMode
+  ? `voice_over (MUST be empty string "")`
+  : `voice_over (natural ${targetLanguage}, max ${wordsPerClip})`;
+const sfxFieldSpec = isWarmHome || isNoVoMode
+  ? `ambient_sfx_cue (specific ASMR foley matching THIS action, e.g. "thick batter folding with silicone spatula, soft ceramic clink"), sfx_prompt (same text)`
+  : `sfx_prompt (culinary ambient sounds)`;
+const shotFieldSpec = isWarmHome ? `shot_type ("A"|"B"|"C"|"D"|"E"), ` : '';
+`Each scene MUST contain: index, scene_function (...), duration_seconds (${clipDuration}), ${shotFieldSpec}${visualActionInstruction}, on_screen_text (${isWarmHome ? 'max 5 words, upper third' : 'short overlay graphic / measurement text'}), ${voFieldSpec}, ${sfxFieldSpec}, t2i_prompt (...), i2v_prompt (...), recipe_step_indices, product_ids.`
+```
+
+**Code Sebelum (baris 472, hook fidelity):**
+```js
+`   - PLANNER HOOK FIDELITY (CRITICAL): Scene 1 MUST have scene_function "hook" and voice_over EXACTLY equal to: "${hook}". ...`,
+```
+
+**Code Sesudah:**
+```js
+isNoVoMode
+  ? `   - HOOK AS ON-SCREEN TEXT: Scene 1 MUST have scene_function "hook", voice_over "", and on_screen_text = a max 5-word version of: "${hook}". FINAL scene on_screen_text = short version of: "${mandatoryOutroLine || cta}".`
+  : `   - PLANNER HOOK FIDELITY (CRITICAL): ...lama...`,
+```
+Baris `FINAL scene MUST end with: "${mandatoryOutroLine || cta}"` (baris 475) hanya dipakai bila bukan `isNoVoMode`. Bila `isNoVoMode`, sisipkan `buildNoVoVisualStorytellingBlock({ noVoAudioBed, onScreenTextMode, languageLabel })` setelah `visualMandate`.
+
+**Code Sebelum (baris 592 & 637-640):**
+```js
+const scenesArray = enforceExactRecipeHook(parsed.scenes || [], hook);
+...
+validateRecipeProductionPackage(finalPackage, { expectedHook: hook, expectedSceneCount: targetClips });
+```
+
+**Code Sesudah:**
+```js
+const scenesArray = isNoVoMode
+  ? enforceNoVoRecipeScenes(parsed.scenes || [], { hook, outro: mandatoryOutroLine || cta })
+  : enforceExactRecipeHook(parsed.scenes || [], hook);
+...
+validateRecipeProductionPackage(finalPackage, {
+  expectedHook: isNoVoMode ? '' : hook,
+  expectedSceneCount: targetClips,
+  noVo: isNoVoMode
+});
+```
+
+**Pemetaan output (baris 610-630 & 692-707):** tambahkan `ambient_sfx_cue: scene.ambient_sfx_cue || scene.sfx_prompt || ''` dan `shot_type: scene.shot_type || ''` di `storyboard[]` dan `scenes[]`; `voiceover[].ambient_sfx_cue` diisi sama (dibaca G-Labs, B5). Tambahkan `no_vo_audio_bed` & `on_screen_text_mode` ke `finalPackage` (dibaca FFmpeg sebagai cadangan).
+
+**Gate kualitas VO (baris 710):**
+```js
+// Sebelum
+if (recipeGateMode !== 'off') {
+// Sesudah
+if (recipeGateMode !== 'off' && !isNoVoMode) {
+```
+
+**`video_dna`:** bila `isWarmHome` → `camera_angle: 'extreme_close_multi_shot'`, `visual_style: 'warm_home_authentic'`.
+
+**`getCookwareKit`:** tetap; bila `isWarmHome` tambahkan baris `* Props: ${WARM_HOME_DEFAULTS.props}` di LOCKED COOKWARE PALETTE.
+
+### D6. `lib/recipe-campaign-contract.js` — kontrak mode tanpa VO (B3)
+
+**Code Sebelum:**
+```js
+export function validateRecipeProductionPackage(pkg, options = {}) {
+  ...
+  const expectedHook = String(options.expectedHook || '').trim();
+  if (expectedHook) { ... }
+```
+
+**Code Sesudah:**
+```js
+export function enforceNoVoRecipeScenes(scenes, { hook = '', outro = '' } = {}) {
+  if (!Array.isArray(scenes)) return [];
+  const last = scenes.length - 1;
+  return scenes.map((scene, i) => ({
+    ...scene,
+    scene_function: i === 0 ? 'hook' : scene.scene_function,
+    voice_over: '',
+    on_screen_text: String(scene.on_screen_text || (i === 0 ? hook : i === last ? outro : '')).trim()
+  }));
+}
+
+export function validateRecipeProductionPackage(pkg, options = {}) {
+  ...
+  if (options.noVo) {
+    if (pkg.scenes[0]?.scene_function !== 'hook') throw new Error('Scene pertama paket produksi resep wajib bertipe hook.');
+    if (pkg.scenes.some(s => String(s.voice_over || '').trim())) throw new Error('Mode tanpa VO: voice_over wajib kosong di semua scene.');
+    if (!String(pkg.scenes[0]?.on_screen_text || '').trim()) throw new Error('Mode tanpa VO: teks layar scene pertama (hook) wajib diisi.');
+  }
+  const expectedHook = String(options.expectedHook || '').trim();
+  if (expectedHook) { ...tetap... }
+```
+
+### D7. `lib/operator-presets.js` — preset sistem baru
+
+**Code Sebelum:** hanya ada `recipe_campaign` (label "Recipe Campaign Default", `omni_flash`, 4 dtk, 6 klip, `minimax_tts`).
+
+**Code Sesudah (tambahan, `recipe_campaign` tidak disentuh):**
+```js
+recipe_warm_home_asmr_omni4: {
+  schema_version: '2',
+  label: 'Resep Dapur Hangat ASMR — 8 Klip Omni 4 dtk',
+  campaign_kinds: ['recipe_campaign'],
+  basic_strategy: {
+    // salin dari recipe_campaign, lalu ubah:
+    audio_engine_mode: 'no_vo',
+    no_vo_audio_bed: 'native_sfx_ambience',
+    on_screen_text_mode: 'short_caption_overlay',
+    enable_audio_segment: false,
+    enable_vo_audit: 0,
+    ai_directive: 'Video resep ASMR tanpa narasi; kamera super dekat (bidikan A-E), adegan runut satu gerakan per klip, dapur rumah hangat.'
+  },
+  visual_engine: {
+    visual_style: 'Macrophotography',
+    visual_mode: 'hybrid_lock',
+    video_model: 'omni_flash',
+    clip_duration: 4,
+    face_visibility: 'Faceless',
+    target_clips_count: 8,
+    words_per_clip: '8-9 kata',
+    aspect_ratio: '9:16',
+    recipe_visual_style: 'warm_home_close_sequential'
+  },
+  product_bridging: { is_bridging_active: false, bridging_mode: 'select_existing', bridge_at_clip: 2, bridge_duration_clips: 1 },
+  workflow: { /* salin dari recipe_campaign */ audio_engine_mode: 'no_vo', enable_tts: false, enable_motion_text: true, motion_text_style: 'minimal_white', motion_text_position: 'top' }
+}
+```
+Catatan hasil verifikasi kode & video sampel (`docs/_sample`):
+- `lib/video-studio-processor.js:1162` & `1274–1313` hanya merender `onScreenTexts` saat `effectiveEnableMotionText === 1`, sehingga `enable_motion_text: true` wajib aktif dengan `motion_text_style: 'minimal_white'` dan `motion_text_position: 'top'` (bukan `0` / `floating_white_yellow`).
+- `visual_style: 'Macrophotography'` dipakai agar konsisten dengan dropdown `app/settings/presets/page.js` dan enum `lib/operator-content-contract.js`.
+- Penyempurnaan gaya di `lib/recipe-visual-styles.js` & `getCookwareKit`: aksi sensorik pembuka/penutup spesifik (crack shell, molten scoop, crispy snap, crumb squish), properti latar bokeh (mangkuk bahan, serbet linen, kertas roti), pengelompokan cepat 1–2 bahan di Klip 2–3 dengan kamera locked-off stabil, momen tabur topping/garnish, bridge fisik konkret (sarung oven / freezer / tekstur berubah), serta loyang/gelas adaptif terhadap judul resep.
+
+### D8. `app/settings/presets/page.js` — dropdown "Gaya Visual Resep" (B8)
+
+**Code Sebelum:** `DEFAULT_FORM` (baris ~40-74), `fromConfig` (baris 136-150), `toConfig` `visual_engine` (baris 261-268) tidak punya `recipe_visual_style`.
+
+**Code Sesudah:**
+```js
+// DEFAULT_FORM
+recipe_visual_style: 'default',
+// fromConfig
+recipe_visual_style: ve.recipe_visual_style || 'default',
+// toConfig.visual_engine
+recipe_visual_style: f.recipe_visual_style || 'default',
+```
+Dropdown (hanya tampil bila `form.campaign_kinds.includes('recipe_campaign')`), memakai token CSS semantik:
+```jsx
+<select value={form.recipe_visual_style} onChange={e => set('recipe_visual_style', e.target.value)}>
+  <option value="default">Bawaan (Dapur Nordik, 45° dari atas)</option>
+  <option value="warm_home_close_sequential">Dapur Hangat — Dekat & Runut (ASMR)</option>
+</select>
+```
+Kartu preset: tampilkan badge kecil "🍳 Dapur Hangat" bila gaya aktif.
+
+### D9. `public/mockup_preset_gaya_resep.html` — **file baru (Tahap 1)**
+
+Mockup mandiri Light/Dark: form Preset bagian Visual Engine dengan dropdown baru, penjelasan singkat 5 bidikan A–E (gambar kotak sederhana), contoh susunan 8 klip, dan badge di kartu preset. Disajikan via `npm run mockup:serve` → `http://127.0.0.1:4199/mockup_preset_gaya_resep.html`.
+
+### D10. Kartu menu (`sot/menus/kartu/presets.md`, `sot/menus/kartu/auto-pipeline.md`)
+
+Tambah butir: field `recipe_visual_style`, preset sistem `recipe_warm_home_asmr_omni4`, dan catatan bahwa Video Resep kini mendukung mode `no_vo`. Perbarui tanggal & versi. (Wajib di commit rilis.)
+
+---
+
+## E. Pengujian
+
+| ID | Uji | Cara |
+|---|---|---|
+| T1 | `normalizeRecipeVisualStyle`, `buildWarmHomeSceneNames(6/8/10, isNoCook)` | `tests/recipe-visual-styles.test.js` (baru) |
+| T2 | Kontrak no-VO: `enforceNoVoRecipeScenes` mengosongkan VO, isi teks hook/outro; validator menolak VO terisi | tambah di `tests/recipe-campaign-contract.test.js` |
+| T3 | Ingest: preset `recipe_warm_home_asmr_omni4` → `campaignData.audio_engine_mode === 'no_vo'`, `enable_tts === 0`, payload item berisi `recipe_visual_style` | tambah di `tests/recipe-campaign-ingest.test.js` |
+| T4 | Adapter (Gemini di-mock): prompt memuat bidikan A–E & blok no-VO; tidak memuat "Phase One"; output `ambient_sfx_cue` terisi, VO kosong | tambah di `tests/recipe-hook-fidelity.test.js` / `recipe-dual-visual-mode.test.js` |
+| T5 | Validator OPC v2.75.0: item resep `no_vo` dengan VO kosong → `ok: true` (tidak memicu smart resume ke generate) | tambah di `tests/opc-generation-validation.test.mjs` |
+| T6 | **Regresi gaya lama:** preset `recipe_campaign` → prompt identik dengan sebelum (snapshot), hook fidelity tetap aktif; nilai `approval_mode`/`scheduler_pause_at` dari pemanggil tetap menang | `tests/recipe-hook-fidelity.test.js`, `tests/test-autonomous-recipe-pipeline.test.js`, `tests/preset-and-duration-ingest.test.js` |
+| T7 | Roundtrip form preset menyimpan `recipe_visual_style` | `tests/operator-preset-roundtrip.test.js` |
+
+Semua perintah diawali `PG_SEARCH_PATH=dev`; build lokal: `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`.
+
+**Uji Dev (manual, setelah deploy SHA branch):** 3 kampanye dengan preset baru — (1) kue/baking, (2) minuman, (3) puding tanpa masak. Daftar cek pengguna: kamera sedekat referensi di tiap klip, wadah sama antar klip, urutan sesuai resep, tidak ada suara orang/musik, teks layar ≤5 kata di atas, caption memuat resep lengkap. Plus 1 kampanye dengan preset lama untuk memastikan tidak berubah.
+
+---
+
+## F. Risiko & Penanganan
+
+| Risiko | Penanganan |
+|---|---|
+| Perbaikan B1 mengubah perilaku kampanye resep lama (nilai preset kini terbawa) | Nilai pemanggil tetap menang; uji regresi T6; sebutkan di catatan rilis. |
+| Omni tetap menghasilkan suara orang/musik | Mode `no_vo` memakai `compileVeoAmbientOnlyPrompt` (ZERO speech/music); cek di uji Dev. |
+| Gambar awal terlalu jauh → bidikan dekat gagal | Bidikan A–E juga dimasukkan ke `t2i_prompt`; Visual QC start frame yang ada tetap berjalan; amati klip 1 & bidikan C saat uji Dev. |
+| `enable_motion_text: 0` mematikan teks layar | Verifikasi di T5/uji Dev; fallback `enable_motion_text: 1`. |
+| Brand dengan Visual Identity khusus (mis. lengan tertutup, lokasi tertentu) | Gaya hanya mengisi bawaan saat VI kosong; anchor & wardrobe VI tetap dipakai. |
 
 ---
 
 ## Execution Task List
 
-- [x] **Tahap 1 — Persiapan Branch & Modul Inti Validasi (`lib/opc-generation-validator.js`)**: Buat branch `fitur/opc-generation-validation-smart-resume` dari `main`, lalu buat modul murni `validatePillarGenerationCompleteness()` dan `validatePillarGenerationCompletenessFromItem()` (mendukung validasi struktur storyboard/klip, VO non-`no_vo`, `t2i_prompt`, `i2v_prompt`, `t2v_prompt`, dan caption/paket sosmed memakai aturan `isCleanTikTokCta`).
-- [x] **Tahap 2 — Helper Targeted Repair & Sync (`lib/opc-generation-repair.js` / `lib/scheduler-processors.js`)**: Implementasikan resolver berjenjang Tingkat 1 (Targeted Repair prompt visual maks `<= 2` klip, repair caption/paket sosmed + `normalizeSocialMediaPackage()`, repair VO 1 klip) serta sinkronisasi seragam `newVideoPlan` ↔ `parsed.t2i_prompts` / `parsed.i2v_prompts` / `parsed.t2v_prompts`.
-- [x] **Tahap 3 — Integrasi Gerbang Validasi 3-Tingkat di `processPillarGenerator` & Fallback di `processPillarGlabs` (`lib/scheduler-processors.js`)**: Pasang gerbang Validasi + Tingkat 1 (Targeted Repair) + Tingkat 2 (`1x` Full Generate Retry) + Tingkat 3 (Fail-Fast Gate sebelum VO compliance/T2I/TTS), tambah final assertion & `parsed.generation_validation` sebelum baris `7221`, tambah fallback lookup `new_video_plan_json` di `processPillarGlabs` (`baris 8250`, `8279`, `8472`, `8535`), dan simpan `review_reason` di `catch` `processPillarGlabs`.
-- [x] **Tahap 4 — Perbaikan Smart Resume & Auto-Retry Scheduler (`lib/pillar-retry-helper.js`, `lib/campaign-scheduler.js`)**: Perbarui `resolvePillarItemSmartResumeStep()` agar mengecek kelengkapan `result_json`/`new_video_plan_json` dan pola error `I2V/T2V/T2I prompt for clip ... not found` saat `visual_status`/`start_frame_status`/`tts_status === 'failed'` dan mengarahkan ke `step: 'generate'`; selaraskan auto-retry di `lib/campaign-scheduler.js` (`baris 804–905`) agar ikut memanggil validator/resolver yang sama dan membersihkan field `generate` secara penuh.
-- [x] **Tahap 5 — Penguatan Instruksi Prompt `lib/prompts.js` *(jika disetujui di Usulan Tambahan)***: Tegaskan di `buildPillarSharedPromptContext()` (`dynamicPromptFields` & `dynamicImportantRules`) bahwa `t2i_prompts`, `i2v_prompts` (`hybrid_lock`), dan `t2v_prompts` (`pure_t2v`) wajib memuat tepat `1..targetClips` tanpa melompati klip mana pun.
-- [x] **Tahap 6 — Unit Test, Verifikasi Build & Deploy Dev (`tests/`, `PG_SEARCH_PATH=dev`)**: Tambah unit test validator, targeted repair, fail-fast, dan `resolvePillarItemSmartResumeStep` (`tests/opc-generation-validation.test.mjs` & `tests/mcp-recovery-tools.test.mjs`), jalankan test suite + `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`, lalu commit, push branch `fitur/*`, dan deploy ke Dev (`5020`). *(Catatan: pembaruan `config.json` `cf-recovery-monitor` hanya dilakukan setelah perubahan aktif di Staging).*
-
----
-
-## Potongan Kode Sebelum & Sesudah (Before & After)
-
-### 1. `lib/opc-generation-validator.js` (File Baru — Fungsi Validasi Terpusat & Ringan)
-
-Memisahkan validasi murni tanpa I/O agar bisa dipakai bersama oleh `processPillarGenerator` (`scheduler-processors.js`), `resolvePillarItemSmartResumeStep` (`pillar-retry-helper.js`), `campaign-scheduler.js`, dan unit test.
-
-**Code Sesudah (Proposed/After):**
-```js
-import { isCleanTikTokCta } from './tiktok-caption-sanitizer.js';
-
-export function countWords(text) {
-  return String(text || '').trim().split(/\s+/).filter(Boolean).length;
-}
-
-export function validatePillarGenerationCompleteness({
-  parsed = {},
-  newVideoPlan = [],
-  campaign = {},
-  targetClips = null,
-  t2iImages = null,
-  isCustomStoryboard = false,
-  isCartoon = false
-} = {}) {
-  const expectedClips = Number(targetClips || campaign?.target_clips_count || 4);
-  const visualMode = campaign?.visual_mode || 'hybrid_lock';
-  const audioMode = campaign?.audio_engine_mode || 'minimax_tts';
-  const enableTts = campaign?.enable_tts !== 0 && campaign?.enable_tts !== false;
-  const requiresVo = audioMode !== 'no_vo' && enableTts;
-  const requiresCaption = Boolean(
-    campaign?.auto_sync_contentflow ||
-    campaign?.enable_social_post ||
-    campaign?.post_facebook_draft ||
-    campaign?.post_youtube_draft ||
-    campaign?.post_tiktok_draft
-  );
-  const requiresTikTokCaption = Boolean(
-    campaign?.auto_sync_contentflow ||
-    campaign?.post_tiktok_draft
-  );
-
-  const missing = []; // { field, clip, reason }
-  const plan = Array.isArray(newVideoPlan) ? newVideoPlan : [];
-
-  // 1. Struktur Klip & Storyboard
-  if (plan.length !== expectedClips) {
-    missing.push({ field: 'storyboard', clip: null, reason: `expected ${expectedClips} clips, got ${plan.length}` });
-  }
-
-  const seenClips = new Set();
-  const parsedT2i = Array.isArray(parsed?.t2i_prompts) ? parsed.t2i_prompts : [];
-  const parsedI2v = Array.isArray(parsed?.i2v_prompts) ? parsed.i2v_prompts : [];
-  const parsedT2v = Array.isArray(parsed?.t2v_prompts) ? parsed.t2v_prompts : [];
-
-  for (let c = 1; c <= expectedClips; c++) {
-    const entry = plan.find(p => Number(p?.clip_index) === c);
-    if (!entry) {
-      missing.push({ field: 'clip_index', clip: c, reason: 'missing clip entry' });
-      continue;
-    }
-    if (seenClips.has(c)) {
-      missing.push({ field: 'clip_index', clip: c, reason: 'duplicate clip_index' });
-      continue;
-    }
-    seenClips.add(c);
-
-    // 1b. visual_action / storyboard description
-    const sb = (Array.isArray(parsed?.storyboard) ? parsed.storyboard : [])
-      .find(s => Number(s?.scene || s?.clip_index || s?.clip) === c);
-    const visualAction = String(entry.visual_action || sb?.visual_description || sb?.visual_action || '').trim();
-    if (!visualAction) {
-      missing.push({ field: 'visual_action', clip: c, reason: 'empty visual_action' });
-    }
-
-    // 2. Naskah VO
-    if (requiresVo) {
-      const voItem = (Array.isArray(parsed?.voiceover) ? parsed.voiceover : [])
-        .find(v => Number(v?.scene || v?.clip) === c);
-      const voText = String(entry.new_vo || voItem?.narration || '').trim();
-      if (countWords(voText) < 1) {
-        missing.push({ field: 'voiceover', clip: c, reason: 'empty narration' });
-      }
-    }
-
-    // 3 & 4. Hybrid Lock (t2i_prompt + i2v_prompt)
-    if (visualMode === 'hybrid_lock') {
-      const hasPreexistingStartFrame = Boolean(
-        (Array.isArray(t2iImages) && String(t2iImages[c - 1] || '').trim()) ||
-        String(entry.start_frame_path || entry.start_frame_image_path || '').trim()
-      );
-      const t2iFromPlan = String(entry.t2i_prompt || '').trim();
-      const t2iFromParsed = String(parsedT2i.find(p => Number(p?.clip) === c)?.prompt || '').trim();
-      if (!hasPreexistingStartFrame && (t2iFromPlan.length < 15 || t2iFromParsed.length < 15)) {
-        missing.push({ field: 't2i_prompt', clip: c, reason: t2iFromPlan.length < 15 ? 'plan empty/too short' : 'parsed.t2i_prompts out of sync' });
-      }
-
-      if (!isCartoon) {
-        const i2vFromPlan = String(entry.i2v_prompt || '').trim();
-        const i2vFromParsed = String(parsedI2v.find(p => Number(p?.clip) === c)?.prompt || '').trim();
-        if (i2vFromPlan.length < 10 || i2vFromParsed.length < 10) {
-          missing.push({ field: 'i2v_prompt', clip: c, reason: i2vFromPlan.length < 10 ? 'plan empty/too short' : 'parsed.i2v_prompts out of sync' });
-        }
-      }
-    } else {
-      // 5. Pure T2V (t2v_prompt)
-      const t2vFromPlan = String(entry.t2v_prompt || '').trim();
-      const t2vFromParsed = String(parsedT2v.find(p => Number(p?.clip) === c)?.prompt || '').trim();
-      if (t2vFromPlan.length < 15 || t2vFromParsed.length < 15) {
-        missing.push({ field: 't2v_prompt', clip: c, reason: t2vFromPlan.length < 15 ? 'plan empty/too short' : 'parsed.t2v_prompts out of sync' });
-      }
-    }
-  }
-
-  // 6. Caption & Paket Sosmed
-  if (requiresCaption) {
-    const mainCaption = String(
-      parsed?.social_media_package?.caption ||
-      parsed?.yt_desc ||
-      parsed?.caption ||
-      parsed?.new_caption ||
-      ''
-    ).trim();
-    if (!mainCaption) {
-      missing.push({ field: 'caption', clip: null, reason: 'main caption empty' });
-    }
-    if (requiresTikTokCaption) {
-      const tiktokCap = String(
-        parsed?.social_media_package?.caption_tiktok ||
-        parsed?.tiktok_caption ||
-        mainCaption
-      ).trim();
-      const isOrganicMode = !Boolean(campaign?.is_bridging_active);
-      if (!tiktokCap || (isOrganicMode && !isCleanTikTokCta(tiktokCap))) {
-        missing.push({ field: 'tiktok_caption', clip: null, reason: !tiktokCap ? 'tiktok caption empty' : 'contains disallowed bio/link CTA' });
-      }
-    }
-  }
-
-  // Klasifikasi tingkat kerusakan untuk repair vs full retry
-  const clipErrors = missing.filter(m => m.clip !== null);
-  const affectedClips = new Set(clipErrors.map(m => m.clip));
-  const structuralFailure =
-    missing.some(m => m.field === 'storyboard' || m.field === 'clip_index') ||
-    affectedClips.size > 2 ||
-    affectedClips.size > Math.floor(expectedClips / 2);
-
-  return {
-    ok: missing.length === 0,
-    missing,
-    affectedClips: [...affectedClips].sort((a, b) => a - b),
-    structuralFailure,
-    summary: missing.map(m => (m.clip ? `${m.field}(clip:${m.clip})` : m.field)).join(', ')
-  };
-}
-```
-
----
-
-### 2. `lib/opc-generation-repair.js` (File Baru — Helper Sinkronisasi & Targeted Repair Tingkat 1)
-
-**Code Sesudah (Proposed/After):**
-```js
-/**
- * Menyinkronkan array prompt top-level (t2i_prompts, i2v_prompts, t2v_prompts) dari newVideoPlan
- * agar proses downstream (processPillarGlabs, export-builder, UI) membaca sumber yang seragam.
- */
-export function syncParsedPromptsFromPlan(parsed = {}, newVideoPlan = [], visualMode = 'hybrid_lock') {
-  const plan = Array.isArray(newVideoPlan) ? newVideoPlan : [];
-  if (visualMode === 'hybrid_lock') {
-    parsed.t2i_prompts = plan.map(p => ({ clip: p.clip_index, prompt: p.t2i_prompt || '' }));
-    parsed.i2v_prompts = plan.map(p => ({ clip: p.clip_index, prompt: p.i2v_prompt || '' }));
-    parsed.t2v_prompts = [];
-  } else {
-    parsed.t2v_prompts = plan.map(p => ({
-      clip: p.clip_index,
-      scenes_covered: String(p.clip_index),
-      duration: `${p.duration_seconds || 8}s`,
-      prompt: p.t2v_prompt || ''
-    }));
-    parsed.t2i_prompts = [];
-    parsed.i2v_prompts = [];
-  }
-  return parsed;
-}
-
-/**
- * Targeted Repair (Tingkat 1):
- * - Tambal t2i_prompt / i2v_prompt / t2v_prompt hanya untuk <= 2 klip yang kosong
- * - Tambal caption / social_media_package via normalizeSocialMediaPackage()
- * - Tambal VO 1 klip yang kosong (mode non-no_vo)
- * Menggunakan runRepairGeminiFn yang disuntik dari scheduler-processors agar mudah di-unit-test dengan mock.
- */
-export async function runTargetedGenerationRepair({
-  parsed,
-  newVideoPlan,
-  voiceover,
-  validation,
-  campaign,
-  tempCampaign,
-  productData,
-  brandConfig,
-  visualOverrides,
-  applyReplacements,
-  sanitizeTimeOfDayLighting,
-  runRepairGeminiFn
-}) {
-  // 1. Repair visual prompts (<= 2 klip) -> terapkan applyReplacements & sanitizeTimeOfDayLighting -> update newVideoPlan + syncParsedPromptsFromPlan
-  // 2. Repair caption jika missing includes 'caption' | 'tiktok_caption' -> panggil normalizeSocialMediaPackage()
-  // 3. Repair VO jika missing includes 'voiceover' pada 1 klip -> isi newVideoPlan[idx].new_vo, voiceover[idx].narration, parsed.voiceover[idx].narration
-  // Kembalikan { repairedFields, repairedClips }
-}
-```
-
----
-
-### 3. `lib/scheduler-processors.js` (`processPillarGenerator` & `processPillarGlabs`)
-
-#### A. Sinkronisasi `t2i_prompts` / `i2v_prompts` / `t2v_prompts` & Gerbang Validasi 3-Tingkat (`processPillarGenerator`)
-
-**Code Sebelum (Current/Before)** (`baris 6146–6151`, `6198–6210`, `7221–7234`):
-```js
-    if (Array.isArray(parsed.t2i_prompts) && parsed.t2i_prompts.length > 0) {
-      parsed.t2i_prompts = newVideoPlan.map(p => ({
-        clip: p.clip_index,
-        prompt: p.t2i_prompt
-      }));
-    }
-    ...
-    newVideoPlan = sanitizeVoiceoverItems(newVideoPlan, opcSanitizeOpts);
-    // 1. Run VO compliance checker if enabled
-    let voiceover = newVideoPlan.map((p, idx) => ({
-      scene: p.clip_index || (idx + 1),
-      narration: p.new_vo || "",
-      duration: p.duration_seconds ? `${p.duration_seconds}s` : "8s",
-      cta_facebook: p.cta_facebook || "",
-      cta_tiktok: p.cta_tiktok || "",
-      voice_segments: p.voice_segments || null
-    }));
-
-    // K7.1-C + D-0a/D-0b: Guard anti-klaim herbal & skincare...
-    ...
-    await updatePillarCampaignItem(item.id, {
-      generation_status: 'completed',
-      generation_progress: null,
-      result_json: JSON.stringify(parsed),
-      new_video_plan_json: JSON.stringify(newVideoPlan),
-      ...
-    });
-```
-
-**Code Sesudah (Proposed/After)**:
-```js
-    // Sinkronkan t2i_prompts, i2v_prompts, dan t2v_prompts secara seragam dari newVideoPlan
-    syncParsedPromptsFromPlan(parsed, newVideoPlan, visualMode);
-    ...
-    newVideoPlan = sanitizeVoiceoverItems(newVideoPlan, opcSanitizeOpts);
-    let voiceover = buildVoiceoverFromPlan(newVideoPlan);
-
-    // GERBANG VALIDASI OUTPUT GENERATE (Tingkat 1 Targeted Repair -> Tingkat 2 1x Full Retry -> Tingkat 3 Fail-Fast)
-    // Dijalankan SEBELUM VO compliance, VO quality gate, dan Start Frame T2I agar nol kuota terbuang jika output cacat.
-    let genValidationMeta = { passed: true, repaired_clips: [], repaired_fields: [], full_retried: false };
-    let valResult = validatePillarGenerationCompleteness({
-      parsed, newVideoPlan, campaign, targetClips, isCustomStoryboard, isCartoon: effectiveContentWorld === 'cartoon_universe'
-    });
-
-    if (!valResult.ok) {
-      if (!valResult.structuralFailure) {
-        // Tingkat 1: Targeted Repair (maks 1-2x untuk field/klip yang bolong)
-        const repairOutcome = await runTargetedGenerationRepair({ ... });
-        genValidationMeta.repaired_clips = repairOutcome.repairedClips;
-        genValidationMeta.repaired_fields = repairOutcome.repairedFields;
-        valResult = validatePillarGenerationCompleteness({ ... });
-      }
-
-      if (!valResult.ok) {
-        // Tingkat 2: Full Generate Retry (maks 1x di dalam worker, otomatis rotasi key pool)
-        genValidationMeta.full_retried = true;
-        // Jalankan ulang generate storyboard + parse + mapping newVideoPlan + syncParsedPromptsFromPlan + 1x targeted repair jika perlu
-        valResult = validatePillarGenerationCompleteness({ ... });
-      }
-
-      if (!valResult.ok) {
-        // Tingkat 3: Fail-Fast Gate — DILARANG menulis generation_status: 'completed'
-        const failReason = `[INCOMPLETE_GENERATION] missing: ${valResult.summary}`;
-        const { logSystemError } = await import('./error-logger.js');
-        await logSystemError('OPC Generator', new Error(failReason), item.campaign_id);
-        await updatePillarCampaignItem(item.id, {
-          generation_status: 'failed',
-          generation_progress: null,
-          workflow_status: 'failed',
-          review_reason: failReason,
-          result_json: JSON.stringify({ ...parsed, generation_validation: { passed: false, missing: valResult.missing, ...genValidationMeta } }),
-          new_video_plan_json: JSON.stringify(newVideoPlan)
-        });
-        return { processed: false, item_id: item.id, incomplete_generation: true, reason: failReason };
-      }
-    }
-
-    // Lanjut K7.1-C VO Compliance Rewrite, JIT Voice Cast, TikTok Audit, VO Quality Gate, dan Start Frame T2I...
-    ...
-    // Final assertion ringan tepat sebelum generation_status: 'completed' (baris ~7221)
-    syncParsedPromptsFromPlan(parsed, newVideoPlan, visualMode);
-    const finalGate = validatePillarGenerationCompleteness({
-      parsed, newVideoPlan, campaign, targetClips, t2iImages: t2iImagePaths, isCustomStoryboard, isCartoon: effectiveContentWorld === 'cartoon_universe'
-    });
-    if (!finalGate.ok) {
-      const failReason = `[INCOMPLETE_GENERATION] missing after post-processing: ${finalGate.summary}`;
-      // Fail-fast sebelum pernah menulis generation_status: 'completed'
-      ...
-    }
-    parsed.generation_validation = {
-      passed: true,
-      repaired_clips: genValidationMeta.repaired_clips,
-      repaired_fields: genValidationMeta.repaired_fields,
-      full_retried: genValidationMeta.full_retried
-    };
-```
-
-#### B. Fallback Lookup & Error Reason di `processPillarGlabs` (`lib/scheduler-processors.js`)
-
-**Code Sebelum (Current/Before)** (`baris 8250–8252`, `8279–8287`, `8472–8479`, `8535–8539`, `8602–8610`):
-```js
-const expectedPrompt = isHybridLockClip ?
-  ((parsed.i2v_prompts || []).find(p => Number(p.clip) === c)?.prompt || '') :
-  ((parsed.t2v_prompts || []).find(p => Number(p.clip) === c)?.prompt || '');
-...
-const t2iPromptObj = (parsed.t2i_prompts || []).find(p => Number(p.clip) === c);
-let t2iPromptText = t2iPromptObj ? t2iPromptObj.prompt : '';
-...
-const i2vPromptObj = (parsed.i2v_prompts || []).find(p => Number(p.clip) === c);
-let i2vPromptText = i2vPromptObj ? i2vPromptObj.prompt : '';
-...
-const t2vPromptObj = (parsed.t2v_prompts || []).find(p => Number(p.clip) === c);
-const t2vPromptText = t2vPromptObj ? t2vPromptObj.prompt : '';
-...
-  } catch (err) {
-    const { logSystemError } = await import('./error-logger.js');
-    logSystemError('OPC G-Labs', err, item.campaign_id);
-    await updatePillarCampaignItem(item.id, {
-      visual_status: 'failed',
-      visual_tasks_json: JSON.stringify(taskIds)
-    });
-    throw err;
-  }
-```
-
-**Code Sesudah (Proposed/After)**:
-```js
-let parsedVideoPlan = [];
-try {
-  parsedVideoPlan = item.new_video_plan_json
-    ? (typeof item.new_video_plan_json === 'string' ? JSON.parse(item.new_video_plan_json) : item.new_video_plan_json)
-    : [];
-} catch (_) { parsedVideoPlan = []; }
-const getPlanPrompt = (clipNum, key) => {
-  const entry = (Array.isArray(parsedVideoPlan) ? parsedVideoPlan : []).find(p => Number(p?.clip_index) === Number(clipNum))
-    || parsedVideoPlan?.[Number(clipNum) - 1];
-  return String(entry?.[key] || '').trim();
-};
-...
-// Untuk T2I, I2V, T2V: cek parsed.<type>_prompts -> fallback ke new_video_plan_json -> baru throw Error dengan ringkasan diagnosa klip
-let i2vPromptText = (i2vPromptObj ? i2vPromptObj.prompt : '') || getPlanPrompt(c, 'i2v_prompt');
-...
-  } catch (err) {
-    const { logSystemError } = await import('./error-logger.js');
-    logSystemError('OPC G-Labs', err, item.campaign_id);
-    await updatePillarCampaignItem(item.id, {
-      visual_status: 'failed',
-      visual_tasks_json: JSON.stringify(taskIds),
-      review_reason: err?.message || 'OPC G-Labs visual generation failed'
-    });
-    throw err;
-  }
-```
-
----
-
-### 4. `lib/pillar-retry-helper.js` (`resolvePillarItemSmartResumeStep`)
-
-**Code Sebelum (Current/Before)** (`baris 118–152` & `179–191`):
-```js
-  const hasScript = Boolean(item.result_json || item.new_video_plan_json);
-  const startFrameNeedsRetry = ...;
-  if (startFrameNeedsRetry && hasScript) {
-    return {
-      ok: true,
-      step: 'start_frames',
-      reason: 'Start frame gagal/macet sementara naskah LLM sudah tersedia.'
-    };
-  }
-  ...
-  const generationExplicitlyIncomplete =
-    item.generation_status === 'failed' ||
-    item.generation_status === 'pending' ||
-    item.generation_status === 'pending_sourcing' ||
-    item.generation_status === 'processing';
-  ...
-  if (visualsNeedRetry) {
-    return {
-      ok: true,
-      step: 'visuals',
-      reason: 'Tahap render visual G-Labs gagal/macet.'
-    };
-  }
-```
-
-**Code Sesudah (Proposed/After)**:
-```js
-  // Cek apakah item yang gagal/macet di start_frames, tts, atau visuals sebenarnya cacat di output generate
-  const hasDownstreamFailure =
-    item.start_frame_status === 'failed' ||
-    item.start_frame_status === 'partial' ||
-    item.tts_status === 'failed' ||
-    item.visual_status === 'failed' ||
-    (Boolean(force) && (item.start_frame_status === 'processing' || item.tts_status === 'processing' || item.visual_status === 'processing'));
-
-  if (hasDownstreamFailure) {
-    const promptErrorPattern = /(?:I2V|T2V|T2I) prompt for clip .* not found|\[INCOMPLETE_GENERATION\]/i;
-    if (promptErrorPattern.test(String(item.review_reason || ''))) {
-      return {
-        ok: true,
-        step: 'generate',
-        reason: `Output generate tidak lengkap (${item.review_reason}); mengulang dari tahap generate.`
-      };
-    }
-
-    const completeness = validatePillarGenerationCompletenessFromItem(item, campaign);
-    if (!completeness.ok) {
-      return {
-        ok: true,
-        step: 'generate',
-        reason: `Output generate tidak lengkap (${completeness.summary}); mengulang dari tahap generate.`
-      };
-    }
-  }
-```
-
----
-
-### 5. `lib/campaign-scheduler.js` (Auto-Retry Loop OPC `baris 804–905`)
-
-**Code Sebelum (Current/Before)** (`baris 810–856`):
-```js
-          if (failedItem.generation_status === 'failed') {
-            failedStep = 'generate';
-            ...
-            updateFields.generation_status = isPendingSourcing ? 'pending_sourcing' : 'pending';
-            updateFields.result_json = null;
-            ...
-          } else if (failedItem.tts_status === 'failed') {
-            failedStep = 'tts';
-            ...
-          } else if (failedItem.visual_status === 'failed') {
-            failedStep = 'visuals';
-            updateFields.visual_status = 'pending';
-            updateFields.visual_clip_paths = null;
-            ...
-          }
-```
-
-**Code Sesudah (Proposed/After)**:
-```js
-          // Gunakan resolver yang sama dengan smart_resume agar visual_status='failed' akibat prompt hilang otomatis rute ke 'generate'
-          const smartPlan = resolvePillarItemSmartResumeStep(failedItem, campaign, { force: false });
-          if (failedItem.generation_status === 'failed' || (smartPlan.ok && smartPlan.step === 'generate')) {
-            failedStep = 'generate';
-            ...
-            updateFields.generation_status = isPendingSourcing ? 'pending_sourcing' : 'pending';
-            updateFields.result_json = null;
-            updateFields.new_video_plan_json = null;
-            updateFields.t2i_images_json = null;
-            updateFields.t2i_start_frame_path = null;
-            updateFields.start_frame_status = 'pending';
-            updateFields.review_reason = null;
-            ...
-          } else if (failedItem.tts_status === 'failed') { ... }
-          else if (failedItem.visual_status === 'failed') { ... }
-```
-
----
-
-### 6. `lib/prompts.js` *(Usulan Tambahan — Pencegahan di Sumber Prompt)*
-
-**Code Sebelum (Current/Before)** (`baris 3362` & `3378`):
-```js
-dynamicImportantRules = `2. ALL visual prompts (i2v_prompts and t2i_prompts) MUST be written ENTIRELY in English. ...
-3. I2V/T2I prompts MUST be a single plain text paragraph — copy-paste ready.
-```
-
-**Code Sesudah (Proposed/After)**:
-```js
-dynamicImportantRules = `2. ALL visual prompts (i2v_prompts and t2i_prompts) MUST be written ENTIRELY in English. ...
-3. COMPLETENESS MANDATE: Arrays "t2i_prompts" AND "i2v_prompts" MUST each contain EXACTLY ${targetClips} entries covering every sequential clip ("clip": 1 through "clip": ${targetClips}) with NO skipped clip numbers (e.g., never omit clip 2).
-4. I2V/T2I prompts MUST be a single plain text paragraph — copy-paste ready.
-```
-*(Demikian juga untuk `pure_t2v` pada baris `3378`: wajib tepat `${targetClips}` entri `"t2v_prompts"` berurutan `1..${targetClips}`).*
-
----
-
-## Usulan Tambahan untuk Dipertimbangkan Pengguna
-
-Selain 6 bagian di usulan utama, ada **5 poin tambahan** hasil audit kode aktual yang layak dipertimbangkan:
-
-1. **Geser Gerbang Validasi + Repair ke Sebelum T2I Start Frame (`baris ~6208`), bukan hanya di baris `7221`:**
-   - Pada kode aktual, pre-rendering Start Frame T2I (`6 gambar`) + Visual QC berjalan di `baris 6475–7189` **sebelum** baris `7221`. Menggeser gerbang validasi + repair + retry ke sebelum compliance/T2I mencegah pemborosan kuota G-Labs Start Frame sekaligus memastikan hasil *Full Retry* ikut melewati filter compliance & VO Quality Gate.
-2. **Tambahkan Aturan Eksplisit Kelengkapan `1..targetClips` di `lib/prompts.js`:**
-   - Di `everyday_reveal2x` (3/15 gagal = 20%), contoh `i2v_prompts` di `dynamicPromptFields` pada mode Scene Director hanya menampilkan `"clip": 1`, sehingga Gemini terkadang menganggap `i2v_prompts` opsional per klip atau melompati klip 2. Menegaskan `EXACTLY ${targetClips} entries (clip 1..${targetClips})` di `lib/prompts.js` menekan kejadian bolong dari hulu.
-3. **Samakan Routing `lib/campaign-scheduler.js` Auto-Retry dengan `smart_resume`:**
-   - Tanpa update ini, item yang gagal di `OPC G-Labs` karena prompt hilang akan tetap di-retry otomatis ke `visuals` sebanyak `3x` oleh scheduler internal sebelum sempat disentuh `cf-recovery-monitor`.
-   - *Catatan batas retry:* Jika `processPillarGenerator` gagal di Tingkat 3 (`generation_status: 'failed'`), scheduler auto-retry (`retry_count < 3`) masih akan mencoba ulang `generate` hingga 3 putaran. Apakah Anda ingin mempertahankan retry scheduler `3x` untuk `[INCOMPLETE_GENERATION]`, atau membatasinya (misal `1x` auto-retry saja)?
-4. **Simpan `review_reason` di `catch` `processPillarGlabs` & Pertanyaan Cakupan Pipeline `RE`:**
-   - Menyimpan `review_reason` saat `processPillarGlabs` gagal memastikan `smart_resume` selalu memiliki jejak error di kolom item.
-   - Di `lib/scheduler-processors.js` juga masih ada pola identik `I2V prompt for clip ... not found in Gemini output` pada pipeline `RE` (`baris 3146`, `4150`, `4169`). Untuk fase ini kita fokus ke **OPC/Pillar/Custom Storyboard** dulu sesuai usulan, atau sekalian perkuat `RE` di fase lanjutan?
-5. **Gunakan `isCleanTikTokCta` (dari `lib/tiktok-caption-sanitizer.js`) untuk Validasi Caption TikTok:**
-   - Menghindari *false positive* pada kata aman seperti `"biologis"`, `"biokimia"`, `"probiotik"` dibanding cek substring `"bio"` mentah.
-
----
-
-## Rencana Verifikasi
-
-1. **Unit Test Baru (`tests/opc-generation-validation.test.mjs`)** (`PG_SEARCH_PATH=dev node --test tests/opc-generation-validation.test.mjs`):
-   - `validatePillarGenerationCompleteness`: tolak `hybrid_lock` tanpa `i2v_prompt` klip 2 / `t2i_prompt` klip 4; tolak bila `parsed.i2v_prompts` tidak sinkron dengan `newVideoPlan`; loloskan `pure_t2v` tanpa `t2i/i2v` selama `t2v_prompt` lengkap; tolak `voiceover` kosong saat TTS aktif namun loloskan saat `no_vo`; tolak caption kosong; uji kasus fallback Strategy 6 `parseGeminiJSON` (`storyboard: []`) terdeteksi sebagai `structuralFailure`.
-   - `runTargetedGenerationRepair` & orkestrasi 3-tingkat: simulasi Gemini bolong di `i2v_prompt` klip 2 → repair hanya klip 2 → `parsed.i2v_prompts` dan `newVideoPlan[1].i2v_prompt` sama-sama terisi, VO & klip lain tidak berubah; simulasi repair + full retry tetap gagal → `generation_status === 'failed'` dan mock T2I/TTS tidak dipanggil.
-2. **Unit Test Smart Resume (`tests/mcp-recovery-tools.test.mjs`)**:
-   - Item dengan `generation_status: 'completed'`, `visual_status: 'failed'`, dan `new_video_plan_json` / `result_json` tanpa `i2v_prompt` klip 2 → mengembalikan `step: 'generate'`.
-   - Item dengan `generation_status: 'completed'`, `start_frame_status: 'failed'`, tanpa `t2i_prompt` klip 1 → mengembalikan `step: 'generate'`.
-3. **Verifikasi Build Lokal:**
-   - `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`
-4. **Deploy Dev:**
-   - Push branch `fitur/opc-generation-validation-smart-resume`, lalu `npm run deploy:dev:atomic -- --ref <full-git-sha> --apply --confirm-dev`.
+- [x] **Tahap 0 — Persiapan Branch**: `git checkout main && git pull`, `git checkout -b fitur/gaya-resep-dapur-hangat`; arsipkan `implementation_plan.md` lama ke `catatan-kerja/rencana/` + `_DAFTAR_ISI.md`; salin rencana ini menjadi `implementation_plan.md`.
+- [x] **Tahap 1 — Mockup HTML** (`public/mockup_preset_gaya_resep.html`, D9): sajikan via server mockup lokal (`http://127.0.0.1:4199/mockup_preset_gaya_resep.html`), **tunggu persetujuan pengguna** sebelum lanjut.
+- [x] **Tahap 2 — Perbaikan alur preset → kampanye resep** (D1, D2): perbaiki pemanggilan `buildPresetHydratedGlobalFields`, kirim field audio ke `campaignData`, bawa `recipe_visual_style` ke payload item. Tulis T3 & T6 (bagian ingest).
+- [x] **Tahap 3 — Modul gaya & ekspor helper** (D3, D4): buat `lib/recipe-visual-styles.js`, ekspor 2 helper di `lib/prompts.js`. Tulis T1.
+- [x] **Tahap 4 — Kontrak & adapter resep** (D5, D6): terapkan gaya `warm_home_close_sequential` dan mode `no_vo` (VO kosong, hook/outro → teks layar, `ambient_sfx_cue`, lewati gate VO). Tulis T2, T4, T5, T6 (snapshot prompt lama).
+- [x] **Tahap 5 — Preset sistem & form Preset** (D7, D8): tambah `recipe_warm_home_asmr_omni4`, dropdown & badge di Preset Manager sesuai mockup yang disetujui. Verifikasi render `on_screen_text` dengan `enable_motion_text: true`, `motion_text_style: 'minimal_white'`, `motion_text_position: 'top'`. Tulis T7.
+- [x] **Tahap 6 — Verifikasi lokal**: jalankan seluruh test resep/preset/OPC terkait dengan `PG_SEARCH_PATH=dev`, lalu `DISABLE_AUTO_MIGRATIONS=true PG_SEARCH_PATH=dev npm run build`.
+- [ ] **Tahap 7 — Commit, push & deploy Dev**: commit + `git push -u origin fitur/gaya-resep-dapur-hangat` (tanpa `npm run release`); `npm run deploy:dev:atomic -- --ref <full-sha> --apply --confirm-dev`; verifikasi wajib SOP (current, manifest, HTTP 200, PM2, `pm_cwd`, `PG_SEARCH_PATH`, `PGPOOL_MAX`).
+- [ ] **Tahap 8 — Uji Dev oleh pengguna**: 3 video preset baru + 1 video preset lama; laporkan daftar cek ke pengguna.
+- [ ] **Tahap 9 — Naik Staging (setelah lolos + minimal 1 hari atau izin pengguna)**: merge `--no-ff` ke `main`, `npm run release-non-interactive -- --type minor ...` dengan kartu menu D10 di commit yang sama, deploy SHA rilis ke Staging, hapus branch fitur.

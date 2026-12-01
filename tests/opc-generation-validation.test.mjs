@@ -260,3 +260,32 @@ test('runOpcGenerationValidationGate triggers 1x full retry and fails fast when 
   assert.ok(outcome.validation.summary.includes('i2v_prompt(clip:2)'));
   assert.equal(downstreamImageOrTtsCalled, false);
 });
+
+test('validatePillarGenerationCompleteness accepts empty VO for recipe_campaign in no_vo mode', () => {
+  const plan = makeClipPlan(8).map((clip) => ({ ...clip, new_vo: '' }));
+  const parsed = {
+    ...makeParsedFromPlan(plan),
+    voiceover: plan.map((p) => ({
+      scene: p.clip_index,
+      narration: '',
+      ambient_sfx_cue: 'Crisp chocolate shell crack'
+    }))
+  };
+
+  const result = validatePillarGenerationCompleteness({
+    parsed,
+    newVideoPlan: plan,
+    campaign: {
+      content_pillar: 'Recipe Campaign',
+      visual_mode: 'hybrid_lock',
+      audio_engine_mode: 'no_vo',
+      enable_tts: 0,
+      target_clips_count: 8,
+      auto_sync_contentflow: 1
+    },
+    targetClips: 8
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.missing.length, 0);
+});

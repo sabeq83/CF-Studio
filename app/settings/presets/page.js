@@ -45,6 +45,7 @@ const initialForm = {
   target_clips_count: 4,
   words_per_clip: '17-19 kata',
   clip_duration: 8,
+  recipe_visual_style: 'default',
 
   // Section 3: product_bridging
   is_bridging_active: false,
@@ -144,6 +145,7 @@ function mapPresetToForm(p) {
     target_clips_count: Number(ve.target_clips_count ?? 4),
     words_per_clip: ve.words_per_clip || '17-19 kata',
     clip_duration: Number(ve.clip_duration ?? 8),
+    recipe_visual_style: ve.recipe_visual_style || 'default',
 
     // product_bridging
     is_bridging_active: Boolean(pb.is_bridging_active),
@@ -265,7 +267,8 @@ function mapFormToPayload(f) {
         face_visibility: f.face_visibility,
         target_clips_count: Number(f.target_clips_count ?? 4),
         words_per_clip: f.words_per_clip,
-        clip_duration: Number(f.clip_duration ?? 8)
+        clip_duration: Number(f.clip_duration ?? 8),
+        recipe_visual_style: f.recipe_visual_style || 'default'
       },
       product_bridging: {
         is_bridging_active: Boolean(f.is_bridging_active),
@@ -778,6 +781,20 @@ export default function PresetsPage() {
                             </span>
                           ))}
 
+                          {config.visual_engine?.recipe_visual_style === 'warm_home_close_sequential' && (
+                            <span style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: 'var(--radius-xs)',
+                              backgroundColor: 'var(--status-warning-soft)',
+                              color: 'var(--status-warning)',
+                              border: '1px solid var(--status-warning)'
+                            }}>
+                              Dapur Hangat
+                            </span>
+                          )}
+
                           {audioMode === 'no_vo' ? (
                             <span style={{
                               fontSize: '11px',
@@ -1140,6 +1157,33 @@ export default function PresetsPage() {
                       Target Clips Count
                       <input type="number" className="form-input" min="1" max="12" value={form.target_clips_count} onChange={e => setForm({ ...form, target_clips_count: e.target.value })} />
                     </label>
+
+                    {Array.isArray(form.campaign_kinds) && form.campaign_kinds.includes('recipe_campaign') && (
+                      <div style={{
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border-subtle)',
+                        backgroundColor: 'var(--surface-raised)',
+                        display: 'grid',
+                        gap: 6
+                      }}>
+                        <label className="form-label" htmlFor="preset-recipe-visual-style" style={{ margin: 0 }}>
+                          Gaya Visual Resep
+                          <select
+                            id="preset-recipe-visual-style"
+                            className="form-select"
+                            value={form.recipe_visual_style || 'default'}
+                            onChange={e => setForm({ ...form, recipe_visual_style: e.target.value })}
+                          >
+                            <option value="default">Bawaan (Dapur Nordik, 45° dari atas)</option>
+                            <option value="warm_home_close_sequential">Dapur Hangat: Dekat &amp; Runut (ASMR)</option>
+                          </select>
+                        </label>
+                        <small style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                          Pilih Dapur Hangat untuk kamera super dekat (bidikan A sampai E), satu aksi per klip 4 detik, dan alur adegan runut dari teaser hasil jadi sampai sajian akhir.
+                        </small>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
