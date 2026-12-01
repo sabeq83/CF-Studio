@@ -133,4 +133,65 @@ test('resolvePillarItemSmartResumeStep maps non-multiplier stages and blocks non
     assert.equal(blocked.ok, false);
     assert.equal(blocked.statusCode, 409);
   }
+
+  // Output generate cacat (clip 2 kehilangan i2v_prompt walau generation_status='completed') wajib diarahkan ke 'generate'
+  const incompleteVisualPlan = Array.from({ length: 6 }, (_, idx) => ({
+    clip_index: idx + 1,
+    visual_action: `Aksi klip ${idx + 1}`,
+    new_vo: `Narasi klip ${idx + 1}`,
+    t2i_prompt: `(VERTICAL 9:16) Shot on 50mm lens clip ${idx + 1}`,
+    i2v_prompt: idx === 1 ? '' : `(VERTICAL 9:16) Smooth pan clip ${idx + 1}`
+  }));
+  const missingI2vResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    start_frame_status: 'completed',
+    tts_status: 'completed',
+    visual_status: 'failed',
+    result_json: JSON.stringify({
+      storyboard: incompleteVisualPlan.map(p => ({ scene: p.clip_index, visual_description: p.visual_action })),
+      voiceover: incompleteVisualPlan.map(p => ({ scene: p.clip_index, narration: p.new_vo })),
+      t2i_prompts: incompleteVisualPlan.map(p => ({ clip: p.clip_index, prompt: p.t2i_prompt })),
+      i2v_prompts: incompleteVisualPlan.map(p => ({ clip: p.clip_index, prompt: p.i2v_prompt }))
+    }),
+    new_video_plan_json: JSON.stringify(incompleteVisualPlan)
+  }, {
+    visual_mode: 'hybrid_lock',
+    audio_engine_mode: 'minimax_tts',
+    enable_tts: 1,
+    target_clips_count: 6
+  });
+  assert.equal(missingI2vResume.ok, true);
+  assert.equal(missingI2vResume.step, 'generate');
+
+  // Review reason eksplisit "I2V prompt for clip 2 not found" wajib diarahkan ke 'generate'
+  const reviewReasonResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    visual_status: 'failed',
+    review_reason: 'Error: I2V prompt for clip 2 not found',
+    result_json: '{"storyboard":[]}'
+  });
+  assert.equal(reviewReasonResume.ok, true);
+  assert.equal(reviewReasonResume.step, 'generate');
+
+  // Start frame gagal karena t2i_prompt klip 1 kosong di new_video_plan_json wajib diarahkan ke 'generate'
+  const missingT2iPlan = [
+    { clip_index: 1, visual_action: 'Hook', new_vo: 'Narasi 1', t2i_prompt: '', i2v_prompt: 'Pan clip 1' },
+    { clip_index: 2, visual_action: 'Isi', new_vo: 'Narasi 2', t2i_prompt: '(VERTICAL 9:16) Shot on 50mm lens clip 2', i2v_prompt: 'Pan clip 2' }
+  ];
+  const missingT2iResume = resolvePillarItemSmartResumeStep({
+    generation_status: 'completed',
+    start_frame_status: 'failed',
+    result_json: JSON.stringify({
+      storyboard: missingT2iPlan.map(p => ({ scene: p.clip_index, visual_description: p.visual_action })),
+      voiceover: missingT2iPlan.map(p => ({ scene: p.clip_index, narration: p.new_vo }))
+    }),
+    new_video_plan_json: JSON.stringify(missingT2iPlan)
+  }, {
+    visual_mode: 'hybrid_lock',
+    audio_engine_mode: 'minimax_tts',
+    enable_tts: 1,
+    target_clips_count: 2
+  });
+  assert.equal(missingT2iResume.ok, true);
+  assert.equal(missingT2iResume.step, 'generate');
 });
