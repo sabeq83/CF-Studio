@@ -1,6 +1,6 @@
 # Kartu Menu: Pillar Campaign
 
-Terakhir dicek: 29 November 2026 · Versi aplikasi: v2.72.0
+Terakhir dicek: 1 Desember 2026 · Versi aplikasi: v2.75.0
 Alamat: `/pillar-campaigns` · Kelompok: WORKFLOW · Kunci izin menu: `pillar_campaign`
 
 ## Fungsi
@@ -19,7 +19,7 @@ Mesin kampanye konten strategis berbasis pilar editorial. Mengambil baris dari C
 ## Lokasi (untuk agent)
 - Halaman: `app/pillar-campaigns/page.js`, `app/pillar-campaigns/[id]/page.js`
 - API: `app/api/v2/pillar-campaigns/` (route, [id], bulk, ingest-planner, items)
-- Logika inti: `lib/pillar-campaign-approval.js`, `lib/pillar-campaign-ingest.js`, `lib/glabs-poll-guard.js`
+- Logika inti: `lib/pillar-campaign-approval.js`, `lib/pillar-campaign-ingest.js`, `lib/glabs-poll-guard.js`, `lib/opc-generation-validator.js`, `lib/opc-generation-repair.js`, `lib/pillar-retry-helper.js`
 - Tabel data: `pillar_campaigns`, `strategic_campaigns` (tenant-isolated)
 
 ## Aturan penting & jebakan
@@ -33,6 +33,7 @@ Mesin kampanye konten strategis berbasis pilar editorial. Mengambil baris dari C
 8. **Shopee 2 Klip `Direct_Showcase` (`bridge_at_clip: 1`):** `PillarConfigurationForm.js` menyediakan opsi `Direct_Showcase`; `lib/prompts.js` dan `lib/kb/dynamic-story-curve.js` tidak lagi mencetak `PADA KLIP 1 s/d 1 (PRE-BRIDGING)` maupun `KLIP 2 SAMPAI 1`, dan `lib/start-frame-visual-qc.js` menilai Klip 1 unboxing (`hands_only`) serta try-on (`crop_below_neck`) sebagai `PRODUCT/HERO FRAME`.
 9. **Infinite Scroll, Pencarian & Detail Bersih (v2.71.0):** Daftar kampanye (`/pillar-campaigns`) memakai paginasi server 20 kampanye per muat (`IntersectionObserver` + tombol fallback) melalui `listPillarCampaignsPaginated` dan 1 query batch `getPillarCampaignStatsMap` (menggantikan N+1 query stats), dilengkapi box pencarian nama/ID kampanye (`q`), filter status (`all`/`completed`/`failed`/`running`/`paused`), filter brand di server, serta *lazy load* `/api/product-agent` saat form dibuka. Halaman detail (`app/pillar-campaigns/[id]/page.js`) tidak lagi menampilkan 4 accordion *Info Konfigurasi* maupun panel *Finishing Pass Override & Live Preview*.
 10. **Tampilan Waktu WIB (`GMT+7`, v2.72.0):** Parser OID `1114` di `lib/db-pg.js` dan helper `lib/date-wib.js` (`formatWibDateTime`, `formatWibTime`) memastikan seluruh `created_at` dan tick scheduler di daftar/detail Pillar ditampilkan dalam zona waktu `Asia/Jakarta` (WIB), bukan GMT+0.
+11. **Gerbang Validasi Output Generate & Smart Resume ke `generate` (v2.75.0):** `processPillarGenerator` menjalankan validasi kelengkapan terpusat (`lib/opc-generation-validator.js`) + resolver 3-tingkat (`lib/opc-generation-repair.js`: Targeted Repair maks 2 klip/caption/VO, 1x Full Retry, dan Fail-Fast `[INCOMPLETE_GENERATION]` sebelum Start Frame T2I/TTS) serta menyinkronkan `t2i_prompts`, `i2v_prompts`, dan `t2v_prompts` secara seragam dengan `new_video_plan_json`. `resolvePillarItemSmartResumeStep()` (`lib/pillar-retry-helper.js`) dan auto-retry scheduler (`lib/campaign-scheduler.js`) otomatis mengarahkan item gagal akibat prompt hilang/cacat kembali ke tahap `generate`.
 
 ## Belum ada / batasan
 - Belum ada integrasi otomatis dari Content Planner ke Pillar Campaign (harus manual ingest).

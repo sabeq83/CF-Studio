@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.75.0 — Gerbang Validasi Output Generate OPC & Smart Resume ke Generate (01/12/2026)
+- Tambah validator kelengkapan output generate (VO, T2I, I2V, T2V, Caption) dan resolver 3-tingkat (Targeted Repair, 1x Full Retry, Fail-Fast sebelum Start Frame T2I/TTS)
+- Sinkronkan parsed t2i/i2v/t2v_prompts dengan new_video_plan_json serta fallback lookup dan review_reason di processPillarGlabs
+- Perbarui smart_resume (pillar-retry-helper.js) dan auto-retry scheduler agar output cacat diarahkan ke generate serta tegaskan kelengkapan klip di prompts.js
+- Tambah unit test validasi/repair/smart_resume dan perbarui kartu menu pillar-campaigns.md
+
 ## V2.74.1 — Hotfix Metrik Filter Brand ContentFlow Publishing (01/12/2026)
 - Terapkan filter brand, platform, akun, dan pencarian pada metricsQuery listPublishingJobs lintas OPC & non-OPC dengan batas hari WIB
 - Sinkronkan dua arah tab brand atas ContentFlow dengan dropdown PublishingScheduler berbasis token normalisasi
