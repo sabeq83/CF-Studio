@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.77.0 — Gaya Video Dapur Hangat di Multiplier & Kompatibilitas VO + ASMR (02/12/2026)
+- Tambah dukungan gaya visual warm_home_close_sequential dan preset multiplier_warm_home_asmr_omni4 pada Multiplier Lab, Auto Pipeline, serta Preset Manager
+- Selaraskan T2I Start Frame, worker audio anti-dengung, dan framing Shot A-E pada pipeline Multiplier tanpa memutus Product Truth bridging
+- Buka kompatibilitas gaya Dapur Hangat untuk mode Voice Over aktif (minimax_tts / native_veo) maupun Tanpa VO (no_vo) tanpa bentrok prompt
+- Perbarui kartu menu multiplier-lab.md dan presets.md
+
 ## V2.76.0 — Gaya Video Resep Dapur Hangat (ASMR), Blender Utuh & Anti-Klip Hitam (01/12/2026)
 - Tambah gaya visual warm_home_close_sequential (bidikan A-E dekat & runut), mode audio no_vo ASMR, dan preset sistem recipe_warm_home_asmr_omni4 serta UI Preset Manager
 - Perkuat kelengkapan unit blender bermesin motor & tutup, perataan volume foley ASMR per klip anti-dengung, dan deteksi otomatis video hitam G-Labs dengan retry per klip
