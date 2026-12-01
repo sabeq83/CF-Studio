@@ -86,3 +86,26 @@ test('MT4: buildMultiplierStartFrameRequest preserves Shot A-E close framing for
   assert.ok(!res.providerRequest.prompt.includes('chest-down tabletop close-up framing cropped cleanly below collarbones'));
   assert.ok(res.providerRequest.prompt.includes('Shot type A-E extreme close framing'));
 });
+
+test('buildMultiplierPhase2Prompt supports Warm Home style cleanly with active VO (minimax_tts)', () => {
+  const prompt = buildMultiplierPhase2Prompt(
+    [{ scene: 1, visual_description: 'Adonan cokelat dituang ke loyang', narration_transcript: 'Bikin brownies lumer cepat!' }],
+    { is_pure_storytelling: true, product_name: '' },
+    {
+      clip_duration: 5,
+      words_per_clip: '12-15 kata',
+      visual_style_preset: 'Macrophotography',
+      recipe_visual_style: 'warm_home_close_sequential',
+      audio_engine_mode: 'minimax_tts'
+    },
+    { is_bridging_active: false, target_clips_count: 5, visual_mode: 'hybrid_lock' },
+    { isVsoActive: true, characterConcept: 'faceless' },
+    { audio_engine_mode: 'minimax_tts', targetLanguage: 'id-ID', enable_tts: true }
+  );
+
+  assert.ok(prompt.includes('WARM HOME CLOSE & SEQUENTIAL MULTIPLIER MANDATE'));
+  assert.ok(prompt.includes('VOICE-OVER SYNCED'));
+  assert.ok(!prompt.includes('NO voice-over, NO music'));
+  assert.ok(!prompt.includes('MANDAT MODE TANPA VOICEOVER'));
+  assert.ok(prompt.includes('"narration_transcript": "Naskah suara yang dibaca voiceover'));
+});

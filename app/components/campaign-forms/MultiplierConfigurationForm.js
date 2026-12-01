@@ -2605,7 +2605,7 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                             lineHeight: 1.5
                           }}
                         >
-                          <strong>Gaya Dapur Hangat Aktif:</strong> Kamera memakai bidikan super dekat Shot A–E (tanpa bidikan lebar), 1 gerakan fisik per klip berurutan, unit blender lengkap beserta dudukan mesin &amp; tutup, dan audio ASMR anti-dengung saat mode Tanpa VO aktif.
+                          <strong>Gaya Dapur Hangat Aktif:</strong> Kamera memakai bidikan super dekat Shot A–E (tanpa bidikan lebar), 1 gerakan fisik per klip berurutan, dan unit blender lengkap beserta dudukan mesin &amp; tutup; mendukung baik Voice Over (VO) maupun mode Tanpa VO (ASMR anti-dengung).
                         </div>
                       )}
 

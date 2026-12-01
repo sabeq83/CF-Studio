@@ -74,4 +74,8 @@ test('MT1: isWarmHomeCampaignConfig and buildMultiplierWarmHomeMandate support M
   assert.ok(mulMandate.includes('A)'));
   assert.ok(mulMandate.includes('E)'));
   assert.ok(mulMandate.includes('electric motor base + rotary dial + fitted lid'));
+
+  const voMandate = buildMultiplierWarmHomeMandate({ clipDuration: 5, targetClips: 6, isNoVo: false });
+  assert.ok(voMandate.includes('VOICE-OVER SYNCED'));
+  assert.ok(!voMandate.includes('NO voice-over, NO music'));
 });
