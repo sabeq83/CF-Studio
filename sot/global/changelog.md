@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.76.0 — Gaya Video Resep Dapur Hangat (ASMR), Blender Utuh & Anti-Klip Hitam (01/12/2026)
+- Tambah gaya visual warm_home_close_sequential (bidikan A-E dekat & runut), mode audio no_vo ASMR, dan preset sistem recipe_warm_home_asmr_omni4 serta UI Preset Manager
+- Perkuat kelengkapan unit blender bermesin motor & tutup, perataan volume foley ASMR per klip anti-dengung, dan deteksi otomatis video hitam G-Labs dengan retry per klip
+- Perbarui kartu menu presets.md dan auto-pipeline.md
+
 ## V2.75.0 — Gerbang Validasi Output Generate OPC & Smart Resume ke Generate (01/12/2026)
 - Tambah validator kelengkapan output generate (VO, T2I, I2V, T2V, Caption) dan resolver 3-tingkat (Targeted Repair, 1x Full Retry, Fail-Fast sebelum Start Frame T2I/TTS)
 - Sinkronkan parsed t2i/i2v/t2v_prompts dengan new_video_plan_json serta fallback lookup dan review_reason di processPillarGlabs
