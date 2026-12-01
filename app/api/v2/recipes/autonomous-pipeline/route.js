@@ -345,9 +345,11 @@ export const POST = withTenantContext(async (request, _context, user) => {
         }
       });
     } else {
-      const isMotionEnabled = body.enable_motion_text !== undefined 
-        ? Boolean(body.enable_motion_text) 
-        : (body.enableMotionText !== undefined ? Boolean(body.enableMotionText) : true);
+      const hasEnableMotionText = body.enable_motion_text !== undefined || body.enableMotionText !== undefined;
+      const isMotionEnabled = hasEnableMotionText
+        ? Boolean(body.enable_motion_text !== undefined ? body.enable_motion_text : body.enableMotionText)
+        : undefined;
+      const rawTransitionDuration = body.transition_duration ?? body.transitionDuration;
 
       result = await executeAutonomousRecipePipeline({
         brandId: body.brand_id || body.brandId,
@@ -361,7 +363,7 @@ export const POST = withTenantContext(async (request, _context, user) => {
         executionMode: body.execution_mode || body.executionMode || 'full_autopilot',
         visualIdentityPresetId: body.visual_identity_preset_id || body.visualIdentityPresetId || null,
         enableMotionText: isMotionEnabled,
-        motionTextStyle: body.motion_text_style || body.motionTextStyle || 'floating_white_yellow',
+        motionTextStyle: body.motion_text_style || body.motionTextStyle || null,
         overrides: {
           ...(body.finishing_template !== undefined ? { finishing_template: body.finishing_template } : {}),
           ...(body.caption_mode !== undefined ? { caption_mode: body.caption_mode } : {}),
@@ -370,9 +372,9 @@ export const POST = withTenantContext(async (request, _context, user) => {
           ...recipeOverride,
           ...(body.overrides || {})
         },
-        motionTextPosition: body.motion_text_position || body.motionTextPosition || 'bottom',
-        videoTransition: body.video_transition || body.videoTransition || 'cut',
-        transitionDuration: Number(body.transition_duration || body.transitionDuration || 0.5),
+        motionTextPosition: body.motion_text_position || body.motionTextPosition || null,
+        videoTransition: body.video_transition || body.videoTransition || null,
+        transitionDuration: rawTransitionDuration !== undefined ? Number(rawTransitionDuration) : undefined,
         tenantId
       });
     }

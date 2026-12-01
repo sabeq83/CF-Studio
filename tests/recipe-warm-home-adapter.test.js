@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRecipeCreativePrompts, processRecipeCampaignCreative } from '../lib/recipe-production-adapter.js';
+import { compileVeoAmbientOnlyPrompt } from '../lib/veo-native-audio.js';
 
 function makeBaseItem(recipeVisualStyle = 'default') {
   return {
@@ -108,8 +109,31 @@ test('T4: processRecipeCampaignCreative with mocked Gemini produces no_vo scenes
   assert.equal(out.package.voiceover[3].ambient_sfx_cue, 'ASMR sound step 4');
   assert.equal(out.package.no_vo_audio_bed, 'native_sfx_ambience');
   assert.equal(out.package.on_screen_text_mode, 'short_caption_overlay');
+  assert.equal(out.package.recipe_visual_style, 'warm_home_close_sequential');
   assert.equal(out.package.video_dna.camera_angle, 'extreme_close_multi_shot');
   assert.equal(persistedPayload.vo_quality_status, 'skipped');
+});
+
+test('compileVeoAmbientOnlyPrompt omits room tone and hum when withAmbience is false', () => {
+  const dryPrompt = compileVeoAmbientOnlyPrompt({
+    basePrompt: 'Close-up spoon tapping chocolate shell',
+    sfxCue: 'Crisp chocolate crack with brass spoon',
+    withSfx: true,
+    withAmbience: false,
+    antiMusic: true
+  });
+  assert.ok(dryPrompt.includes('ZERO continuous background hum'));
+  assert.ok(dryPrompt.includes('ZERO room tone'));
+  assert.ok(!dryPrompt.includes('[AMBIENCE]'));
+
+  const ambientPrompt = compileVeoAmbientOnlyPrompt({
+    basePrompt: 'Interior sunlight on linen curtains',
+    sfxCue: 'Soft linen rustle',
+    withSfx: true,
+    withAmbience: true,
+    antiMusic: true
+  });
+  assert.ok(ambientPrompt.includes('[AMBIENCE]'));
 });
 
 test('T6: default recipe_campaign prompt preserves legacy Phase One 45-degree optics and hook fidelity', () => {
