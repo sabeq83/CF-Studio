@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRecipeCreativePrompts, processRecipeCampaignCreative } from '../lib/recipe-production-adapter.js';
 import { compileVeoAmbientOnlyPrompt } from '../lib/veo-native-audio.js';
+import { buildMultiplierPhase2Prompt } from '../lib/prompts.js';
 
 function makeBaseItem(recipeVisualStyle = 'default') {
   return {
@@ -159,4 +160,48 @@ test('T6: default recipe_campaign prompt preserves legacy Phase One 45-degree op
   assert.ok(combined.includes('top_down_45_degree_tabletop_macro'));
   assert.ok(!combined.includes('RECIPE VISUAL STYLE: WARM HOME KITCHEN'));
   assert.ok(!combined.includes('MANDAT MODE TANPA VOICEOVER'));
+});
+
+test('Blender completeness: smoothie recipe prompt specifies complete countertop blender with motor base & lid, not naked jar', () => {
+  const res = buildRecipeCreativePrompts({
+    item: {
+      id: 'item_smoothie_1',
+      campaign_id: 'camp_smoothie_1',
+      custom_prompt_summary: 'Watermelon Mint Smoothie',
+      row_creative_payload: JSON.stringify({
+        title: 'Watermelon Mint Smoothie',
+        category: 'minuman',
+        hook: 'Smoothie semangka segar!',
+        recipe_visual_style: 'warm_home_close_sequential',
+        cta: 'Simpan resepnya!'
+      })
+    },
+    campaign: {
+      id: 'camp_smoothie_1',
+      target_clips_count: 8,
+      clip_duration: 4,
+      target_language: 'id-ID',
+      visual_mode: 'hybrid_lock',
+      audio_engine_mode: 'no_vo',
+      enable_tts: 0
+    }
+  });
+
+  const combined = `${res.systemInstruction}\n${res.prompt}`;
+  assert.ok(combined.includes('complete countertop blender (matte charcoal electric motor base with rotary dial, mounted clear glass blender pitcher, and fitted dark lid)'));
+  assert.ok(combined.includes('APPLIANCE INTEGRITY & LID RULE'));
+  assert.ok(combined.includes('NEVER use Shot C for an operating blender or motor appliance'));
+  assert.ok(!combined.includes('or transparent blender jar'));
+
+  // Also check Multiplier prompt injects APPLIANCE COMPLETENESS when blender is used
+  const mulPrompt = buildMultiplierPhase2Prompt(
+    [{ scene: 1, visual_description: 'Blend semangka dan es di blender', narration_transcript: 'Blend semangka' }],
+    { is_pure_storytelling: true, product_name: '' },
+    { clip_duration: 4, words_per_clip: '8-9 kata', visual_style_preset: 'Macrophotography' },
+    { is_bridging_active: false, target_clips_count: 4, visual_mode: 'hybrid_lock' },
+    { isVsoActive: true, characterConcept: 'faceless' },
+    { enable_tts: true }
+  );
+  assert.ok(mulPrompt.includes('APPLIANCE COMPLETENESS'));
+  assert.ok(mulPrompt.includes('matte electric motor base with control dial'));
 });

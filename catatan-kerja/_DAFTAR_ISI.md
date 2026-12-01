@@ -74,6 +74,7 @@ Terakhir diperbarui: 1 Desember 2026
 | [USULAN_LAYOUT_MOBILE_TAHAP3.md](usulan/USULAN_LAYOUT_MOBILE_TAHAP3.md) | Usulan pemolesan layout mobile Tahap 3: Finalisasi seluruh 16 menu tersisa (Planning, Workflow, Tools, System) |
 | `USULAN_PERBAIKAN_SCRAPER_LAMBAT_GEMINI_WATERFALL.md` | Analisa & Usulan Perbaikan: Scrape Produk di Dev Terlihat Diam >3 Menit (Macet di Waterfall Gemini 180 Detik) |
 | [USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md](usulan/USULAN_GAYA_VISUAL_VIDEO_RESEP_DAPUR_HANGAT.md) | Usulan (rev. 2) gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)": kamera super dekat, adegan runut, Omni 4 dtk, tanpa VO (cuplikan di `usulan/gaya-resep-referensi/`) |
+| [USULAN_PERBAIKAN_BLENDER_UTUH_DENGAN_MESIN.md](usulan/USULAN_PERBAIKAN_BLENDER_UTUH_DENGAN_MESIN.md) | Analisa & usulan perbaikan `opc_261201_1bz03h`: blender selalu muncul tanpa mesin karena `getCookwareKit` menulis `transparent blender jar` + framing makro memotong alas motor & tutup |
 | `USULAN_PERBAIKAN_ENRICH_VISION_KEMASAN_PRODUK.md` | Analisa & Usulan Perbaikan: Enrich AI & Scraper Salah Menebak Kemasan Produk (Buta Foto / Multimodal Vision Enrich) |
 
 ## INSTRUKSI-AGENT
