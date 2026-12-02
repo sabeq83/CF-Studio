@@ -15,6 +15,26 @@ Referensi Usulan & Mockup Disetujui:
 - [x] **Tahap 4: Penambahan Unit Test Agregasi & Verifikasi Build Lokal** (`tests/publishing-repository-query.test.js`, unit tests, `PG_SEARCH_PATH=dev`)
 - [x] **Tahap 5: Pembaruan Kartu Menu, Commit, Push, & Deploy ke Dev** (`sot/menus/kartu/content-flow.md`, `git push`, `npm run deploy:dev:atomic`)
 
+### Bagian B: Arsipkan & Hapus Permanen Akun Sosial Media (`Status & Koneksi Akun`)
+
+- [x] **Tahap B1: Mockup HTML Modal Akun & Persetujuan Pengguna** (`public/mockup_akun_publishing.html` disetujui)
+- [x] **Tahap B2: Backend Proteksi Arsip, Hitung Dampak Cascade, & Endpoint** (`lib/publishing-repository.js`, `app/api/v2/publishing/accounts/route.js`, `app/api/v2/publishing/accounts/[id]/route.js`)
+- [x] **Tahap B3: UI Modal Akun (Tombol Arsipkan/Pulihkan, Hapus Permanen, Dialog Dampak, & Semantic Tokens)** (`app/content-flow/PublishingScheduler.js`)
+- [x] **Tahap B4: Unit Test Arsip/Dampak/Hapus Akun & Verifikasi JSX** (`tests/publishing-repository-query.test.js`)
+- [x] **Tahap B5: Update Kartu Menu, Commit, Push, & Deploy Dev** (`sot/menus/kartu/content-flow.md`, `git push`, `npm run deploy:dev:atomic`)
+
+#### Rancangan Perubahan Bagian B (Sebelum & Sesudah)
+
+1. **`lib/publishing-repository.js`**:
+   - **Sebelum**: `listPublishingAccounts(tenantId)` mengembalikan semua baris tanpa memfilter `archived`; `savePublishingAccount` menimpa `status` saat sinkronisasi; belum ada `getPublishingAccountImpact`.
+   - **Sesudah**: `listPublishingAccounts(tenantId, { includeArchived = false })` mengecualikan `status = 'archived'` secara default; `savePublishingAccount` menjaga `status = 'archived'` saat sync (`CASE WHEN publishing_accounts.status = 'archived' THEN 'archived' ELSE $status END`); menambahkan `getPublishingAccountImpact(tenantId, accountId)` untuk menghitung `activeJobs`, `totalJobs`, `publishedJobs`, `dailyMetrics`, dan `postSnapshots`.
+2. **`app/api/v2/publishing/accounts/route.js` & `[id]/route.js`**:
+   - **Sebelum**: `GET /accounts` selalu mengembalikan semua status dan menandai akun Repliz hilang sebagai `disconnected`; `DELETE /accounts/[id]` langsung menghapus tanpa cek `activeJobs`.
+   - **Sesudah**: `GET /accounts` mendukung `?includeArchived=1` dan melewatkan akun `archived` saat menandai `disconnected`; `GET /accounts/[id]?impact=1` mengembalikan `impact`; `PATCH /accounts/[id]` memvalidasi `status` termasuk `'archived'`; `DELETE /accounts/[id]` menolak dengan HTTP `409` jika `activeJobs > 0` kecuali `force=1`.
+3. **`app/content-flow/PublishingScheduler.js`**:
+   - **Sebelum**: Modal akun hanya punya `Periksa Status` dan `Reconnect`, memakai warna gelap hardcoded.
+   - **Sesudah**: Memisahkan `accounts` (aktif) dan `allModalAccounts` (termasuk arsip), memakai token semantic `app/theme.css`, menambah checkbox `Tampilkan Akun Diarsipkan`, tombol `Arsipkan`/`Pulihkan`, tombol `Hapus Permanen`, serta dialog konfirmasi dampak data yang bisa ditutup dengan `Escape`.
+
 ---
 
 ## Rancangan Perubahan Kode (Sebelum & Sesudah)

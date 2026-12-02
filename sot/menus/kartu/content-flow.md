@@ -25,7 +25,7 @@ Pusat staging dan penjadwalan konten jadi. Semua video dan artikel yang selesai 
 ## Aturan penting & jebakan
 1. Dokumen `sot/menus/contentflow-studio.md` kemungkinan milik halaman **lama** (`/contentflow-studio`), bukan `/content-flow` yang sekarang aktif — perlu dicek kecocokannya.
 2. Status slot: `draft` → `scheduled` → `published` / `failed`. Slot `failed` bisa di-retry.
-3. Akun publishing harus sudah terhubung di Settings sebelum bisa menjadwalkan.
+3. Akun publishing harus sudah terhubung di Settings atau lewat Repliz sebelum bisa menjadwalkan. Di modal `Status & Koneksi Akun Sosial Media`, akun yang sudah tidak dipakai dapat **Diarsipkan** (`status='archived'`, tersembunyi dari daftar aktif & kebal re-aktivasi saat sync tanpa menghapus riwayat posting/metrik) atau **Dihapus Permanen** (`DELETE /api/v2/publishing/accounts/[id]` dengan pemeriksaan dampak jadwal aktif & riwayat `ON DELETE CASCADE`).
 4. Link post (permalink) disusun dari postId Repliz, kecuali **Instagram** (sejak v2.50.3): link resmi shortcode diambil dari Repliz Get One Content (`getReplizContent`), karena postId Instagram berupa ID angka yang tidak bisa dibuka. Link lama diperbaiki dengan `scripts/backfill-instagram-permalink.mjs`.
 5. Filter & badge `Instant Factory` telah dihapus; tabel `pipeline_assets` dilabeli netral sebagai `Pipeline v5.4` (`source_type = 'pipeline'`).
 6. Media staging Google Drive/R2 untuk Repliz memakai deduplikasi 1 file per video lintas platform (`mediaKey` di `appProperties`) dan dibersihkan otomatis berbasis status (`published`/`draft_created`: 2 jam, `cancelled`: 1 jam, `failed`/`needs_review`: 3 hari, `scheduled` tidak dihapus; dijaga *ref-counting* lintas platform).

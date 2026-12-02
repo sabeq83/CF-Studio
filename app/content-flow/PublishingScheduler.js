@@ -372,6 +372,10 @@ export default function PublishingScheduler({
   const [checkingAllHealth, setCheckingAllHealth] = useState(false);
   const [accountHealthMap, setAccountHealthMap] = useState({});
   const [showAccountsModal, setShowAccountsModal] = useState(false);
+  const [allModalAccounts, setAllModalAccounts] = useState([]);
+  const [showArchivedAccounts, setShowArchivedAccounts] = useState(false);
+  const [archivingAccountId, setArchivingAccountId] = useState(null);
+  const [deleteAccountConfirm, setDeleteAccountConfirm] = useState(null);
   const [accountFilterPlatform, setAccountFilterPlatform] = useState('all');
   const [accountSearchQuery, setAccountSearchQuery] = useState('');
   const [confirmedReconnect, setConfirmedReconnect] = useState(false);
@@ -484,11 +488,21 @@ export default function PublishingScheduler({
   const fetchAccounts = useCallback(async (isManualSync = false) => {
     if (isManualSync) setSyncingAccounts(true);
     try {
+      const dedupeAccounts = (list) => {
+        const seenKeys = new Set();
+        return list.filter(acc => {
+          const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+      };
+
       if (isManualSync) {
         // Sync Meta and Repliz accounts in parallel
         const [resMeta, resRepliz] = await Promise.all([
-          fetch('/api/v2/publishing/accounts?sync=1&provider=meta').then(r => r.json().catch(() => ({ success: false }))),
-          fetch('/api/v2/publishing/accounts?sync=1&provider=repliz').then(r => r.json().catch(() => ({ success: false })))
+          fetch('/api/v2/publishing/accounts?sync=1&provider=meta&includeArchived=1').then(r => r.json().catch(() => ({ success: false }))),
+          fetch('/api/v2/publishing/accounts?sync=1&provider=repliz&includeArchived=1').then(r => r.json().catch(() => ({ success: false })))
         ]);
 
         const mergedData = [
@@ -496,28 +510,18 @@ export default function PublishingScheduler({
           ...(Array.isArray(resRepliz?.data) ? resRepliz.data : [])
         ];
 
-        const seenKeys = new Set();
-        const unique = mergedData.filter(acc => {
-          const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
-          if (seenKeys.has(key)) return false;
-          seenKeys.add(key);
-          return true;
-        });
-
-        setAccounts(unique);
-        showToast(`Berhasil menyinkronkan ${unique.length} akun Meta & Repliz! 🟢`);
+        const unique = dedupeAccounts(mergedData);
+        const activeOnly = unique.filter(a => a.status !== 'archived');
+        setAllModalAccounts(unique);
+        setAccounts(activeOnly);
+        showToast(`Berhasil menyinkronkan ${activeOnly.length} akun aktif Meta & Repliz.`);
       } else {
-        const res = await fetch('/api/v2/publishing/accounts');
+        const res = await fetch('/api/v2/publishing/accounts?includeArchived=1');
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          const seenKeys = new Set();
-          const unique = json.data.filter(acc => {
-            const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
-            if (seenKeys.has(key)) return false;
-            seenKeys.add(key);
-            return true;
-          });
-          setAccounts(unique);
+          const unique = dedupeAccounts(json.data);
+          setAllModalAccounts(unique);
+          setAccounts(unique.filter(a => a.status !== 'archived'));
         }
       }
     } catch (err) {
@@ -527,6 +531,82 @@ export default function PublishingScheduler({
       if (isManualSync) setSyncingAccounts(false);
     }
   }, []);
+
+  const handleArchiveOrRestoreAccount = async (acc, nextStatus) => {
+    setArchivingAccountId(acc.id);
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${acc.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui status akun.');
+      }
+      await fetchAccounts(false);
+      showToast(
+        nextStatus === 'archived'
+          ? `Akun ${acc.display_name} diarsipkan. Riwayat posting & metrik tetap aman.`
+          : `Akun ${acc.display_name} dipulihkan ke daftar akun aktif.`
+      );
+    } catch (err) {
+      showToast(`Gagal mengubah status akun: ${err.message}`);
+    } finally {
+      setArchivingAccountId(null);
+    }
+  };
+
+  const handleOpenDeleteAccountDialog = async (acc) => {
+    setDeleteAccountConfirm({
+      account: acc,
+      impact: null,
+      loadingImpact: true,
+      deleting: false,
+      error: null
+    });
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${acc.id}?impact=1`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memeriksa data akun.');
+      }
+      setDeleteAccountConfirm(prev => prev && prev.account.id === acc.id
+        ? { ...prev, impact: json.impact || { activeJobs: 0, publishedJobs: 0, totalJobs: 0, metricRows: 0 }, loadingImpact: false }
+        : prev
+      );
+    } catch (err) {
+      setDeleteAccountConfirm(prev => prev && prev.account.id === acc.id
+        ? { ...prev, loadingImpact: false, error: err.message }
+        : prev
+      );
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!deleteAccountConfirm?.account) return;
+    const targetAcc = deleteAccountConfirm.account;
+    setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: true, error: null } : prev);
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${targetAcc.id}`, {
+        method: 'DELETE'
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        if (json.impact) {
+          setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: false, impact: json.impact, error: json.error } : prev);
+          return;
+        }
+        throw new Error(json.error || 'Gagal menghapus akun.');
+      }
+      setDeleteAccountConfirm(null);
+      await fetchAccounts(false);
+      fetchJobs();
+      showToast(`Akun ${targetAcc.display_name} berhasil dihapus permanen.`);
+    } catch (err) {
+      setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: false, error: err.message } : prev);
+    }
+  };
 
   // Debounced Video Search in Content Flow
   const handleSearchVideos = (query, brandOverride = null) => {
@@ -707,12 +787,16 @@ export default function PublishingScheduler({
     }
   }, []);
 
-  // Close drawer / day modal on Escape
+  // Close drawer / modals on Escape
   useEffect(() => {
-    if (!selectedJobId && !showDayDetailModal) return undefined;
+    if (!selectedJobId && !showDayDetailModal && !showAccountsModal && !deleteAccountConfirm) return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (selectedJobId) {
+        if (deleteAccountConfirm && !deleteAccountConfirm.deleting) {
+          setDeleteAccountConfirm(null);
+        } else if (showAccountsModal) {
+          setShowAccountsModal(false);
+        } else if (selectedJobId) {
           setSelectedJobId(null);
           setSelectedJobDetail(null);
         } else if (showDayDetailModal) {
@@ -722,7 +806,7 @@ export default function PublishingScheduler({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedJobId, showDayDetailModal]);
+  }, [selectedJobId, showDayDetailModal, showAccountsModal, deleteAccountConfirm]);
 
   // 4. Fetch Selected Job Detail
   useEffect(() => {
@@ -4206,341 +4290,504 @@ export default function PublishingScheduler({
       {/* Modal: Accounts Connection & Health Hub */}
       {showAccountsModal && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)',
-          backdropFilter: 'blur(8px)', display: 'grid', placeItems: 'center', zIndex: 9999, padding: 16
+          position: 'fixed', inset: 0, background: 'var(--overlay-backdrop)',
+          backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', zIndex: 9999, padding: 16
         }}>
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
-            width: '100%', maxWidth: 840, maxHeight: '90vh', display: 'flex', flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.7)', overflow: 'hidden', color: 'var(--text-primary)'
-          }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="accounts-modal-title"
+            style={{
+              background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
+              width: '100%', maxWidth: 860, maxHeight: '90vh', display: 'flex', flexDirection: 'column',
+              boxShadow: 'var(--shadow-modal)', overflow: 'hidden', color: 'var(--text-primary)'
+            }}
+          >
             {/* Modal Header */}
             <div style={{
               padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: 'rgba(255,255,255,0.02)'
+              background: 'var(--surface-raised)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10, background: 'rgba(168, 85, 247, 0.15)',
-                  border: '1px solid rgba(168, 85, 247, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 18
-                }}>
-                  🔗
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
-                    Status & Koneksi Akun Sosial Media
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)' }}>
-                    Kelola akun terhubung (Meta & Repliz), pantau status sesi, dan lakukan health check real-time.
-                  </p>
-                </div>
+              <div>
+                <h3 id="accounts-modal-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+                  Status &amp; Koneksi Akun Sosial Media
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+                  Kelola akun terhubung (Meta &amp; Repliz), periksa sesi, arsipkan akun lama, atau hapus permanen.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAccountsModal(false)}
+                aria-label="Tutup modal akun"
                 style={{
-                  background: 'transparent', border: 'none', color: 'var(--text-muted)',
-                  fontSize: 18, cursor: 'pointer', padding: '4px 8px', borderRadius: 6
+                  background: 'var(--surface-interactive)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)',
+                  fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '6px 12px', borderRadius: 8
                 }}
               >
-                ✕
+                Tutup
               </button>
             </div>
 
             {/* Top Hub Banner: Repliz Account Link & Global Actions */}
-            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', background: 'rgba(0,0,0,0.2)' }}>
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%)',
-                border: '1px solid rgba(168, 85, 247, 0.25)', borderRadius: 12, padding: '12px 16px',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
-              }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#e0e7ff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span>⚡ Integrasi Akun Repliz</span>
-                    <span style={{ fontSize: 10, background: 'rgba(59, 130, 246, 0.25)', color: '#93c5fd', padding: '1px 6px', borderRadius: 6, fontWeight: 700 }}>
-                      TikTok · FB · IG · Threads · YouTube · LinkedIn
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Tambah akun baru atau reconnect akun yang kedaluwarsa langsung di dashboard Repliz.
-                  </div>
+            <div style={{
+              padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
+            }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span>Integrasi Akun Repliz &amp; Meta</span>
+                  <span style={{
+                    fontSize: 10.5, background: 'var(--status-info-soft)', color: 'var(--status-info)',
+                    padding: '1px 7px', borderRadius: 6, fontWeight: 700
+                  }}>
+                    TikTok · FB · IG · Threads · YouTube · LinkedIn
+                  </span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <a
-                    href="https://repliz.com/user/account"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 6,
-                      background: 'linear-gradient(135deg, var(--status-neutral) 0%, #2563eb 100%)',
-                      border: '1px solid rgba(255,255,255,0.2)', color: '#fff', padding: '7px 14px',
-                      borderRadius: 8, fontSize: 11, fontWeight: 800, textDecoration: 'none',
-                      boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-                    }}
-                  >
-                    <span>↗️ Kelola di Repliz</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => fetchAccounts(true)}
-                    disabled={syncingAccounts}
-                    style={{
-                      padding: '7px 12px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
-                      color: 'var(--text-primary)', borderRadius: 8, fontSize: 11, fontWeight: 750,
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
-                    }}
-                  >
-                    <span>{syncingAccounts ? '⏳ Menyinkronkan...' : '🔄 Sinkronkan Akun'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCheckAllAccountsHealth}
-                    disabled={checkingAllHealth || accounts.length === 0}
-                    style={{
-                      padding: '7px 12px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                      color: 'var(--link)', borderRadius: 8, fontSize: 11, fontWeight: 750,
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
-                    }}
-                  >
-                    <span>{checkingAllHealth ? '⏳ Memeriksa Semua...' : '🔍 Periksa Semua Akun'}</span>
-                  </button>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                  Akun yang diarsipkan tetap menjaga riwayat posting &amp; metrik performa, serta tidak aktif kembali saat sinkronisasi.
                 </div>
               </div>
-            </div>
-
-            {/* Platform Filter Tabs */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px',
-              borderBottom: '1px solid var(--border-subtle)', overflowX: 'auto', background: 'rgba(255,255,255,0.01)'
-            }}>
-              {[
-                { key: 'all', label: 'Semua Akun', icon: '🌐', count: accounts.length },
-                { key: 'tiktok', label: 'TikTok', icon: '🎵', count: accounts.filter(a => a.platform === 'tiktok').length },
-                { key: 'instagram', label: 'Instagram', icon: '📸', count: accounts.filter(a => a.platform === 'instagram').length },
-                { key: 'facebook', label: 'Facebook', icon: '📘', count: accounts.filter(a => a.platform === 'facebook').length },
-                { key: 'youtube', label: 'YouTube', icon: '🎥', count: accounts.filter(a => a.platform === 'youtube').length },
-                { key: 'threads', label: 'Threads', icon: '🧵', count: accounts.filter(a => a.platform === 'threads').length },
-                { key: 'linkedin', label: 'LinkedIn', icon: '💼', count: accounts.filter(a => a.platform === 'linkedin').length }
-              ].filter(tab => tab.key === 'all' || tab.count > 0).map(tab => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setAccountFilterPlatform(tab.key)}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <a
+                  href="https://repliz.com/user/account"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6,
-                    padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 750,
-                    cursor: 'pointer', border: '1px solid',
-                    background: accountFilterPlatform === tab.key ? 'var(--status-neutral)' : 'transparent',
-                    borderColor: accountFilterPlatform === tab.key ? 'var(--status-neutral)' : 'var(--border-subtle)',
-                    color: accountFilterPlatform === tab.key ? '#fff' : 'var(--text-secondary)'
+                    background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                    color: 'var(--status-info)', padding: '7px 12px', borderRadius: 8, fontSize: 11.5, fontWeight: 750, textDecoration: 'none'
                   }}
                 >
-                  <span>{tab.icon}</span>
-                  <span>{tab.label}</span>
-                  <span style={{
-                    fontSize: 10, padding: '1px 5px', borderRadius: 10,
-                    background: accountFilterPlatform === tab.key ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)'
-                  }}>
-                    {tab.count}
-                  </span>
+                  Kelola di Repliz
+                </a>
+                <button
+                  type="button"
+                  onClick={() => fetchAccounts(true)}
+                  disabled={syncingAccounts}
+                  style={{
+                    padding: '7px 12px', background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
+                    color: 'var(--text-primary)', borderRadius: 8, fontSize: 11.5, fontWeight: 750, cursor: 'pointer'
+                  }}
+                >
+                  {syncingAccounts ? 'Menyinkronkan...' : 'Sinkronkan Akun'}
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={handleCheckAllAccountsHealth}
+                  disabled={checkingAllHealth || accounts.length === 0}
+                  style={{
+                    padding: '7px 12px', background: 'var(--action-primary)', border: '1px solid var(--action-primary)',
+                    color: 'var(--on-action-primary)', borderRadius: 8, fontSize: 11.5, fontWeight: 800, cursor: 'pointer'
+                  }}
+                >
+                  {checkingAllHealth ? 'Memeriksa...' : 'Periksa Semua'}
+                </button>
+              </div>
             </div>
 
-            {/* Accounts Scrollable List */}
-            <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {(() => {
-                const filtered = accounts.filter(a => accountFilterPlatform === 'all' ? true : a.platform === accountFilterPlatform);
-                if (filtered.length === 0) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                      <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                        Belum ada akun sosial media yang terdaftar
-                      </div>
-                      <div style={{ fontSize: 11, marginTop: 4 }}>
-                        Hubungkan akun Anda di Repliz lalu klik "Sinkronkan Akun" di atas.
-                      </div>
-                      <a
-                        href="https://repliz.com/user/account"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14,
-                          background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                          color: '#93c5fd', padding: '6px 14px', borderRadius: 6, fontSize: 11, fontWeight: 700, textDecoration: 'none'
-                        }}
-                      >
-                        ↗️ Buka repliz.com/user/account
-                      </a>
+            {/* Platform Filter Tabs + Toggle Akun Diarsipkan */}
+            {(() => {
+              const modalSourceList = allModalAccounts.length > 0 ? allModalAccounts : accounts;
+              const archivedCount = modalSourceList.filter(a => a.status === 'archived').length;
+              const visibleBase = showArchivedAccounts
+                ? modalSourceList
+                : modalSourceList.filter(a => a.status !== 'archived');
+
+              return (
+                <>
+                  <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 20px',
+                    borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap', background: 'var(--surface-raised)'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {[
+                        { key: 'all', label: 'Semua Akun', count: visibleBase.length },
+                        { key: 'tiktok', label: 'TikTok', count: visibleBase.filter(a => a.platform === 'tiktok').length },
+                        { key: 'instagram', label: 'Instagram', count: visibleBase.filter(a => a.platform === 'instagram').length },
+                        { key: 'facebook', label: 'Facebook', count: visibleBase.filter(a => a.platform === 'facebook').length },
+                        { key: 'youtube', label: 'YouTube', count: visibleBase.filter(a => a.platform === 'youtube').length },
+                        { key: 'threads', label: 'Threads', count: visibleBase.filter(a => a.platform === 'threads').length },
+                        { key: 'linkedin', label: 'LinkedIn', count: visibleBase.filter(a => a.platform === 'linkedin').length }
+                      ].filter(tab => tab.key === 'all' || tab.count > 0).map(tab => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setAccountFilterPlatform(tab.key)}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                            padding: '5px 11px', borderRadius: 999, fontSize: 11.5, fontWeight: 750,
+                            cursor: 'pointer', border: '1px solid',
+                            background: accountFilterPlatform === tab.key ? 'var(--action-primary)' : 'var(--surface)',
+                            borderColor: accountFilterPlatform === tab.key ? 'var(--action-primary)' : 'var(--border-subtle)',
+                            color: accountFilterPlatform === tab.key ? 'var(--on-action-primary)' : 'var(--text-secondary)'
+                          }}
+                        >
+                          <span>{tab.label}</span>
+                          <span style={{ fontSize: 10.5, opacity: 0.85 }}>({tab.count})</span>
+                        </button>
+                      ))}
                     </div>
-                  );
-                }
 
-                return filtered.map((acc) => {
-                  const health = accountHealthMap[acc.id];
-                  const isChecking = checkingHealthId === acc.id || checkingAllHealth;
-                  const isConnected = health ? health.isConnected : (acc.status !== 'disconnected' && acc.status !== 'inactive');
-                  const errorMsg = health?.lastErrorMessage || acc.last_error_message;
-                  const platformIcon = acc.platform === 'tiktok' ? '🎵' :
-                                       acc.platform === 'instagram' ? '📸' :
-                                       acc.platform === 'facebook' ? '📘' :
-                                       acc.platform === 'youtube' ? '🎥' :
-                                       acc.platform === 'threads' ? '🧵' :
-                                       acc.platform === 'linkedin' ? '💼' : '🌐';
-                  const platformColor = acc.platform === 'tiktok' ? '#00f2fe' :
-                                        acc.platform === 'instagram' ? '#ec4899' :
-                                        acc.platform === 'facebook' ? '#3b82f6' :
-                                        acc.platform === 'youtube' ? '#ef4444' :
-                                        acc.platform === 'threads' ? '#ffffff' :
-                                        acc.platform === 'linkedin' ? '#0a66c2' : '#a855f7';
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={showArchivedAccounts}
+                        onChange={(e) => setShowArchivedAccounts(e.target.checked)}
+                      />
+                      <span>Tampilkan Akun Diarsipkan ({archivedCount})</span>
+                    </label>
+                  </div>
 
-                  return (
-                    <div
-                      key={acc.id}
-                      style={{
-                        background: '#0b111d', border: `1px solid ${isConnected ? '#222d41' : 'rgba(239, 68, 68, 0.4)'}`,
-                        borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div style={{
-                            width: 38, height: 38, borderRadius: 8,
-                            background: `linear-gradient(135deg, ${platformColor}22, ${platformColor}11)`,
-                            border: `1px solid ${platformColor}44`,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18
-                          }}>
-                            {platformIcon}
-                          </div>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>
-                                {acc.display_name}
-                              </span>
-                              <span style={{
-                                fontSize: 10, padding: '1px 6px', borderRadius: 4, fontWeight: 700,
-                                background: acc.provider === 'repliz' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(168, 85, 247, 0.15)',
-                                color: acc.provider === 'repliz' ? '#93c5fd' : '#d8b4fe',
-                                border: `1px solid ${acc.provider === 'repliz' ? 'rgba(59, 130, 246, 0.3)' : 'rgba(168, 85, 247, 0.3)'}`
-                              }}>
-                                {acc.provider === 'repliz' ? 'Repliz API' : 'Meta Direct API'}
-                              </span>
+                  {/* Accounts Scrollable List */}
+                  <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {(() => {
+                      const filtered = visibleBase.filter(a => accountFilterPlatform === 'all' ? true : a.platform === accountFilterPlatform);
+                      if (filtered.length === 0) {
+                        return (
+                          <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 13.5, fontWeight: 750, color: 'var(--text-secondary)' }}>
+                              {showArchivedAccounts ? 'Tidak ada akun di filter ini' : 'Belum ada akun sosial media aktif'}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span>Platform: <strong style={{ color: 'var(--text-secondary)' }}>{acc.platform.toUpperCase()}</strong></span>
-                              <span>·</span>
-                              <span>ID: <code style={{ fontSize: 10, color: 'var(--text-muted)' }}>{acc.provider_account_id || acc.facebook_page_id || acc.id}</code></span>
+                            <div style={{ fontSize: 12, marginTop: 4 }}>
+                              Hubungkan akun di Repliz lalu klik "Sinkronkan Akun", atau aktifkan "Tampilkan Akun Diarsipkan".
                             </div>
                           </div>
-                        </div>
+                        );
+                      }
 
-                        {/* Status Badge & Action Buttons */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          {isChecking ? (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(234, 179, 8, 0.15)', color: '#facc15',
-                              border: '1px solid rgba(234, 179, 8, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              ⏳ Memeriksa...
-                            </span>
-                          ) : isConnected ? (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(34, 197, 94, 0.15)', color: '#4ade80',
-                              border: '1px solid rgba(34, 197, 94, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              🟢 Aktif & Valid
-                            </span>
-                          ) : (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(239, 68, 68, 0.15)', color: '#f87171',
-                              border: '1px solid rgba(239, 68, 68, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              🔴 Perlu Reconnect
-                            </span>
-                          )}
+                      return filtered.map((acc) => {
+                        const isArchived = acc.status === 'archived';
+                        const health = accountHealthMap[acc.id];
+                        const isChecking = checkingHealthId === acc.id || checkingAllHealth;
+                        const isArchiving = archivingAccountId === acc.id;
+                        const isConnected = !isArchived && (health ? health.isConnected : (acc.status !== 'disconnected' && acc.status !== 'inactive'));
+                        const errorMsg = health?.lastErrorMessage || acc.last_error_message;
+                        const platCode = acc.platform === 'tiktok' ? 'TK' :
+                                         acc.platform === 'instagram' ? 'IG' :
+                                         acc.platform === 'facebook' ? 'FB' :
+                                         acc.platform === 'youtube' ? 'YT' :
+                                         acc.platform === 'threads' ? 'TH' :
+                                         acc.platform === 'linkedin' ? 'LN' : 'ACC';
 
-                          <button
-                            type="button"
-                            disabled={isChecking}
-                            onClick={() => handleCheckAccountHealth(acc.id)}
+                        return (
+                          <div
+                            key={acc.id}
                             style={{
-                              padding: '5px 10px', background: 'var(--surface)', border: '1px solid var(--surface-interactive)',
-                              color: 'var(--text-secondary)', borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: 'pointer'
+                              background: 'var(--surface-raised)',
+                              border: `1px solid ${isArchived ? 'var(--border-subtle)' : isConnected ? 'var(--border-subtle)' : 'var(--status-danger)'}`,
+                              borderStyle: isArchived ? 'dashed' : 'solid',
+                              opacity: isArchived ? 0.8 : 1,
+                              borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10
                             }}
                           >
-                            {isChecking ? '⏳' : '🔍 Periksa Status'}
-                          </button>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div style={{
+                                  width: 38, height: 38, borderRadius: 8,
+                                  background: 'var(--surface-interactive)',
+                                  border: '1px solid var(--border-subtle)',
+                                  display: 'grid', placeItems: 'center', fontSize: 11.5, fontWeight: 800, color: 'var(--text-primary)'
+                                }}>
+                                  {platCode}
+                                </div>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)' }}>
+                                      {acc.display_name}
+                                    </span>
+                                    <span style={{
+                                      fontSize: 10.5, padding: '1px 7px', borderRadius: 4, fontWeight: 700,
+                                      background: 'var(--status-info-soft)', color: 'var(--status-info)'
+                                    }}>
+                                      {acc.provider === 'repliz' ? 'Repliz API' : 'Meta Direct API'}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <span>Platform: <strong style={{ color: 'var(--text-secondary)' }}>{acc.platform.toUpperCase()}</strong></span>
+                                    <span>ID: <code style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>{acc.provider_account_id || acc.facebook_page_id || acc.id}</code></span>
+                                  </div>
+                                </div>
+                              </div>
 
-                          {!isConnected && acc.provider === 'repliz' && (
-                            <a
-                              href="https://repliz.com/user/account"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{
-                                padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                                color: '#93c5fd', borderRadius: 6, fontSize: 10, fontWeight: 700, textDecoration: 'none',
-                                display: 'inline-flex', alignItems: 'center', gap: 4
-                              }}
-                            >
-                              🔗 Reconnect
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                              {/* Status Badge & Action Buttons */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                {isChecking ? (
+                                  <span style={{
+                                    background: 'var(--status-warning-soft)', color: 'var(--status-warning)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Memeriksa...
+                                  </span>
+                                ) : isArchived ? (
+                                  <span style={{
+                                    background: 'var(--surface-interactive)', color: 'var(--text-muted)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Diarsipkan
+                                  </span>
+                                ) : isConnected ? (
+                                  <span style={{
+                                    background: 'var(--status-success-soft)', color: 'var(--status-success)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Aktif &amp; Valid
+                                  </span>
+                                ) : (
+                                  <span style={{
+                                    background: 'var(--status-danger-soft)', color: 'var(--status-danger)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Perlu Reconnect
+                                  </span>
+                                )}
 
-                      {/* Error Banner if Disconnected */}
-                      {!isConnected && errorMsg && (
-                        <div style={{
-                          background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)',
-                          borderRadius: 6, padding: '8px 12px', fontSize: 11, color: '#fca5a5',
-                          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
-                        }}>
-                          <span>⚠️ {errorMsg}</span>
-                          {acc.provider === 'repliz' && (
-                            <a
-                              href="https://repliz.com/user/account"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ color: '#93c5fd', fontWeight: 700, textDecoration: 'underline', fontSize: 11, whiteSpace: 'nowrap' }}
-                            >
-                              Buka Repliz Account ↗️
-                            </a>
-                          )}
-                        </div>
-                      )}
+                                {!isArchived ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isChecking}
+                                      onClick={() => handleCheckAccountHealth(acc.id)}
+                                      style={{
+                                        padding: '5px 10px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
+                                        color: 'var(--text-primary)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                      }}
+                                    >
+                                      {isChecking ? '...' : 'Periksa Status'}
+                                    </button>
+                                    {!isConnected && acc.provider === 'repliz' && (
+                                      <a
+                                        href="https://repliz.com/user/account"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                          padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                                          color: 'var(--status-info)', borderRadius: 6, fontSize: 11, fontWeight: 700, textDecoration: 'none'
+                                        }}
+                                      >
+                                        Reconnect
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={isArchiving}
+                                      onClick={() => handleArchiveOrRestoreAccount(acc, 'archived')}
+                                      title="Sembunyikan akun dari daftar aktif tanpa menghapus riwayat posting dan metrik"
+                                      style={{
+                                        padding: '5px 10px', background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                                        color: 'var(--status-warning)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                      }}
+                                    >
+                                      {isArchiving ? '...' : 'Arsipkan'}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isArchiving}
+                                    onClick={() => handleArchiveOrRestoreAccount(acc, 'active')}
+                                    style={{
+                                      padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                                      color: 'var(--status-info)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                    }}
+                                  >
+                                    {isArchiving ? '...' : 'Pulihkan'}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDeleteAccountDialog(acc)}
+                                  style={{
+                                    padding: '5px 10px', background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                                    color: 'var(--status-danger)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                  }}
+                                >
+                                  Hapus Permanen
+                                </button>
+                              </div>
+                            </div>
+
+                            {!isArchived && !isConnected && errorMsg && (
+                              <div style={{
+                                background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                                borderRadius: 6, padding: '8px 12px', fontSize: 11.5, color: 'var(--status-danger)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap'
+                              }}>
+                                <span>{errorMsg}</span>
+                                {acc.provider === 'repliz' && (
+                                  <a
+                                    href="https://repliz.com/user/account"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ color: 'var(--status-info)', fontWeight: 700, textDecoration: 'underline', fontSize: 11.5 }}
+                                  >
+                                    Buka Repliz Account
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Modal Footer */}
+                  <div style={{
+                    padding: '12px 20px', borderTop: '1px solid var(--border-subtle)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                    background: 'var(--surface-raised)'
+                  }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      Tips: Pilih &quot;Arsipkan&quot; untuk akun yang sudah pernah dipakai posting agar riwayat laporan tidak hilang.
                     </div>
-                  );
-                });
-              })()}
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                      {accounts.length} akun aktif · {archivedCount} diarsipkan
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Dialog Konfirmasi Hapus Permanen Akun Sosial Media */}
+      {deleteAccountConfirm && (
+        <div
+          onClick={() => { if (!deleteAccountConfirm.deleting) setDeleteAccountConfirm(null); }}
+          style={{
+            position: 'fixed', inset: 0, background: 'var(--overlay-backdrop)',
+            display: 'grid', placeItems: 'center', zIndex: 10020, padding: 16
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
+              width: '100%', maxWidth: 500, padding: 20, boxShadow: 'var(--shadow-modal)',
+              color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: 14
+            }}
+          >
+            <h3 id="delete-account-dialog-title" style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+              Hapus Akun Permanen?
+            </h3>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              Anda akan menghapus akun <strong style={{ color: 'var(--text-primary)' }}>{deleteAccountConfirm.account.display_name}</strong> ({String(deleteAccountConfirm.account.platform || '').toUpperCase()}) dari database CF Studio.
             </div>
 
-            {/* Modal Footer */}
-            <div style={{
-              padding: '12px 20px', borderTop: '1px solid var(--border-subtle)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: 'rgba(255,255,255,0.02)'
-            }}>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                💡 Reconnect hanya diperlukan jika sesi OAuth kedaluwarsa atau password/izin diubah.
+            {deleteAccountConfirm.loadingImpact ? (
+              <div style={{ padding: 16, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)', background: 'var(--surface-raised)', borderRadius: 8 }}>
+                Memeriksa riwayat jadwal &amp; metrik akun...
               </div>
+            ) : deleteAccountConfirm.impact ? (
+              <>
+                <div style={{
+                  display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8,
+                  padding: 12, background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)',
+                  borderRadius: 8, textAlign: 'center'
+                }}>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.activeJobs}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Jadwal Aktif</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.totalJobs}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Total Riwayat Job</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.metricRows}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Baris Metrik</div>
+                  </div>
+                </div>
+
+                {deleteAccountConfirm.impact.activeJobs > 0 ? (
+                  <div style={{
+                    background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                    color: 'var(--status-danger)', borderRadius: 8, padding: '10px 12px', fontSize: 12
+                  }}>
+                    <strong>Tidak bisa langsung dihapus:</strong> Akun ini masih memiliki <strong>{deleteAccountConfirm.impact.activeJobs}</strong> jadwal aktif. Batalkan jadwalnya terlebih dahulu atau pilih <strong>Arsipkan Saja</strong>.
+                  </div>
+                ) : (deleteAccountConfirm.impact.totalJobs > 0 || deleteAccountConfirm.impact.metricRows > 0) ? (
+                  <div style={{
+                    background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                    color: 'var(--status-warning)', borderRadius: 8, padding: '10px 12px', fontSize: 12
+                  }}>
+                    <strong>Peringatan data riwayat:</strong> Menghapus permanen akan ikut menghapus <strong>{deleteAccountConfirm.impact.totalJobs} riwayat jadwal/post</strong> dan <strong>{deleteAccountConfirm.impact.metricRows} data metrik performa</strong> (karena relasi CASCADE). Disarankan pilih <strong>Arsipkan Saja</strong> agar laporan tetap utuh.
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Akun ini belum memiliki jadwal maupun metrik performa, sehingga aman untuk dihapus permanen.
+                  </div>
+                )}
+              </>
+            ) : null}
+
+            {deleteAccountConfirm.account.provider === 'repliz' && (
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                Catatan: Jika akun masih terhubung di dashboard Repliz, putuskan juga di Repliz agar tidak masuk ulang saat menekan Sinkronkan Akun.
+              </div>
+            )}
+
+            {deleteAccountConfirm.error && (
+              <div style={{
+                background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                color: 'var(--status-danger)', borderRadius: 8, padding: '8px 12px', fontSize: 12
+              }}>
+                {deleteAccountConfirm.error}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => setShowAccountsModal(false)}
+                disabled={deleteAccountConfirm.deleting}
+                onClick={() => setDeleteAccountConfirm(null)}
                 style={{
-                  padding: '7px 16px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
-                  color: 'var(--text-primary)', borderRadius: 8, fontSize: 11, fontWeight: 800, cursor: 'pointer'
+                  padding: '8px 14px', background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
+                  color: 'var(--text-primary)', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
                 }}
               >
-                Tutup
+                Batal
+              </button>
+              {deleteAccountConfirm.account.status !== 'archived' && (
+                <button
+                  type="button"
+                  disabled={deleteAccountConfirm.deleting}
+                  onClick={async () => {
+                    const acc = deleteAccountConfirm.account;
+                    setDeleteAccountConfirm(null);
+                    await handleArchiveOrRestoreAccount(acc, 'archived');
+                  }}
+                  style={{
+                    padding: '8px 14px', background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                    color: 'var(--status-warning)', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
+                  }}
+                >
+                  Arsipkan Saja (Aman)
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={
+                  deleteAccountConfirm.deleting ||
+                  deleteAccountConfirm.loadingImpact ||
+                  Boolean(deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)
+                }
+                onClick={handleConfirmDeleteAccount}
+                style={{
+                  padding: '8px 14px', background: 'var(--status-danger)', border: '1px solid var(--status-danger)',
+                  color: '#ffffff', borderRadius: 8, fontSize: 12, fontWeight: 800,
+                  cursor: (deleteAccountConfirm.deleting || deleteAccountConfirm.loadingImpact || (deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)) ? 'not-allowed' : 'pointer',
+                  opacity: (deleteAccountConfirm.deleting || deleteAccountConfirm.loadingImpact || (deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)) ? 0.55 : 1
+                }}
+              >
+                {deleteAccountConfirm.deleting ? 'Menghapus...' : 'Hapus Permanen'}
               </button>
             </div>
           </div>

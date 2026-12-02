@@ -5,7 +5,14 @@ process.env.DISABLE_AUTO_MIGRATIONS = 'true';
 process.env.DISABLE_STARTUP_DB_CACHES = 'true';
 process.env.ENABLE_BACKGROUND_SERVICES = 'false';
 
-import { listPublishingJobs } from '../lib/publishing-repository.js';
+import {
+  listPublishingJobs,
+  savePublishingAccount,
+  listPublishingAccounts,
+  updatePublishingAccount,
+  getPublishingAccountImpact,
+  deletePublishingAccount
+} from '../lib/publishing-repository.js';
 import { pgQuery, closePgPool } from '../lib/db-pg.js';
 
 after(async () => {
@@ -242,6 +249,71 @@ test('listPublishingJobs: date filter uses published_at (WIB) for published and 
   } finally {
     await pgQuery('DELETE FROM publishing_jobs WHERE tenant_id = $1', [tenantId]).catch(() => {});
     await pgQuery('DELETE FROM content_flow_items WHERE tenant_id = $1', [tenantId]).catch(() => {});
+    await pgQuery('DELETE FROM publishing_accounts WHERE tenant_id = $1', [tenantId]).catch(() => {});
+  }
+});
+
+test('publishingAccounts: archive hides from active list, survives sync, impact counts jobs, and delete removes account', async () => {
+  const ts = Date.now();
+  const tenantId = `test_acc_archive_${ts}`;
+  const providerAccId = `rep_acc_${ts}`;
+
+  try {
+    const created = await savePublishingAccount({
+      tenantId,
+      provider: 'repliz',
+      platform: 'tiktok',
+      displayName: 'Akun Uji Arsip',
+      providerAccountId: providerAccId,
+      status: 'active'
+    });
+    assert.equal(created.status, 'active');
+
+    await pgQuery(
+      `INSERT INTO publishing_jobs (
+        id, tenant_id, account_id, content_id, platform, publish_mode, media_type,
+        caption_snapshot, media_url_snapshot, scheduled_at, status, created_by, idempotency_key
+      ) VALUES
+        ($1, $3, $4, 'cnt_1', 'tiktok', 'live', 'video', 'Cap 1', 'https://example.com/1.mp4', NOW() + INTERVAL '2 hour', 'scheduled', 'test', $1),
+        ($2, $3, $4, 'cnt_2', 'tiktok', 'live', 'video', 'Cap 2', 'https://example.com/2.mp4', NOW() - INTERVAL '2 hour', 'published', 'test', $2)`,
+      [`pub_act_${ts}`, `pub_done_${ts}`, tenantId, created.id]
+    );
+
+    // Impact counts 1 active job, 1 published job, 2 total
+    const impact = await getPublishingAccountImpact(tenantId, created.id);
+    assert.equal(impact.activeJobs, 1);
+    assert.equal(impact.publishedJobs, 1);
+    assert.equal(impact.totalJobs, 2);
+
+    // Archive account
+    const archived = await updatePublishingAccount(tenantId, created.id, { status: 'archived' });
+    assert.equal(archived.status, 'archived');
+
+    // Syncing same Repliz account preserves archived status
+    const afterSync = await savePublishingAccount({
+      tenantId,
+      provider: 'repliz',
+      platform: 'tiktok',
+      displayName: 'Akun Uji Arsip',
+      providerAccountId: providerAccId,
+      status: 'active'
+    });
+    assert.equal(afterSync.status, 'archived');
+
+    // Default list excludes archived; includeArchived includes it
+    const activeList = await listPublishingAccounts(tenantId);
+    assert.equal(activeList.length, 0);
+    const fullList = await listPublishingAccounts(tenantId, { includeArchived: true });
+    assert.equal(fullList.length, 1);
+    assert.equal(fullList[0].status, 'archived');
+
+    // Delete removes account
+    const deleted = await deletePublishingAccount(tenantId, created.id);
+    assert.equal(deleted, true);
+    const afterDelete = await listPublishingAccounts(tenantId, { includeArchived: true });
+    assert.equal(afterDelete.length, 0);
+  } finally {
+    await pgQuery('DELETE FROM publishing_jobs WHERE tenant_id = $1', [tenantId]).catch(() => {});
     await pgQuery('DELETE FROM publishing_accounts WHERE tenant_id = $1', [tenantId]).catch(() => {});
   }
 });
