@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.78.0 — Redesign CF Scheduling dan Arsip/Hapus Akun Publishing (03/12/2026)
+- Perbarui UI /content-flow?view=publishing bergaya CF Publishing dengan filter dropdown Waktu (WIB), 4 KPI status (Published berdasarkan tanggal terbit aktual), 6 kartu platform, Ringkasan per Brand, dan Ringkasan per Produk
+- Tambah agregasi PostgreSQL (platforms, brands, products) dan filter tanggal WIB pada listPublishingJobs serta kalender bulanan WIB
+- Tambah fitur Arsipkan/Pulihkan dan Hapus Permanen aman dengan cek dampak jadwal/metrik CASCADE pada modal Status & Koneksi Akun Sosial Media
+- Perbarui kartu menu content-flow.md dan tambah unit test repository
+
 ## V2.77.1 — Ekspor Laporan CSV Product Research (/research) (02/12/2026)
 - Tambah endpoint GET /api/research/batches/:id/report.csv dengan session & isolasi tenant, kanonisasi URL Shopee & Tokopedia, deduplikasi, UTF-8 BOM, dan proteksi formula
 - Tambah tombol Unduh Laporan CSV dan pemilih cakupan valid/published pada toolbar detail batch /research
