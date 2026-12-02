@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.77.1 — Ekspor Laporan CSV Product Research (/research) (02/12/2026)
+- Tambah endpoint GET /api/research/batches/:id/report.csv dengan session & isolasi tenant, kanonisasi URL Shopee & Tokopedia, deduplikasi, UTF-8 BOM, dan proteksi formula
+- Tambah tombol Unduh Laporan CSV dan pemilih cakupan valid/published pada toolbar detail batch /research
+- Tambah unit test dan integration test endpoint report.csv serta perbarui kartu menu research.md
+
 ## V2.77.0 — Gaya Video Dapur Hangat di Multiplier & Kompatibilitas VO + ASMR (02/12/2026)
 - Tambah dukungan gaya visual warm_home_close_sequential dan preset multiplier_warm_home_asmr_omni4 pada Multiplier Lab, Auto Pipeline, serta Preset Manager
 - Selaraskan T2I Start Frame, worker audio anti-dengung, dan framing Shot A-E pada pipeline Multiplier tanpa memutus Product Truth bridging
