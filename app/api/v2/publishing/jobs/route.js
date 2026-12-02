@@ -22,9 +22,11 @@ export const GET = withTenantContext(async (request) => {
     const rawBrand = searchParams.get('brand') || searchParams.get('brand_profile') || 'all';
     const brand = rawBrand !== 'all' ? decodeURIComponent(rawBrand).trim() : 'all';
     const contentId = searchParams.get('content_id') || searchParams.get('contentId') || '';
+    const date = searchParams.get('date') || '';
     const startDate = searchParams.get('start_date') || searchParams.get('startDate') || '';
     const endDate = searchParams.get('end_date') || searchParams.get('endDate') || '';
     const search = searchParams.get('search') || searchParams.get('q') || '';
+    const includeSummary = ['1', 'true', 'yes'].includes(String(searchParams.get('includeSummary') || searchParams.get('include_summary') || '').toLowerCase());
     const limit = parseInt(searchParams.get('limit') || '50', 10);
     const offset = parseInt(searchParams.get('offset') || '0', 10);
 
@@ -35,9 +37,11 @@ export const GET = withTenantContext(async (request) => {
       accountId,
       brand,
       contentId,
+      date,
       startDate,
       endDate,
       search,
+      includeSummary,
       limit,
       offset
     });
@@ -48,7 +52,9 @@ export const GET = withTenantContext(async (request) => {
       total: result.total,
       limit: result.limit,
       offset: result.offset,
-      metrics: result.metrics
+      metrics: result.metrics,
+      publishedTotal: result.publishedTotal,
+      ...(result.summary ? { summary: result.summary } : {})
     });
   } catch (error) {
     console.error('[Publishing Jobs GET Error]:', error);

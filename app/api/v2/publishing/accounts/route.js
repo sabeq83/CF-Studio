@@ -21,8 +21,12 @@ export const GET = withTenantContext(async (request) => {
     const { searchParams } = new URL(request.url);
     const forceSync = searchParams.get('sync') === '1' || searchParams.get('refresh') === 'true';
     const provider = searchParams.get('provider') || 'meta';
+    const includeArchived = ['1', 'true', 'yes'].includes(String(searchParams.get('includeArchived') || searchParams.get('include_archived') || '').toLowerCase());
 
-    let accounts = await listPublishingAccounts(tenantId);
+    let allTenantAccounts = await listPublishingAccounts(tenantId, { includeArchived: true });
+    let accounts = includeArchived
+      ? allTenantAccounts
+      : allTenantAccounts.filter(a => a.status !== 'archived');
 
     if (provider === 'repliz' && forceSync) {
       try {
@@ -53,11 +57,11 @@ export const GET = withTenantContext(async (request) => {
             }
           }
 
-          // Mark disconnected for old Repliz accounts of this tenant that are no longer active in Repliz API
-          const allAccs = await listPublishingAccounts(tenantId);
+          // Mark disconnected for old Repliz accounts of this tenant that are no longer active in Repliz API (skip archived)
+          const allAccs = await listPublishingAccounts(tenantId, { includeArchived: true });
           const existingRepliz = allAccs.filter(a => a.provider === 'repliz');
           for (const old of existingRepliz) {
-            if (!syncedIds.includes(old.id)) {
+            if (!syncedIds.includes(old.id) && old.status !== 'archived') {
               await savePublishingAccount({
                 ...old,
                 tenantId,
@@ -67,7 +71,7 @@ export const GET = withTenantContext(async (request) => {
             }
           }
 
-          accounts = await listPublishingAccounts(tenantId);
+          accounts = await listPublishingAccounts(tenantId, { includeArchived });
         }
       } catch (replizSyncErr) {
         console.warn('[Publishing Accounts] Repliz accounts sync warning:', replizSyncErr.message);
@@ -75,7 +79,7 @@ export const GET = withTenantContext(async (request) => {
     }
 
     // Auto-sync or force-sync connected Facebook pages & Instagram from settings
-    if (provider === 'meta' && (accounts.length === 0 || forceSync)) {
+    if (provider === 'meta' && (allTenantAccounts.length === 0 || forceSync)) {
       try {
         const { getConnectedFacebookPages } = await import('@/lib/facebook-helper');
         const fbResult = await getConnectedFacebookPages();
@@ -110,7 +114,7 @@ export const GET = withTenantContext(async (request) => {
               });
             }
           }
-          accounts = await listPublishingAccounts(tenantId);
+          accounts = await listPublishingAccounts(tenantId, { includeArchived });
         }
       } catch (migrationErr) {
         console.warn('[Publishing Accounts] Auto-sync connected pages warning:', migrationErr.message);

@@ -5,7 +5,14 @@ process.env.DISABLE_AUTO_MIGRATIONS = 'true';
 process.env.DISABLE_STARTUP_DB_CACHES = 'true';
 process.env.ENABLE_BACKGROUND_SERVICES = 'false';
 
-import { listPublishingJobs } from '../lib/publishing-repository.js';
+import {
+  listPublishingJobs,
+  savePublishingAccount,
+  listPublishingAccounts,
+  updatePublishingAccount,
+  getPublishingAccountImpact,
+  deletePublishingAccount
+} from '../lib/publishing-repository.js';
 import { pgQuery, closePgPool } from '../lib/db-pg.js';
 
 after(async () => {
@@ -156,5 +163,157 @@ test('listPublishingJobs: metrics strictly scope to selected brand, platform, an
     await pgQuery('DELETE FROM content_flow_items WHERE tenant_id = $1', [tenantId]).catch(() => {});
     await pgQuery('DELETE FROM publishing_accounts WHERE tenant_id = $1', [tenantId]).catch(() => {});
     await pgQuery('DELETE FROM brand_profiles WHERE tenant_id = $1', [tenantId]).catch(() => {});
+  }
+});
+
+test('listPublishingJobs: date filter uses published_at (WIB) for published and scheduled_at (WIB) for others, plus product search', async () => {
+  const ts = Date.now();
+  const tenantId = `test_date_wib_${ts}`;
+  const accId = `acc_wib_${ts}`;
+  const cfOatId = `cf_oat_${ts}`;
+  const cfCocoaId = `cf_cocoa_${ts}`;
+
+  try {
+    await pgQuery(
+      `INSERT INTO publishing_accounts (id, tenant_id, platform, provider, display_name, status)
+       VALUES ($1, $2, 'tiktok', 'repliz', 'NutriBake TT', 'active')`,
+      [accId, tenantId]
+    );
+
+    await pgQuery(
+      `INSERT INTO content_flow_items (id, tenant_id, source_type, source_campaign_id, source_item_id, account_name, nama_produk, video_id)
+       VALUES
+         ($1, $3, 'multiplier', 'cmp_1', '1', 'nutribake_id', 'Rolled Oat Premium 500g', $1),
+         ($2, $3, 'multiplier', 'cmp_2', '2', 'nutribake_id', 'Cocoa Powder 250g', $2)`,
+      [cfOatId, cfCocoaId, tenantId]
+    );
+
+    // Job 1: scheduled 1 Des 23:50 WIB, published 2 Des 00:05 WIB -> counts on 2026-12-02 Published
+    // Job 2: scheduled 2 Des 10:00 WIB -> counts on 2026-12-02 Scheduled
+    // Job 3: scheduled 2 Des 14:00 WIB -> failed -> counts on 2026-12-02 Failed
+    // Job 4: scheduled 1 Des 12:00 WIB, published 1 Des 12:05 WIB -> counts on 2026-12-01 Published
+    await pgQuery(
+      `INSERT INTO publishing_jobs (
+        id, tenant_id, account_id, content_id, platform, publish_mode, media_type,
+        title_snapshot, caption_snapshot, media_url_snapshot, scheduled_at, published_at, status, created_by, idempotency_key
+      ) VALUES
+        ($1, $5, $6, $7, 'tiktok', 'live', 'video', 'Sarapan Oat', 'Cap 1', 'https://example.com/1.mp4', '2026-12-01T23:50:00+07:00', '2026-12-02T00:05:00+07:00', 'published', 'test', $1),
+        ($2, $5, $6, $8, 'tiktok', 'live', 'video', 'Cokelat Hangat', 'Cap 2', 'https://example.com/2.mp4', '2026-12-02T10:00:00+07:00', NULL, 'processing', 'test', $2),
+        ($3, $5, $6, $8, 'tiktok', 'live', 'video', 'Brownies Kukus', 'Cap 3', 'https://example.com/3.mp4', '2026-12-02T14:00:00+07:00', NULL, 'failed', 'test', $3),
+        ($4, $5, $6, $7, 'tiktok', 'live', 'video', 'Smoothie Oat', 'Cap 4', 'https://example.com/4.mp4', '2026-12-01T12:00:00+07:00', '2026-12-01T12:05:00+07:00', 'published', 'test', $4)`,
+      [`pub_d1_${ts}`, `pub_d2_${ts}`, `pub_d3_${ts}`, `pub_d4_${ts}`, tenantId, accId, cfOatId, cfCocoaId]
+    );
+
+    const dec2 = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-02', includeSummary: true });
+    assert.deepEqual(dec2.metrics, {
+      scheduled: 1,
+      publishedToday: 1,
+      retryWait: 0,
+      needsAction: 1
+    });
+    assert.equal(dec2.total, 3);
+    assert.equal(dec2.publishedTotal, 1);
+    assert.equal(dec2.summary.platforms.tiktok.total, 3);
+    assert.equal(dec2.summary.platforms.tiktok.published, 1);
+    assert.equal(dec2.summary.brands.length, 1);
+    assert.equal(dec2.summary.brands[0].brand, 'nutribake_id');
+    assert.equal(dec2.summary.brands[0].tiktok, 3);
+    assert.equal(dec2.summary.products.length, 2);
+    assert.equal(dec2.summary.products[0].product_name, 'Cocoa Powder 250g');
+    assert.equal(dec2.summary.products[0].scheduled, 1);
+    assert.equal(dec2.summary.products[0].failed, 1);
+
+    const dec1 = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-01' });
+    assert.deepEqual(dec1.metrics, {
+      scheduled: 0,
+      publishedToday: 1,
+      retryWait: 0,
+      needsAction: 0
+    });
+    assert.equal(dec1.total, 1);
+
+    // Search by nama_produk works
+    const searchCocoa = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-02', search: 'Cocoa Powder' });
+    assert.equal(searchCocoa.total, 2);
+    assert.equal(searchCocoa.metrics.scheduled, 1);
+    assert.equal(searchCocoa.metrics.needsAction, 1);
+
+    // status=scheduled_active matches processing/scheduled
+    const activeOnly = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-02', status: 'scheduled_active' });
+    assert.equal(activeOnly.total, 1);
+    assert.equal(activeOnly.items[0].title_snapshot, 'Cokelat Hangat');
+
+    // Without date, publishedTotal returns all published across all dates
+    const allDays = await listPublishingJobs(tenantId, { view: 'all' });
+    assert.equal(allDays.publishedTotal, 2);
+  } finally {
+    await pgQuery('DELETE FROM publishing_jobs WHERE tenant_id = $1', [tenantId]).catch(() => {});
+    await pgQuery('DELETE FROM content_flow_items WHERE tenant_id = $1', [tenantId]).catch(() => {});
+    await pgQuery('DELETE FROM publishing_accounts WHERE tenant_id = $1', [tenantId]).catch(() => {});
+  }
+});
+
+test('publishingAccounts: archive hides from active list, survives sync, impact counts jobs, and delete removes account', async () => {
+  const ts = Date.now();
+  const tenantId = `test_acc_archive_${ts}`;
+  const providerAccId = `rep_acc_${ts}`;
+
+  try {
+    const created = await savePublishingAccount({
+      tenantId,
+      provider: 'repliz',
+      platform: 'tiktok',
+      displayName: 'Akun Uji Arsip',
+      providerAccountId: providerAccId,
+      status: 'active'
+    });
+    assert.equal(created.status, 'active');
+
+    await pgQuery(
+      `INSERT INTO publishing_jobs (
+        id, tenant_id, account_id, content_id, platform, publish_mode, media_type,
+        caption_snapshot, media_url_snapshot, scheduled_at, status, created_by, idempotency_key
+      ) VALUES
+        ($1, $3, $4, 'cnt_1', 'tiktok', 'live', 'video', 'Cap 1', 'https://example.com/1.mp4', NOW() + INTERVAL '2 hour', 'scheduled', 'test', $1),
+        ($2, $3, $4, 'cnt_2', 'tiktok', 'live', 'video', 'Cap 2', 'https://example.com/2.mp4', NOW() - INTERVAL '2 hour', 'published', 'test', $2)`,
+      [`pub_act_${ts}`, `pub_done_${ts}`, tenantId, created.id]
+    );
+
+    // Impact counts 1 active job, 1 published job, 2 total
+    const impact = await getPublishingAccountImpact(tenantId, created.id);
+    assert.equal(impact.activeJobs, 1);
+    assert.equal(impact.publishedJobs, 1);
+    assert.equal(impact.totalJobs, 2);
+
+    // Archive account
+    const archived = await updatePublishingAccount(tenantId, created.id, { status: 'archived' });
+    assert.equal(archived.status, 'archived');
+
+    // Syncing same Repliz account preserves archived status
+    const afterSync = await savePublishingAccount({
+      tenantId,
+      provider: 'repliz',
+      platform: 'tiktok',
+      displayName: 'Akun Uji Arsip',
+      providerAccountId: providerAccId,
+      status: 'active'
+    });
+    assert.equal(afterSync.status, 'archived');
+
+    // Default list excludes archived; includeArchived includes it
+    const activeList = await listPublishingAccounts(tenantId);
+    assert.equal(activeList.length, 0);
+    const fullList = await listPublishingAccounts(tenantId, { includeArchived: true });
+    assert.equal(fullList.length, 1);
+    assert.equal(fullList[0].status, 'archived');
+
+    // Delete removes account
+    const deleted = await deletePublishingAccount(tenantId, created.id);
+    assert.equal(deleted, true);
+    const afterDelete = await listPublishingAccounts(tenantId, { includeArchived: true });
+    assert.equal(afterDelete.length, 0);
+  } finally {
+    await pgQuery('DELETE FROM publishing_jobs WHERE tenant_id = $1', [tenantId]).catch(() => {});
+    await pgQuery('DELETE FROM publishing_accounts WHERE tenant_id = $1', [tenantId]).catch(() => {});
   }
 });

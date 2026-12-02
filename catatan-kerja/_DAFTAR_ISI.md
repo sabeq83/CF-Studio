@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 1 Desember 2026
+Terakhir diperbarui: 3 Desember 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md](usulan/USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md) | Usulan perbaikan UI `/content-flow?view=publishing` (`CF Scheduling`): bar filter Hari (WIB), Brand, Produk, & Pencarian, strip metrik terikat filter (`Terjadwal`, `Published`, `Failed`, `Menunggu Retry`), kolom tabel `Brand & Produk`, mode `Ringkas per Produk`, serta kalender bulanan berbasis WIB |
 | [USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md](usulan/USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md) | Analisa & usulan hotfix `/content-flow?view=publishing`: 4 card metrik (**Terjadwal**, **Published Hari Ini**, **Menunggu Retry**, **Perlu Tindakan**) dan tab `Antrean (N)` tidak berubah saat berganti brand karena `metricsQuery` di `lib/publishing-repository.js` mengabaikan filter, pencocokan token brand/JOIN `brand_profile_id`, timezone WIB, serta sinkronisasi dua arah dropdown vs tab brand atas |
 | [USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md](usulan/USULAN_PERBAIKAN_CF_PERFORMANCE_TENANT_JADWAL_UI.md) | Audit & usulan perbaikan CF Performance (`/performance`): scoping pengambilan data per tenant/brand/RBAC, penjadwalan pagi hari (`00:30–01:30 WIB`) anti-lonjakan multi-tenant, dan redesain UI statistik per post, per platform, & per brand |
 | [USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md](usulan/USULAN_HALAMAN_STATISTIK_PRODUKSI_DAN_FIX_TZ_WIB.md) | Usulan Halaman Statistik Produksi (`/production-stats`) lintas engine & brand, serta analisis akar masalah + perbaikan timezone tanggal GMT+0 ke WIB (`GMT+7`) di Pillar & Multiplier (`pg` OID `1114` + `lib/date-wib.js`) |
@@ -212,6 +213,7 @@ Terakhir diperbarui: 1 Desember 2026
 |---|---|
 | [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
+| [cf_scheduling_dan_arsip_akun_arsip_20261203.md](rencana/cf_scheduling_dan_arsip_akun_arsip_20261203.md) | Arsip Implementation Plan: Perbaikan UI & Filter CF Scheduling gaya CF Publishing serta Arsip/Hapus Akun Sosial Media (`fitur/cf-scheduling-filter-ui`, dirilis v2.78.0, 3 Des 2026) |
 | [multiplier_dapur_hangat_arsip_20261202.md](rencana/multiplier_dapur_hangat_arsip_20261202.md) | Arsip Implementation Plan: Gaya Dapur Hangat untuk Multiplier (`multiplier_campaign`, `multiplier_warm_home_asmr_omni4`, dan kompatibilitas VO + ASMR, dirilis v2.77.0, 2 Des 2026) |
 | [gaya_resep_dapur_hangat_arsip_20261201.md](rencana/gaya_resep_dapur_hangat_arsip_20261201.md) | Arsip Implementation Plan: Gaya Video Resep "Dapur Hangat — Dekat & Runut (ASMR)" (`fitur/gaya-resep-dapur-hangat`, dirilis v2.76.0, 1 Des 2026) |
 | [opc_generation_validation_arsip_20261201.md](rencana/opc_generation_validation_arsip_20261201.md) | Arsip Implementation Plan: Gerbang Validasi Output Generate (`VO`, `T2I`, `I2V`, `T2V`, `Caption`) & Smart Resume (`fitur/opc-generation-validation-smart-resume`, dirilis v2.75.0, 1 Des 2026) |

@@ -1,6 +1,91 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import styles from './PublishingScheduler.module.css';
+
+const SearchIcon = ({ className }) => (
+  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="11" cy="11" r="8" strokeWidth="2" />
+    <path strokeLinecap="round" strokeWidth="2" d="M21 21l-4.35-4.35" />
+  </svg>
+);
+
+const getWibDateStr = (isoOrDate) => {
+  if (!isoOrDate) return '';
+  const dt = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(dt.getTime())) return '';
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(dt);
+};
+
+const getWibDateOffset = (daysDelta = 0) => {
+  const todayWib = getWibDateStr(new Date());
+  if (!daysDelta) return todayWib;
+  const base = new Date(`${todayWib}T12:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + daysDelta);
+  return base.toISOString().slice(0, 10);
+};
+
+const getWibTimeStr = (isoString) => {
+  if (!isoString) return '-';
+  const dt = new Date(isoString);
+  if (Number.isNaN(dt.getTime())) return '-';
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta'
+  }).format(dt);
+};
+
+const formatIndoDateLabel = (dateStr) => {
+  if (!dateStr) return 'Semua Hari';
+  const dt = new Date(`${dateStr}T00:00:00+07:00`);
+  if (Number.isNaN(dt.getTime())) return dateStr;
+  return dt.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta'
+  });
+};
+
+const formatShortWibDate = (isoOrDateStr) => {
+  if (!isoOrDateStr) return '';
+  const dt = /^\d{4}-\d{2}-\d{2}$/.test(String(isoOrDateStr))
+    ? new Date(`${isoOrDateStr}T00:00:00+07:00`)
+    : new Date(isoOrDateStr);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Jakarta'
+  });
+};
+
+const PLATFORM_LABELS = {
+  tiktok: 'TikTok',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  youtube: 'YouTube',
+  threads: 'Threads',
+  linkedin: 'LinkedIn'
+};
+
+const PLATFORMS = [
+  { key: 'tiktok', label: 'TikTok', color: 'var(--action-primary)' },
+  { key: 'facebook', label: 'Facebook', color: 'var(--platform-facebook)' },
+  { key: 'instagram', label: 'Instagram', color: 'var(--status-rose)' },
+  { key: 'youtube', label: 'YouTube', color: 'var(--platform-youtube)' },
+  { key: 'threads', label: 'Threads', color: 'var(--text-secondary)' },
+  { key: 'linkedin', label: 'LinkedIn', color: 'var(--status-info)' }
+];
+
+const FilterIcon = ({ style }) => (
+  <svg style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+  </svg>
+);
 
 const ClockIcon = ({ style }) => (
   <svg style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -76,11 +161,15 @@ export default function PublishingScheduler({
   controlledContentRunIds = null,
   controlledProgramId = null
 }) {
-  const [activeTab, setActiveTab] = useState('queue'); // 'queue', 'calendar', 'history'
+  const [activeTab, setActiveTab] = useState('list'); // 'list', 'calendar'
   const [jobs, setJobs] = useState([]);
-  const [metrics, setMetrics] = useState({ scheduled: 0, publishedToday: 0, retryWait: 0, needsAction: 0 });
+  const [metrics, setMetrics] = useState({ scheduled: 0, publishedToday: 0, retryWait: 0, needsAction: 0, publishedTotal: 0 });
+  const [summary, setSummary] = useState({ platforms: {}, brands: [], products: [] });
+  const [productTableSearch, setProductTableSearch] = useState('');
+  const listSectionRef = useRef(null);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [selectedJobId, setSelectedJobId] = useState(null);
   const [selectedJobDetail, setSelectedJobDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -88,11 +177,21 @@ export default function PublishingScheduler({
   const [clearingFailed, setClearingFailed] = useState(false);
 
   // Filters
+  const [datePreset, setDatePreset] = useState('today'); // 'today' | 'tomorrow' | 'yesterday' | 'all' | 'custom'
+  const [selectedDate, setSelectedDate] = useState(() => getWibDateOffset(0));
   const [filterBrandProfile, setFilterBrandProfile] = useState(controlledBrandProfileId || 'all');
   const [filterPlatform, setFilterPlatform] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [availableBrands, setAvailableBrands] = useState([]);
+
+  const resolvedDateStr = useMemo(() => {
+    if (datePreset === 'today') return getWibDateOffset(0);
+    if (datePreset === 'tomorrow') return getWibDateOffset(1);
+    if (datePreset === 'yesterday') return getWibDateOffset(-1);
+    if (datePreset === 'custom') return selectedDate || getWibDateOffset(0);
+    return null;
+  }, [datePreset, selectedDate]);
 
   useEffect(() => {
     if (controlledBrandProfileId) {
@@ -273,6 +372,10 @@ export default function PublishingScheduler({
   const [checkingAllHealth, setCheckingAllHealth] = useState(false);
   const [accountHealthMap, setAccountHealthMap] = useState({});
   const [showAccountsModal, setShowAccountsModal] = useState(false);
+  const [allModalAccounts, setAllModalAccounts] = useState([]);
+  const [showArchivedAccounts, setShowArchivedAccounts] = useState(false);
+  const [archivingAccountId, setArchivingAccountId] = useState(null);
+  const [deleteAccountConfirm, setDeleteAccountConfirm] = useState(null);
   const [accountFilterPlatform, setAccountFilterPlatform] = useState('all');
   const [accountSearchQuery, setAccountSearchQuery] = useState('');
   const [confirmedReconnect, setConfirmedReconnect] = useState(false);
@@ -385,11 +488,21 @@ export default function PublishingScheduler({
   const fetchAccounts = useCallback(async (isManualSync = false) => {
     if (isManualSync) setSyncingAccounts(true);
     try {
+      const dedupeAccounts = (list) => {
+        const seenKeys = new Set();
+        return list.filter(acc => {
+          const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+      };
+
       if (isManualSync) {
         // Sync Meta and Repliz accounts in parallel
         const [resMeta, resRepliz] = await Promise.all([
-          fetch('/api/v2/publishing/accounts?sync=1&provider=meta').then(r => r.json().catch(() => ({ success: false }))),
-          fetch('/api/v2/publishing/accounts?sync=1&provider=repliz').then(r => r.json().catch(() => ({ success: false })))
+          fetch('/api/v2/publishing/accounts?sync=1&provider=meta&includeArchived=1').then(r => r.json().catch(() => ({ success: false }))),
+          fetch('/api/v2/publishing/accounts?sync=1&provider=repliz&includeArchived=1').then(r => r.json().catch(() => ({ success: false })))
         ]);
 
         const mergedData = [
@@ -397,28 +510,18 @@ export default function PublishingScheduler({
           ...(Array.isArray(resRepliz?.data) ? resRepliz.data : [])
         ];
 
-        const seenKeys = new Set();
-        const unique = mergedData.filter(acc => {
-          const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
-          if (seenKeys.has(key)) return false;
-          seenKeys.add(key);
-          return true;
-        });
-
-        setAccounts(unique);
-        showToast(`Berhasil menyinkronkan ${unique.length} akun Meta & Repliz! 🟢`);
+        const unique = dedupeAccounts(mergedData);
+        const activeOnly = unique.filter(a => a.status !== 'archived');
+        setAllModalAccounts(unique);
+        setAccounts(activeOnly);
+        showToast(`Berhasil menyinkronkan ${activeOnly.length} akun aktif Meta & Repliz.`);
       } else {
-        const res = await fetch('/api/v2/publishing/accounts');
+        const res = await fetch('/api/v2/publishing/accounts?includeArchived=1');
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          const seenKeys = new Set();
-          const unique = json.data.filter(acc => {
-            const key = `${acc.platform}_${acc.facebook_page_id || ''}_${acc.instagram_user_id || ''}_${acc.provider || ''}_${acc.provider_account_id || ''}`;
-            if (seenKeys.has(key)) return false;
-            seenKeys.add(key);
-            return true;
-          });
-          setAccounts(unique);
+          const unique = dedupeAccounts(json.data);
+          setAllModalAccounts(unique);
+          setAccounts(unique.filter(a => a.status !== 'archived'));
         }
       }
     } catch (err) {
@@ -428,6 +531,82 @@ export default function PublishingScheduler({
       if (isManualSync) setSyncingAccounts(false);
     }
   }, []);
+
+  const handleArchiveOrRestoreAccount = async (acc, nextStatus) => {
+    setArchivingAccountId(acc.id);
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${acc.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui status akun.');
+      }
+      await fetchAccounts(false);
+      showToast(
+        nextStatus === 'archived'
+          ? `Akun ${acc.display_name} diarsipkan. Riwayat posting & metrik tetap aman.`
+          : `Akun ${acc.display_name} dipulihkan ke daftar akun aktif.`
+      );
+    } catch (err) {
+      showToast(`Gagal mengubah status akun: ${err.message}`);
+    } finally {
+      setArchivingAccountId(null);
+    }
+  };
+
+  const handleOpenDeleteAccountDialog = async (acc) => {
+    setDeleteAccountConfirm({
+      account: acc,
+      impact: null,
+      loadingImpact: true,
+      deleting: false,
+      error: null
+    });
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${acc.id}?impact=1`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memeriksa data akun.');
+      }
+      setDeleteAccountConfirm(prev => prev && prev.account.id === acc.id
+        ? { ...prev, impact: json.impact || { activeJobs: 0, publishedJobs: 0, totalJobs: 0, metricRows: 0 }, loadingImpact: false }
+        : prev
+      );
+    } catch (err) {
+      setDeleteAccountConfirm(prev => prev && prev.account.id === acc.id
+        ? { ...prev, loadingImpact: false, error: err.message }
+        : prev
+      );
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!deleteAccountConfirm?.account) return;
+    const targetAcc = deleteAccountConfirm.account;
+    setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: true, error: null } : prev);
+    try {
+      const res = await fetch(`/api/v2/publishing/accounts/${targetAcc.id}`, {
+        method: 'DELETE'
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        if (json.impact) {
+          setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: false, impact: json.impact, error: json.error } : prev);
+          return;
+        }
+        throw new Error(json.error || 'Gagal menghapus akun.');
+      }
+      setDeleteAccountConfirm(null);
+      await fetchAccounts(false);
+      fetchJobs();
+      showToast(`Akun ${targetAcc.display_name} berhasil dihapus permanen.`);
+    } catch (err) {
+      setDeleteAccountConfirm(prev => prev ? { ...prev, deleting: false, error: err.message } : prev);
+    }
+  };
 
   // Debounced Video Search in Content Flow
   const handleSearchVideos = (query, brandOverride = null) => {
@@ -542,11 +721,26 @@ export default function PublishingScheduler({
   // 2. Fetch Jobs and Metrics
   const fetchJobs = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const params = new URLSearchParams();
-      if (activeTab === 'queue') params.set('view', 'queue');
-      else if (activeTab === 'history') params.set('view', 'history');
-      else params.set('view', 'all');
+      params.set('view', 'all');
+
+      if (activeTab === 'calendar') {
+        const year = calendarDate.getFullYear();
+        const month = calendarDate.getMonth();
+        const monthStart = new Date(Date.UTC(year, month, 1));
+        monthStart.setUTCDate(monthStart.getUTCDate() - 7);
+        const monthEnd = new Date(Date.UTC(year, month + 1, 0));
+        monthEnd.setUTCDate(monthEnd.getUTCDate() + 7);
+        params.set('startDate', monthStart.toISOString());
+        params.set('endDate', monthEnd.toISOString());
+        params.set('limit', '500');
+      } else {
+        if (resolvedDateStr) params.set('date', resolvedDateStr);
+        params.set('limit', '200');
+        params.set('includeSummary', '1');
+      }
 
       if (filterBrandProfile !== 'all') params.set('brand', filterBrandProfile);
       if (filterPlatform !== 'all') params.set('platform', filterPlatform);
@@ -555,17 +749,30 @@ export default function PublishingScheduler({
 
       const res = await fetch(`/api/v2/publishing/jobs?${params.toString()}`);
       const json = await res.json();
-      if (json.success) {
-        setJobs(json.data || []);
-        if (json.metrics) setMetrics(json.metrics);
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memuat jadwal publikasi.');
+      }
+      setJobs(json.data || []);
+      if (json.metrics) {
+        setMetrics({
+          ...json.metrics,
+          publishedTotal: typeof json.publishedTotal === 'number' ? json.publishedTotal : (json.metrics.publishedToday || 0)
+        });
+      }
+      if (json.summary) {
+        setSummary({
+          platforms: json.summary.platforms || {},
+          brands: Array.isArray(json.summary.brands) ? json.summary.brands : [],
+          products: Array.isArray(json.summary.products) ? json.summary.products : []
+        });
       }
     } catch (err) {
       console.error('Error fetching publishing jobs:', err);
-      showToast('Gagal memuat jadwal publikasi ❌');
+      setFetchError(err.message || 'Gagal menghubungi server jadwal publikasi.');
     } finally {
       setLoading(false);
     }
-  }, [activeTab, filterBrandProfile, filterPlatform, filterStatus, searchTerm]);
+  }, [activeTab, calendarDate, resolvedDateStr, filterBrandProfile, filterPlatform, filterStatus, searchTerm]);
 
   // 3. Fetch Control Status (Global Pause)
   const fetchControl = useCallback(async () => {
@@ -579,6 +786,27 @@ export default function PublishingScheduler({
       console.error('Error fetching control:', err);
     }
   }, []);
+
+  // Close drawer / modals on Escape
+  useEffect(() => {
+    if (!selectedJobId && !showDayDetailModal && !showAccountsModal && !deleteAccountConfirm) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (deleteAccountConfirm && !deleteAccountConfirm.deleting) {
+          setDeleteAccountConfirm(null);
+        } else if (showAccountsModal) {
+          setShowAccountsModal(false);
+        } else if (selectedJobId) {
+          setSelectedJobId(null);
+          setSelectedJobDetail(null);
+        } else if (showDayDetailModal) {
+          setShowDayDetailModal(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedJobId, showDayDetailModal, showAccountsModal, deleteAccountConfirm]);
 
   // 4. Fetch Selected Job Detail
   useEffect(() => {
@@ -1090,20 +1318,29 @@ export default function PublishingScheduler({
     }
   };
 
-  // Monthly Calendar generator
+  // Monthly Calendar generator (WIB timezone, consistent with published_at vs scheduled_at)
   const calendarMonthData = useMemo(() => {
     const year = calendarDate.getFullYear();
     const month = calendarDate.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getWibDateOffset(0);
+
+    const jobsByWibDate = new Map();
+    for (const j of jobs) {
+      const dateKey = j.status === 'published'
+        ? getWibDateStr(j.published_at || j.verified_at || j.updated_at || j.scheduled_at)
+        : getWibDateStr(j.scheduled_at);
+      if (!dateKey) continue;
+      if (!jobsByWibDate.has(dateKey)) jobsByWibDate.set(dateKey, []);
+      jobsByWibDate.get(dateKey).push(j);
+    }
 
     // 0 = Senin, 6 = Minggu
     let startDayOfWeek = firstDay.getDay() - 1;
     if (startDayOfWeek === -1) startDayOfWeek = 6;
 
     const days = [];
-    // Hari padding dari bulan sebelumnya
     const prevMonthLastDay = new Date(year, month, 0).getDate();
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
       const dateNum = prevMonthLastDay - i;
@@ -1114,11 +1351,10 @@ export default function PublishingScheduler({
         dateStr,
         isCurrentMonth: false,
         isToday: dateStr === todayStr,
-        jobs: jobs.filter(j => (j.scheduled_at || '').slice(0, 10) === dateStr)
+        jobs: jobsByWibDate.get(dateStr) || []
       });
     }
 
-    // Hari dalam bulan berjalan
     for (let d = 1; d <= lastDay.getDate(); d++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       days.push({
@@ -1126,11 +1362,10 @@ export default function PublishingScheduler({
         dateStr,
         isCurrentMonth: true,
         isToday: dateStr === todayStr,
-        jobs: jobs.filter(j => (j.scheduled_at || '').slice(0, 10) === dateStr)
+        jobs: jobsByWibDate.get(dateStr) || []
       });
     }
 
-    // Hari padding bulan berikutnya agar mengisi tepat 7 kolom penuh
     const remaining = (7 - (days.length % 7)) % 7;
     for (let t = 1; t <= remaining; t++) {
       const nextDate = new Date(year, month + 1, t);
@@ -1140,12 +1375,55 @@ export default function PublishingScheduler({
         dateStr,
         isCurrentMonth: false,
         isToday: dateStr === todayStr,
-        jobs: jobs.filter(j => (j.scheduled_at || '').slice(0, 10) === dateStr)
+        jobs: jobsByWibDate.get(dateStr) || []
       });
     }
 
     return days;
   }, [calendarDate, jobs]);
+
+  const handleJumpToDate = (dateStr) => {
+    if (!dateStr) return;
+    const todayStr = getWibDateOffset(0);
+    const tomorrowStr = getWibDateOffset(1);
+    const yesterdayStr = getWibDateOffset(-1);
+    setSelectedDate(dateStr);
+    if (dateStr === todayStr) setDatePreset('today');
+    else if (dateStr === tomorrowStr) setDatePreset('tomorrow');
+    else if (dateStr === yesterdayStr) setDatePreset('yesterday');
+    else setDatePreset('custom');
+    setActiveTab('list');
+  };
+
+  const handleResetFilters = () => {
+    setDatePreset('today');
+    setSelectedDate(getWibDateOffset(0));
+    handleBrandSelectChange('all');
+    setFilterPlatform('all');
+    setFilterStatus('all');
+    setSearchTerm('');
+    setProductTableSearch('');
+  };
+
+  const handleToggleMetricStatus = (targetStatus) => {
+    setFilterStatus(prev => (prev === targetStatus ? 'all' : targetStatus));
+    setActiveTab('list');
+  };
+
+  const processedSummaryProducts = useMemo(() => {
+    const list = Array.isArray(summary.products) ? summary.products : [];
+    const q = productTableSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(p =>
+      (p.product_name && p.product_name.toLowerCase().includes(q)) ||
+      (p.brand && p.brand.toLowerCase().includes(q))
+    );
+  }, [summary.products, productTableSearch]);
+
+  const renderPillCount = (val, toneClass) => {
+    if (!val) return <span className={styles.pillZero}>0</span>;
+    return <span className={`${styles.pillNum} ${toneClass}`}>{val}</span>;
+  };
 
   // Calendar Month Navigation
   const handlePrevMonth = () => {
@@ -1221,448 +1499,798 @@ export default function PublishingScheduler({
       )}
 
       {!modalOnly && (
-        <>
+        <div className={styles.root}>
           {/* Top Headline & Actions */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+          <div className={styles.headerRow}>
             <div>
-              <h2 style={{ fontSize: 22, fontWeight: 850, margin: '0 0 4px', color: 'var(--text-primary)', letterSpacing: '-0.5px' }}>
-                Publishing Scheduler
-              </h2>
-              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13 }}>
-                Jadwalkan dan pantau publikasi multi-platform (TikTok, Meta, YouTube, Threads, LinkedIn) secara aman dan terpantau.
+              <h2 className={styles.headerTitle}>Antrean &amp; Jadwal Publikasi</h2>
+              <p className={styles.headerSubtitle}>
+                Pantau jadwal tayang, status published aktual, dan antrean gagal per hari (WIB) serta brand.
               </p>
             </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          {onBackToLibrary && (
-            <button
-              onClick={onBackToLibrary}
-              style={{
-                padding: '9px 15px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
-                borderRadius: 8, color: 'var(--text-secondary)', fontSize: 12, fontWeight: 750, cursor: 'pointer'
-              }}
-            >
-              ← Kembali ke Library
-            </button>
-          )}
-          <button
-            onClick={handleTogglePause}
-            disabled={togglingPause}
-            style={{
-              padding: '9px 15px',
-              background: isPaused ? 'var(--status-danger-soft)' : 'var(--surface)',
-              border: `1px solid ${isPaused ? 'var(--status-danger)' : 'var(--border-strong)'}`,
-              borderRadius: 8,
-              color: isPaused ? 'var(--status-danger)' : 'var(--text-secondary)',
-              fontSize: 12,
-              fontWeight: 750,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6
-            }}
-          >
-            <span>{isPaused ? '▶ Lanjutkan Worker' : '⏸️ Pause Worker'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAccountsModal(true)}
-            style={{
-              padding: '9px 15px',
-              background: 'var(--surface)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: 8,
-              color: 'var(--text-primary)',
-              fontSize: 12,
-              fontWeight: 750,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              transition: 'all 0.15s ease'
-            }}
-            title="Kelola koneksi akun sosial media dan periksa kesehatan sesi"
-          >
-            <span>🔗 Status & Koneksi Akun</span>
-            <span style={{
-              background: accounts.length > 0 ? 'rgba(34, 197, 94, 0.15)' : 'var(--surface-interactive)',
-              color: accounts.length > 0 ? '#4ade80' : 'var(--text-muted)',
-              border: `1px solid ${accounts.length > 0 ? 'rgba(34, 197, 94, 0.3)' : 'transparent'}`,
-              fontSize: 10,
-              padding: '1px 6px',
-              borderRadius: 10,
-              fontWeight: 800
-            }}>
-              {accounts.length}
-            </span>
-          </button>
-          <button
-            onClick={handleOpenScheduleModal}
-            style={{
-              padding: '9px 18px', background: 'linear-gradient(135deg, var(--status-neutral) 0%, var(--status-neutral) 100%)',
-              border: '1px solid var(--status-neutral)', borderRadius: 8, color: 'var(--text-primary)', fontSize: 12, fontWeight: 800,
-              cursor: 'pointer', boxShadow: '0 4px 14px rgba(168, 85, 247, 0.35)', display: 'flex', alignItems: 'center', gap: 6
-            }}
-          >
-            <span>＋ Jadwalkan Konten</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 4 Card Metrics */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 20 }}>
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-interactive)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px' }}>Terjadwal</div>
-          <div style={{ fontSize: 24, fontWeight: 850, color: 'var(--link)', marginTop: 4 }}>{metrics.scheduled}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Antrean aktif</div>
-        </div>
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-interactive)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px' }}>Published Hari Ini</div>
-          <div style={{ fontSize: 24, fontWeight: 850, color: 'var(--status-success)', marginTop: 4 }}>{metrics.publishedToday}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Semua platform</div>
-        </div>
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-interactive)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px' }}>Menunggu Retry</div>
-          <div style={{ fontSize: 24, fontWeight: 850, color: 'var(--status-warning)', marginTop: 4 }}>{metrics.retryWait}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Percobaan otomatis</div>
-        </div>
-        <div
-          onClick={() => setFilterStatus(filterStatus === 'failed' ? 'all' : 'failed')}
-          style={{
-            background: 'var(--surface)',
-            border: filterStatus === 'failed' ? '1px solid var(--status-danger)' : '1px solid var(--surface-interactive)',
-            borderRadius: 12, padding: 14, cursor: 'pointer'
-          }}
-          title="Klik untuk memfilter daftar jadwal yang perlu tindakan / gagal"
-        >
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px' }}>Perlu Tindakan</div>
-          <div style={{ fontSize: 24, fontWeight: 850, color: metrics.needsAction > 0 ? 'var(--status-danger)' : 'var(--text-muted)', marginTop: 4 }}>{metrics.needsAction}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Failed / Needs review</div>
-        </div>
-      </div>
-
-      {/* Navigation Tabs & Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', marginBottom: 16, flexWrap: 'wrap', gap: 6 }}>
-        <button
-          onClick={() => setActiveTab('queue')}
-          style={{
-            background: 'transparent', border: 'none',
-            borderBottom: activeTab === 'queue' ? '2px solid var(--status-neutral)' : '2px solid transparent',
-            color: activeTab === 'queue' ? 'var(--status-neutral)' : 'var(--text-muted)',
-            padding: '10px 16px', fontSize: 13, fontWeight: 800, cursor: 'pointer'
-          }}
-        >
-          Antrean ({metrics.scheduled + metrics.retryWait})
-        </button>
-        <button
-          onClick={() => setActiveTab('calendar')}
-          style={{
-            background: 'transparent', border: 'none',
-            borderBottom: activeTab === 'calendar' ? '2px solid var(--status-neutral)' : '2px solid transparent',
-            color: activeTab === 'calendar' ? 'var(--status-neutral)' : 'var(--text-muted)',
-            padding: '10px 16px', fontSize: 13, fontWeight: 800, cursor: 'pointer'
-          }}
-        >
-          Kalender
-        </button>
-        <button
-          onClick={() => setActiveTab('history')}
-          style={{
-            background: 'transparent', border: 'none',
-            borderBottom: activeTab === 'history' ? '2px solid var(--status-neutral)' : '2px solid transparent',
-            color: activeTab === 'history' ? 'var(--status-neutral)' : 'var(--text-muted)',
-            padding: '10px 16px', fontSize: 13, fontWeight: 800, cursor: 'pointer'
-          }}
-        >
-          Riwayat Publikasi
-        </button>
-
-        {/* Filters */}
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select
-            value={selectedBrandOptionValue}
-            onChange={(e) => handleBrandSelectChange(e.target.value)}
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 7, fontSize: 12 }}
-            title="Filter berdasarkan Brand Profile"
-          >
-            <option value="all">Semua Brand Profile</option>
-            {allBrandOptions.map(b => (
-              <option key={b.brand_name} value={b.brand_name}>@{b.brand_name}</option>
-            ))}
-          </select>
-
-          <select
-            value={filterPlatform}
-            onChange={(e) => setFilterPlatform(e.target.value)}
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 7, fontSize: 12 }}
-          >
-            <option value="all">Semua Platform</option>
-            <option value="facebook">Facebook Page</option>
-            <option value="instagram">Instagram</option>
-            <option value="threads">Threads</option>
-            <option value="tiktok">TikTok</option>
-            <option value="linkedin">LinkedIn</option>
-            <option value="youtube">YouTube</option>
-          </select>
-
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 7, fontSize: 12 }}
-          >
-            <option value="all">Semua Status</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="processing">Processing</option>
-            <option value="retry_wait">Retry Wait</option>
-            <option value="published">Published</option>
-            <option value="draft_created">Draft Created</option>
-            <option value="failed">Failed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-
-          <button
-            onClick={fetchJobs}
-            style={{ background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 7, cursor: 'pointer' }}
-            title="Refresh antrean"
-          >
-            <RefreshCwIcon style={{ width: 14, height: 14 }} />
-          </button>
-        </div>
-      </div>
-
-      {/* Disconnected Accounts Global Alert Banner */}
-      {accounts.some(a => a.status === 'disconnected') && (
-        <div style={{
-          background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)',
-          borderRadius: 10, padding: '10px 16px', marginBottom: 14,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#fca5a5', fontSize: 12 }}>
-            <span style={{ fontSize: '1.2rem' }}>⚠️</span>
-            <span>
-              <strong>Perhatian:</strong> Ditemukan akun media sosial yang terputus (disconnected). Jadwal untuk akun tersebut mungkin tertunda hingga akun terhubung kembali di Repliz.
-            </span>
+            <div className={styles.headerActions}>
+              {onBackToLibrary && (
+                <button type="button" onClick={onBackToLibrary} className={styles.btn}>
+                  Kembali ke Library
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                disabled={togglingPause}
+                aria-pressed={isPaused}
+                className={`${styles.btn} ${isPaused ? styles.btnDangerSoft : ''}`}
+              >
+                <span>{isPaused ? 'Lanjutkan Worker' : 'Pause Worker'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAccountsModal(true)}
+                className={styles.btn}
+                title="Kelola koneksi akun sosial media dan periksa kesehatan sesi"
+              >
+                <span>Status Akun</span>
+                <span className={`${styles.accountCountBadge} ${accounts.length === 0 ? styles.accountCountEmpty : ''}`}>
+                  {accounts.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenScheduleModal}
+                className={`${styles.btn} ${styles.btnPrimary}`}
+              >
+                <span>+ Jadwalkan Konten</span>
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAccountsModal(true)}
-            style={{
-              padding: '6px 14px', background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#fca5a5', borderRadius: 7, fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'
-            }}
-          >
-            Buka Hub Akun ↗️
-          </button>
-        </div>
-      )}
 
-      {/* Tab 1: Queue & History Layout (Full-Width 1-Column Table + Slide-Over Drawer) */}
-      {(activeTab === 'queue' || activeTab === 'history') && (
-        <div style={{ width: '100%' }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 12, overflow: 'hidden', width: '100%' }}>
-            <div style={{ height: 48, borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', color: 'var(--text-primary)', fontSize: 13, fontWeight: 800 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span>{activeTab === 'queue' ? 'Daftar Antrean Terjadwal' : 'Riwayat Hasil Publikasi'}</span>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 500, fontSize: 12 }}>({jobs.length} item)</span>
+          {/* Filter Card (Gaya ContentFlowAnalytics) */}
+          <section className={styles.filterCard} aria-label="Filter Jadwal Publikasi">
+            <div className={styles.filterTopRow}>
+              <h2 className={styles.filterTitle}>
+                <FilterIcon style={{ width: 16, height: 16, color: 'var(--action-primary)' }} />
+                <span>Filter CF Scheduling</span>
+                <span className={styles.sectionSub}>
+                  {[
+                    resolvedDateStr ? `${formatIndoDateLabel(resolvedDateStr)} (WIB)` : 'Semua Hari (WIB)',
+                    selectedBrandOptionValue === 'all' ? 'Semua Brand' : `@${selectedBrandOptionValue}`,
+                    filterPlatform !== 'all' ? (PLATFORM_LABELS[filterPlatform] || filterPlatform) : null
+                  ].filter(Boolean).join(' · ')}
+                </span>
+              </h2>
+              <div className={styles.filterActions}>
+                <button type="button" onClick={handleResetFilters} className={styles.btn}>
+                  Reset Filter
+                </button>
+                <button type="button" onClick={fetchJobs} className={`${styles.btn} ${styles.btnPrimary}`} disabled={loading}>
+                  Muat Ulang
+                </button>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            </div>
+
+            <div className={styles.filterGrid}>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="pub-filter-time">Waktu (WIB)</label>
+                <select
+                  id="pub-filter-time"
+                  className={styles.fieldControl}
+                  value={datePreset}
+                  onChange={(e) => {
+                    const nextPreset = e.target.value;
+                    setDatePreset(nextPreset);
+                    if (nextPreset === 'today') setSelectedDate(getWibDateOffset(0));
+                    else if (nextPreset === 'tomorrow') setSelectedDate(getWibDateOffset(1));
+                    else if (nextPreset === 'yesterday') setSelectedDate(getWibDateOffset(-1));
+                    else if (nextPreset === 'custom' && !selectedDate) setSelectedDate(getWibDateOffset(0));
+                  }}
+                >
+                  <option value="today">Hari Ini</option>
+                  <option value="tomorrow">Besok</option>
+                  <option value="yesterday">Kemarin</option>
+                  <option value="all">Semua Hari</option>
+                  <option value="custom">Pilih Tanggal (Kalender)</option>
+                </select>
+              </div>
+
+              {datePreset === 'custom' && (
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="pub-filter-date">Tanggal (WIB)</label>
+                  <input
+                    id="pub-filter-date"
+                    type="date"
+                    className={styles.fieldControl}
+                    value={selectedDate || getWibDateOffset(0)}
+                    onChange={(e) => {
+                      if (e.target.value) setSelectedDate(e.target.value);
+                    }}
+                  />
+                </div>
+              )}
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="pub-filter-brand">Brand</label>
+                <select
+                  id="pub-filter-brand"
+                  className={styles.fieldControl}
+                  value={selectedBrandOptionValue}
+                  onChange={(e) => handleBrandSelectChange(e.target.value)}
+                  title="Filter berdasarkan Brand Profile"
+                >
+                  <option value="all">Semua Brand</option>
+                  {allBrandOptions.map(b => (
+                    <option key={b.brand_name} value={b.brand_name}>@{b.brand_name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="pub-filter-platform">Platform</label>
+                <select
+                  id="pub-filter-platform"
+                  className={styles.fieldControl}
+                  value={filterPlatform}
+                  onChange={(e) => setFilterPlatform(e.target.value)}
+                >
+                  <option value="all">Semua Platform (6 Kanal)</option>
+                  {PLATFORMS.map(pl => (
+                    <option key={pl.key} value={pl.key}>{pl.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="pub-filter-status">Status</label>
+                <select
+                  id="pub-filter-status"
+                  className={styles.fieldControl}
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="scheduled_active">Terjadwal (Aktif)</option>
+                  <option value="published">Published</option>
+                  <option value="failed">Failed / Needs Review</option>
+                  <option value="retry_wait">Menunggu Retry</option>
+                  <option value="draft_created">Draft Created</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="pub-filter-search">Cari Konten / Produk / Akun</label>
+                <div className={styles.searchWrap}>
+                  <SearchIcon className={styles.searchIcon} />
+                  <input
+                    id="pub-filter-search"
+                    type="search"
+                    className={`${styles.fieldControl} ${styles.searchInput}`}
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Judul, ID, produk, akun..."
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Disconnected Accounts Global Alert Banner */}
+          {accounts.some(a => a.status === 'disconnected') && (
+            <div className={styles.alertBanner}>
+              <span>
+                <strong>Perhatian:</strong> Ditemukan akun media sosial yang terputus (disconnected). Jadwal untuk akun tersebut dapat tertunda hingga akun terhubung ulang.
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAccountsModal(true)}
+                className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
+              >
+                Buka Status Akun
+              </button>
+            </div>
+          )}
+
+          {/* 4 Hero KPI Cards (Terjadwal, Published, Failed, Menunggu Retry) */}
+          <section className={styles.heroStats} aria-label="Ringkasan Status Penjadwalan">
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'scheduled_active' ? styles.metricBtnActiveInfo : ''}`}
+              aria-pressed={filterStatus === 'scheduled_active'}
+              onClick={() => handleToggleMetricStatus('scheduled_active')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Terjadwal</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-info)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-info)' }}>
+                {loading ? '...' : metrics.scheduled}
+              </div>
+              <div className={styles.metricSub}>
+                {resolvedDateStr ? `Jadwal pada ${formatShortWibDate(resolvedDateStr)}` : 'Antrean aktif semua hari'}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'published' ? styles.metricBtnActiveSuccess : ''}`}
+              aria-pressed={filterStatus === 'published'}
+              onClick={() => handleToggleMetricStatus('published')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Published</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-success)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-success)' }}>
+                {loading ? '...' : (datePreset === 'all' ? (metrics.publishedTotal ?? metrics.publishedToday) : metrics.publishedToday)}
+              </div>
+              <div className={styles.metricSub}>
+                {resolvedDateStr ? `Terbit aktual pada ${formatShortWibDate(resolvedDateStr)}` : 'Total berhasil tayang'}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'failed' ? styles.metricBtnActiveDanger : ''}`}
+              aria-pressed={filterStatus === 'failed'}
+              onClick={() => handleToggleMetricStatus('failed')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Failed</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-danger)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: metrics.needsAction > 0 ? 'var(--status-danger)' : 'var(--text-muted)' }}>
+                {loading ? '...' : metrics.needsAction}
+              </div>
+              <div className={styles.metricSub}>Gagal atau butuh tindakan</div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'retry_wait' ? styles.metricBtnActiveWarning : ''}`}
+              aria-pressed={filterStatus === 'retry_wait'}
+              onClick={() => handleToggleMetricStatus('retry_wait')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Menunggu Retry</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-warning)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-warning)' }}>
+                {loading ? '...' : metrics.retryWait}
+              </div>
+              <div className={styles.metricSub}>Percobaan ulang otomatis</div>
+            </button>
+          </section>
+
+          {/* 6 Platform Cards */}
+          <section className={styles.sectionCard} aria-label="Distribusi per Platform">
+            <div className={styles.sectionHead}>
+              <h3 className={styles.sectionTitle}>Distribusi Jadwal &amp; Tayang per Platform</h3>
+              <span className={styles.sectionSub}>Klik kartu platform untuk memfilter fokus kanal</span>
+            </div>
+            <div className={styles.platformGrid}>
+              {PLATFORMS.map((pl) => {
+                const stat = summary.platforms?.[pl.key] || { total: 0, scheduled: 0, published: 0, failed: 0, retry_wait: 0 };
+                const isSelected = filterPlatform === pl.key;
+                const schedTotal = (stat.scheduled || 0) + (stat.retry_wait || 0);
+                const foot = stat.total > 0
+                  ? `${schedTotal} Terjadwal · ${stat.published || 0} Pub · ${stat.failed || 0} Fail`
+                  : '0 item pada filter ini';
+                return (
+                  <button
+                    key={pl.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setFilterPlatform(isSelected ? 'all' : pl.key)}
+                    className={`${styles.platCard} ${isSelected ? styles.platCardSelected : ''}`}
+                  >
+                    <span className={styles.platName}>
+                      <span className={styles.platDot} style={{ background: pl.color }} />
+                      <span>{pl.label}</span>
+                    </span>
+                    <span className={styles.platCount}>{loading ? '...' : stat.total}</span>
+                    <span className={styles.platFoot}>{foot}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Ringkasan per Brand */}
+          <section className={styles.sectionCard} aria-label="Ringkasan per Brand">
+            <div className={styles.sectionHead}>
+              <div>
+                <h3 className={styles.sectionTitle}>Ringkasan per Brand</h3>
+                <span className={styles.sectionSub}>Klik nama brand untuk memfilter seluruh halaman ke brand tersebut</span>
+              </div>
+              <span className={styles.sectionSub}>{summary.brands.length} brand dalam scope</span>
+            </div>
+
+            {summary.brands.length === 0 ? (
+              <div className={styles.stateBox} style={{ padding: '24px 16px' }}>
+                <p className={styles.stateDesc} style={{ margin: 0 }}>
+                  {loading ? 'Memuat ringkasan brand...' : 'Tidak ada data brand pada filter ini.'}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.summaryTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Brand</th>
+                      <th scope="col" className={styles.num}>Total</th>
+                      <th scope="col" className={styles.num}>Terjadwal</th>
+                      <th scope="col" className={styles.num}>Published</th>
+                      <th scope="col" className={styles.num}>Failed</th>
+                      <th scope="col" className={styles.num}>Retry</th>
+                      {PLATFORMS.map(pl => (
+                        <th key={pl.key} scope="col" className={styles.num}>{pl.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.brands.map((b) => (
+                      <tr key={b.brand}>
+                        <td>
+                          {b.brand === 'Umum' ? (
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>Umum</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={styles.brandLink}
+                              onClick={() => handleBrandSelectChange(
+                                selectedBrandOptionValue.toLowerCase() === String(b.brand).toLowerCase() ? 'all' : b.brand
+                              )}
+                            >
+                              @{b.brand}
+                            </button>
+                          )}
+                        </td>
+                        <td className={styles.num}><strong>{b.total ?? 0}</strong></td>
+                        <td className={styles.num}>{renderPillCount(b.scheduled, styles.pillInfo)}</td>
+                        <td className={styles.num}>{renderPillCount(b.published, styles.pillSuccess)}</td>
+                        <td className={styles.num}>{renderPillCount(b.failed, styles.pillDanger)}</td>
+                        <td className={styles.num}>{renderPillCount(b.retry_wait, styles.pillWarning)}</td>
+                        {PLATFORMS.map(pl => (
+                          <td key={pl.key} className={styles.num}>
+                            {b[pl.key] > 0 ? b[pl.key] : <span className={styles.pillZero}>0</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Ringkasan per Produk */}
+          <section className={styles.sectionCard} aria-label="Ringkasan per Produk">
+            <div className={styles.sectionHead}>
+              <div>
+                <h3 className={styles.sectionTitle}>Ringkasan per Produk</h3>
+                <span className={styles.sectionSub}>Menampilkan {processedSummaryProducts.length} produk dalam scope</span>
+              </div>
+              <div className={styles.searchWrap} style={{ minWidth: 240 }}>
+                <SearchIcon className={styles.searchIcon} />
+                <input
+                  type="search"
+                  className={`${styles.fieldControl} ${styles.searchInput}`}
+                  value={productTableSearch}
+                  onChange={(e) => setProductTableSearch(e.target.value)}
+                  placeholder="Cari produk di tabel ini..."
+                  aria-label="Cari produk di tabel ringkasan"
+                  style={{ minHeight: 36 }}
+                />
+              </div>
+            </div>
+
+            {processedSummaryProducts.length === 0 ? (
+              <div className={styles.stateBox} style={{ padding: '24px 16px' }}>
+                <p className={styles.stateDesc} style={{ margin: 0 }}>
+                  {loading ? 'Memuat ringkasan produk...' : 'Tidak ada data produk pada filter ini.'}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.summaryTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nama Produk</th>
+                      <th scope="col">Brand</th>
+                      <th scope="col" className={styles.num}>Total</th>
+                      <th scope="col" className={styles.num}>Terjadwal</th>
+                      <th scope="col" className={styles.num}>Published</th>
+                      <th scope="col" className={styles.num}>Failed</th>
+                      {PLATFORMS.map(pl => (
+                        <th key={pl.key} scope="col" className={styles.num}>{pl.label}</th>
+                      ))}
+                      <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {processedSummaryProducts.map((p) => (
+                      <tr key={`${p.brand}_${p.product_name}`}>
+                        <td><strong>{p.product_name}</strong></td>
+                        <td><span style={{ color: 'var(--link)', fontWeight: 700 }}>{p.brand === 'Umum' ? 'Umum' : `@${p.brand}`}</span></td>
+                        <td className={styles.num}><strong>{p.total ?? 0}</strong></td>
+                        <td className={styles.num}>{renderPillCount(p.scheduled, styles.pillInfo)}</td>
+                        <td className={styles.num}>{renderPillCount(p.published, styles.pillSuccess)}</td>
+                        <td className={styles.num}>{renderPillCount(p.failed, styles.pillDanger)}</td>
+                        {PLATFORMS.map(pl => (
+                          <td key={pl.key} className={styles.num}>
+                            {p[pl.key] > 0 ? p[pl.key] : <span className={styles.pillZero}>0</span>}
+                          </td>
+                        ))}
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className={`${styles.btn} ${styles.btnSm}`}
+                            onClick={() => {
+                              setSearchTerm(p.product_name === 'Non-produk / Umum' ? '' : p.product_name);
+                              setActiveTab('list');
+                              listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                          >
+                            Sorot di Daftar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Daftar Jadwal & Kalender Bulanan */}
+          <section className={styles.sectionCard} ref={listSectionRef} aria-label="Daftar Jadwal dan Kalender">
+            <div className={styles.tabsBar}>
+              <div className={styles.tabList} role="tablist" aria-label="Tampilan penjadwalan">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'list'}
+                  onClick={() => setActiveTab('list')}
+                  className={`${styles.tabBtn} ${activeTab === 'list' ? styles.tabBtnActive : ''}`}
+                >
+                  Daftar Jadwal ({activeTab === 'list' ? jobs.length : metrics.scheduled + metrics.retryWait})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'calendar'}
+                  onClick={() => setActiveTab('calendar')}
+                  className={`${styles.tabBtn} ${activeTab === 'calendar' ? styles.tabBtnActive : ''}`}
+                >
+                  Kalender Bulanan
+                </button>
+              </div>
+              <div className={styles.tabsRight}>
                 {(metrics.needsAction > 0 || jobs.some(j => j.status === 'failed' || j.status === 'needs_review')) && (
                   <button
+                    type="button"
                     onClick={handleClearFailedJobs}
                     disabled={clearingFailed}
                     title="Hapus semua antrean publikasi yang berstatus gagal / perlu tindakan"
-                    style={{
-                      background: 'var(--status-danger-soft)',
-                      border: '1px solid var(--status-danger)',
-                      color: 'var(--status-danger)',
-                      padding: '5px 12px',
-                      borderRadius: 7,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: clearingFailed ? 'not-allowed' : 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6
-                    }}
+                    className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
                   >
-                    <span>{clearingFailed ? '⏳ Membersihkan...' : '🧹 Bersihkan Gagal'}</span>
+                    {clearingFailed ? 'Membersihkan...' : `Bersihkan Gagal (${metrics.needsAction})`}
                   </button>
                 )}
               </div>
             </div>
 
-            {loading ? (
-              <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>Memuat jadwal...</div>
-            ) : jobs.length === 0 ? (
-              <div style={{ padding: 50, textAlign: 'center', color: 'var(--text-muted)' }}>
-                Tidak ada data jadwal publikasi yang cocok dengan filter.
-              </div>
-            ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                  <thead>
-                    <tr style={{ background: 'var(--surface)' }}>
-                      <th style={{ textAlign: 'left', padding: '10px 14px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>Konten</th>
-                      <th style={{ textAlign: 'left', padding: '10px 14px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>Tujuan</th>
-                      <th style={{ textAlign: 'left', padding: '10px 14px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>Jadwal / Waktu</th>
-                      <th style={{ textAlign: 'left', padding: '10px 14px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>Status</th>
-                      <th style={{ textAlign: 'right', padding: '10px 14px', color: 'var(--text-muted)', fontSize: 10, textTransform: 'uppercase' }}>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {jobs.map((job) => {
-                      const isSelected = selectedJobId === job.id;
-                      return (
-                        <tr
-                          key={job.id}
-                          onClick={() => setSelectedJobId(job.id)}
-                          style={{
-                            cursor: 'pointer',
-                            background: isSelected ? 'var(--surface-interactive)' : 'transparent',
-                            borderBottom: '1px solid var(--border-subtle)',
-                            boxShadow: isSelected ? 'inset 3px 0 var(--action-primary)' : 'none'
-                          }}
-                        >
-                          <td style={{ padding: '12px 14px' }}>
-                            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                              <div style={{
-                                width: 40, height: 40, borderRadius: 8, background: 'var(--surface-interactive)',
-                                display: 'grid', placeItems: 'center', color: 'var(--action-primary)', fontWeight: 800, flexShrink: 0
-                              }}>
-                                 {job.platform === 'facebook' ? 'FB' : 
-                                  job.platform === 'instagram' ? 'IG' :
-                                  job.platform === 'threads' ? 'TH' :
-                                  job.platform === 'tiktok' ? 'TK' :
-                                  job.platform === 'linkedin' ? 'LN' :
-                                  job.platform === 'youtube' ? 'YT' : '◎'}
-                              </div>
-                              <div>
-                                <div style={{ color: 'var(--text-primary)', fontWeight: 750, maxWidth: 360, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {job.content_title || job.content_id}
+            {activeTab === 'list' && (
+              <div>
+                <div className={styles.sectionHead} style={{ marginBottom: 10 }}>
+                  <span className={styles.sectionTitle} style={{ fontSize: 14 }}>
+                    {resolvedDateStr ? `Daftar Jadwal ${formatIndoDateLabel(resolvedDateStr)}` : 'Daftar Jadwal Semua Hari'} ({jobs.length} item)
+                  </span>
+                  <span className={styles.sectionSub}>Urutan waktu WIB</span>
+                </div>
+
+              {loading ? (
+                <div className={styles.stateBox}>
+                  <div className={styles.spinner} aria-hidden="true" />
+                  <p className={styles.stateTitle}>Memuat jadwal publikasi...</p>
+                  <p className={styles.stateDesc}>Mengambil data antrean dan status tayang WIB dari server.</p>
+                </div>
+              ) : fetchError ? (
+                <div className={styles.stateBox}>
+                  <p className={styles.stateTitle}>Gagal memuat data jadwal</p>
+                  <p className={styles.stateDesc}>{fetchError}</p>
+                  <div className={styles.stateActions}>
+                    <button type="button" onClick={fetchJobs} className={`${styles.btn} ${styles.btnPrimary}`}>
+                      Coba Muat Ulang
+                    </button>
+                  </div>
+                </div>
+              ) : jobs.length === 0 ? (
+                <div className={styles.stateBox}>
+                  <p className={styles.stateTitle}>Tidak ada jadwal pada scope ini</p>
+                  <p className={styles.stateDesc}>
+                    {resolvedDateStr
+                      ? `Tidak ada jadwal maupun posting terbit untuk filter aktif pada ${formatIndoDateLabel(resolvedDateStr)}.`
+                      : 'Belum ada jadwal publikasi yang cocok dengan filter aktif saat ini.'}
+                  </p>
+                  <div className={styles.stateActions}>
+                    <button type="button" onClick={handleResetFilters} className={styles.btn}>
+                      Reset Filter
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => (resolvedDateStr ? handleOpenScheduleForDate(resolvedDateStr) : handleOpenScheduleModal())}
+                      className={`${styles.btn} ${styles.btnPrimary}`}
+                    >
+                      {resolvedDateStr ? 'Jadwalkan di Tanggal Ini' : '+ Jadwalkan Konten'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.tableScroll}>
+                  <table className={styles.jobsTable}>
+                    <thead>
+                      <tr>
+                        <th>Waktu (WIB)</th>
+                        <th>Brand &amp; Produk</th>
+                        <th>Konten &amp; Platform</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {jobs.map((job) => {
+                        const isSelected = selectedJobId === job.id;
+                        const isPublished = job.status === 'published';
+                        const effectivePublishAt = job.published_at || job.verified_at || job.updated_at || job.scheduled_at;
+                        const mainTime = isPublished
+                          ? `${getWibTimeStr(effectivePublishAt)} WIB`
+                          : `${getWibTimeStr(job.scheduled_at)} WIB`;
+                        const schedDateShort = formatShortWibDate(job.scheduled_at);
+                        const pubDateShort = formatShortWibDate(effectivePublishAt);
+
+                        return (
+                          <tr
+                            key={job.id}
+                            onClick={() => setSelectedJobId(job.id)}
+                            className={isSelected ? styles.rowSelected : ''}
+                          >
+                            <td>
+                              <div className={styles.timeMain}>{mainTime}</div>
+                              {isPublished ? (
+                                <div className={`${styles.timeSub} ${styles.timeSubPublished}`}>
+                                  {schedDateShort && pubDateShort && schedDateShort !== pubDateShort
+                                    ? `Terbit aktual (Jadwal ${schedDateShort} ${getWibTimeStr(job.scheduled_at)})`
+                                    : `Terbit aktual (Jadwal ${getWibTimeStr(job.scheduled_at)})`}
                                 </div>
-                                <div style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 2 }}>
-                                  {job.content_id} · Mode: <strong>{job.publish_mode.toUpperCase()}</strong>
+                              ) : (
+                                <div className={styles.timeSub}>{schedDateShort || '-'}</div>
+                              )}
+                            </td>
+
+                            <td>
+                              <div className={styles.brandTag}>
+                                {job.brand_profile ? `@${job.brand_profile}` : 'Brand Umum'}
+                              </div>
+                              {job.product_name ? (
+                                <div className={styles.productName}>{job.product_name}</div>
+                              ) : (
+                                <div className={styles.productEmpty}>Non-produk / Umum</div>
+                              )}
+                            </td>
+
+                            <td>
+                              <div className={styles.contentTitle} title={job.content_title || job.content_id}>
+                                {job.content_title || job.content_id}
+                              </div>
+                              <div className={styles.contentMeta}>
+                                <span className={styles.platBadge}>
+                                  {PLATFORM_LABELS[job.platform] || String(job.platform || '').toUpperCase()}
+                                </span>
+                                <span>{job.account_name || 'Akun'}</span>
+                                <span className={styles.monoId}>{job.content_id}</span>
+                              </div>
+                            </td>
+
+                            <td>
+                              {getStatusBadge(job.status, job.approval_status)}
+                              {(job.status === 'failed' || job.status === 'needs_review') && job.last_error_message && (
+                                <div className={styles.errorSnippet} title={job.last_error_message}>
+                                  {job.last_error_message}
                                 </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td style={{ padding: '12px 14px' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{job.account_name || 'Akun'}</div>
-                            <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{job.platform.toUpperCase()} ({job.media_type})</div>
-                          </td>
-                          <td style={{ padding: '12px 14px' }}>
-                            <div style={{ color: 'var(--text-primary)', fontWeight: 700 }}>
-                              {formatScheduleTime(job.scheduled_at, job.account_timezone)}
-                            </div>
-                            {job.next_attempt_at && job.status === 'retry_wait' && (
-                              <div style={{ color: 'var(--status-warning)', fontSize: 10, marginTop: 2 }}>
-                                Retry: {formatScheduleTime(job.next_attempt_at, job.account_timezone)}
-                              </div>
-                            )}
-                          </td>
-                          <td style={{ padding: '12px 14px' }}>
-                            {getStatusBadge(job.status, job.approval_status)}
-                          </td>
-                          <td style={{ padding: '12px 14px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
-                              {job.approval_status === 'pending_approval' && (
+                              )}
+                              {job.next_attempt_at && job.status === 'retry_wait' && (
+                                <div className={styles.retrySnippet}>
+                                  Coba ulang: {getWibTimeStr(job.next_attempt_at)} WIB
+                                </div>
+                              )}
+                            </td>
+
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div className={styles.rowActions}>
+                                {job.approval_status === 'pending_approval' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveJob(job.id)}
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                    style={{ borderColor: 'var(--status-success)', color: 'var(--status-success)', background: 'var(--status-success-soft)' }}
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {job.status === 'scheduled' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setRescheduleModalJob(job); setNewScheduleTime(job.scheduled_at.slice(0, 16)); }}
+                                      className={`${styles.btn} ${styles.btnSm}`}
+                                    >
+                                      Ubah
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCancelJob(job.id)}
+                                      className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
+                                    >
+                                      Batal
+                                    </button>
+                                  </>
+                                )}
+                                {(job.status === 'failed' || job.status === 'cancelled' || job.status === 'needs_review') && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetryJob(job.id)}
+                                      className={`${styles.btn} ${styles.btnSm}`}
+                                      style={{ borderColor: 'var(--status-info)', color: 'var(--status-info)', background: 'var(--status-info-soft)' }}
+                                    >
+                                      Retry
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteJob(job.id)}
+                                      disabled={deletingJobId === job.id}
+                                      title="Hapus jadwal publikasi ini dari antrean"
+                                      className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
+                                    >
+                                      {deletingJobId === job.id ? '...' : 'Hapus'}
+                                    </button>
+                                  </>
+                                )}
+                                {(job.external_post_id || job.status === 'published' || job.status === 'draft_created') && (
+                                  <button
+                                    type="button"
+                                    disabled={syncingJobId === job.id}
+                                    onClick={() => handleSyncMetaPost(job.id)}
+                                    title="Sinkronkan status dan URL postingan"
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                  >
+                                    {syncingJobId === job.id ? '...' : 'Sync'}
+                                  </button>
+                                )}
+                                {job.external_permalink && (
+                                  <a
+                                    href={job.external_permalink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Buka postingan"
+                                    className={`${styles.btn} ${styles.btnSm}`}
+                                  >
+                                    Buka Post
+                                  </a>
+                                )}
                                 <button
-                                  onClick={() => handleApproveJob(job.id)}
-                                  style={{ background: 'var(--status-success-soft)', border: '1px solid var(--status-success)', color: 'var(--status-success)', padding: '5px 9px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 700 }}
+                                  type="button"
+                                  onClick={() => setSelectedJobId(job.id)}
+                                  title="Lihat detail lengkap jadwal ini"
+                                  className={`${styles.btn} ${styles.btnSm}`}
                                 >
-                                  Approve
+                                  Detail
                                 </button>
-                              )}
-                              {job.status === 'scheduled' && (
-                                <>
-                                  <button
-                                    onClick={() => { setRescheduleModalJob(job); setNewScheduleTime(job.scheduled_at.slice(0, 16)); }}
-                                    style={{ background: 'var(--surface-interactive)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)', padding: '5px 9px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 700 }}
-                                  >
-                                    Ubah
-                                  </button>
-                                  <button
-                                    onClick={() => handleCancelJob(job.id)}
-                                    style={{ background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)', color: 'var(--status-danger)', padding: '5px 9px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 700 }}
-                                  >
-                                    Batal
-                                  </button>
-                                </>
-                              )}
-                              {(job.status === 'failed' || job.status === 'cancelled' || job.status === 'needs_review') && (
-                                <>
-                                  <button
-                                    onClick={() => handleRetryJob(job.id)}
-                                    style={{ background: 'var(--status-info-soft)', border: '1px solid var(--status-info)', color: 'var(--status-info)', padding: '5px 9px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 700 }}
-                                  >
-                                    Retry
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteJob(job.id)}
-                                    disabled={deletingJobId === job.id}
-                                    title="Hapus jadwal publikasi ini dari antrean"
-                                    style={{ background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)', color: 'var(--status-danger)', padding: '5px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 700 }}
-                                  >
-                                    {deletingJobId === job.id ? '⏳' : '🗑️'}
-                                  </button>
-                                </>
-                              )}
-                              {(job.external_post_id || job.status === 'published' || job.status === 'draft_created') && (
-                                <button
-                                  disabled={syncingJobId === job.id}
-                                  onClick={() => handleSyncMetaPost(job.id)}
-                                  title="Sinkronkan status dan URL postingan dari Meta Graph API"
-                                  style={{ background: 'var(--status-info-soft)', border: '1px solid var(--status-info)', color: 'var(--status-info)', padding: '5px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
-                                >
-                                  {syncingJobId === job.id ? '⏳' : '🔄 Sync'}
-                                </button>
-                              )}
-                              {job.external_permalink && (
-                                <a
-                                  href={job.external_permalink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={`Buka postingan di ${
-                                    job.platform === 'instagram' ? 'Instagram' : 
-                                    job.platform === 'tiktok' ? 'TikTok' : 
-                                    job.platform === 'threads' ? 'Threads' : 
-                                    job.platform === 'linkedin' ? 'LinkedIn' : 'Facebook'
-                                  }`}
-                                  style={{
-                                    background: 'var(--surface-interactive)',
-                                    border: '1px solid var(--border-subtle)',
-                                    color: 'var(--link)',
-                                    padding: '5px 8px', borderRadius: 6, fontSize: 11, textDecoration: 'none', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 2
-                                  }}
-                                >
-                                  ↗️
-                                </a>
-                              )}
-                              <button
-                                onClick={() => setSelectedJobId(job.id)}
-                                title="Lihat detail lengkap jadwal ini"
-                                style={{
-                                  background: 'var(--surface-interactive)',
-                                  border: '1px solid var(--border-subtle)',
-                                  color: 'var(--text-secondary)',
-                                  padding: '5px 9px',
-                                  borderRadius: 6,
-                                  fontSize: 11,
-                                  cursor: 'pointer',
-                                  fontWeight: 700
-                                }}
-                              >
-                                Detail 👁️
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               </div>
             )}
+
+      {/* Tab 2: Monthly Calendar Grid */}
+      {activeTab === 'calendar' && (
+        <div>
+          <div className={styles.calHeader}>
+            <div className={styles.calNavGroup}>
+              <button type="button" onClick={handlePrevMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan sebelumnya">
+                Sebelumnya
+              </button>
+              <button type="button" onClick={handleCurrentMonth} className={`${styles.btn} ${styles.btnSm}`} title="Kembali ke bulan saat ini">
+                Bulan Ini
+              </button>
+              <button type="button" onClick={handleNextMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan selanjutnya">
+                Selanjutnya
+              </button>
+              <span className={styles.calMonthTitle}>
+                {calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+              </span>
+            </div>
+            <span className={styles.sectionSub}>
+              T: Terjadwal | P: Published aktual | F: Failed (Total {calendarMonthData.reduce((acc, d) => acc + (d.isCurrentMonth ? d.jobs.length : 0), 0)} item bulan ini)
+            </span>
           </div>
+
+          <div className={styles.calWeekdays} style={{ marginTop: 12 }}>
+            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((dName) => (
+              <div key={dName} className={styles.calWeekday}>{dName}</div>
+            ))}
+          </div>
+
+          <div className={styles.calGrid}>
+            {calendarMonthData.map((day, idx) => {
+              const cntT = day.jobs.filter(j => ['scheduled', 'processing', 'creating_container', 'uploading_media', 'waiting_media', 'publishing', 'verifying', 'retry_wait'].includes(j.status)).length;
+              const cntP = day.jobs.filter(j => j.status === 'published').length;
+              const cntF = day.jobs.filter(j => j.status === 'failed' || j.status === 'needs_review').length;
+
+              return (
+                <div
+                  key={`${day.dateStr}_${idx}`}
+                  className={`${styles.calCell} ${!day.isCurrentMonth && !day.isToday ? styles.calCellMuted : ''} ${day.isToday ? styles.calCellToday : ''}`}
+                >
+                  <div className={styles.calCellTop}>
+                    <button
+                      type="button"
+                      className={styles.calDayBtn}
+                      onClick={() => handleJumpToDate(day.dateStr)}
+                      title={`Buka daftar jadwal ${day.dateStr}`}
+                    >
+                      <span>{day.dateNum}</span>
+                      {day.isToday && <span className={styles.todayTag}>HARI INI</span>}
+                    </button>
+
+                    <button
+                      type="button"
+                      className={styles.calAddBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenScheduleForDate(day.dateStr);
+                      }}
+                      aria-label={`Jadwalkan konten pada ${day.dateStr}`}
+                      title={`Jadwalkan konten pada ${day.dateStr}`}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className={styles.calCounts}>
+                    {cntT > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniT}`}>T:{cntT}</span>}
+                    {cntP > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniP}`}>P:{cntP}</span>}
+                    {cntF > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniF}`}>F:{cntF}</span>}
+                  </div>
+
+                  {day.jobs.slice(0, 2).map((j) => (
+                    <div key={j.id} className={styles.calPreviewItem} title={`${j.product_name || j.content_title || j.content_id}`}>
+                      {j.product_name || j.content_title || j.content_id}
+                    </div>
+                  ))}
+
+                  {day.jobs.length > 0 && (
+                    <button
+                      type="button"
+                      className={styles.calOpenBtn}
+                      onClick={() => handleJumpToDate(day.dateStr)}
+                    >
+                      Lihat {day.jobs.length} item
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+          </section>
 
           {/* Slide-Over Sheet Drawer with Backdrop Overlay */}
           {selectedJobId && (
@@ -1742,8 +2370,11 @@ export default function PublishingScheduler({
                     <>
                       {/* Konten Section */}
                       <div style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: 14 }}>
-                        <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Konten Video</div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Konten &amp; Produk</div>
                         <div style={{ color: 'var(--text-primary)', fontWeight: 750, fontSize: 14, marginTop: 4 }}>{selectedJobDetail.content_title || selectedJobDetail.content_id}</div>
+                        <div style={{ color: 'var(--link)', fontSize: 11.5, fontWeight: 700, marginTop: 4 }}>
+                          {selectedJobDetail.brand_profile ? `@${selectedJobDetail.brand_profile}` : 'Brand Umum'} · {selectedJobDetail.product_name || 'Non-produk / Umum'}
+                        </div>
                         <div style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 2 }}>ID: {selectedJobDetail.content_id}</div>
                       </div>
 
@@ -2018,252 +2649,6 @@ export default function PublishingScheduler({
               </aside>
             </>
           )}
-        </div>
-      )}
-
-      {/* Tab 2: Monthly Calendar Grid */}
-      {activeTab === 'calendar' && (
-        <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-interactive)', borderRadius: 12, overflow: 'hidden' }}>
-          {/* Calendar Header / Navigation */}
-          <div style={{
-            height: 54, borderBottom: '1px solid var(--surface-interactive)', display: 'flex',
-            alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', background: 'var(--surface)',
-            flexWrap: 'wrap', gap: 10
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  style={{
-                    background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
-                    color: 'var(--text-secondary)', padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer'
-                  }}
-                  title="Bulan sebelumnya"
-                >
-                  ‹ Sebelumnya
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCurrentMonth}
-                  style={{
-                    background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
-                    color: 'var(--text-primary)', padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 750, cursor: 'pointer'
-                  }}
-                  title="Kembali ke bulan saat ini"
-                >
-                  Bulan Ini
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  style={{
-                    background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
-                    color: 'var(--text-secondary)', padding: '5px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer'
-                  }}
-                  title="Bulan selanjutnya"
-                >
-                  Selanjutnya ›
-                </button>
-              </div>
-              <span style={{ fontSize: 16, fontWeight: 850, color: 'var(--text-primary)', textTransform: 'capitalize', letterSpacing: '-0.3px' }}>
-                📅 {calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--text-muted)' }}>
-              {filterBrandProfile !== 'all' && (
-                <span style={{
-                  background: 'var(--status-info-soft)', color: 'var(--link)',
-                  border: '1px solid var(--status-info)', padding: '3px 8px', borderRadius: 6, fontWeight: 700
-                }}>
-                  🏷️ @{filterBrandProfile}
-                </span>
-              )}
-              <span>
-                Total <strong>{calendarMonthData.reduce((acc, d) => acc + (d.isCurrentMonth ? d.jobs.length : 0), 0)}</strong> jadwal bulan ini
-              </span>
-            </div>
-          </div>
-
-          {/* 7 Days Header */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: 'var(--surface-interactive)', borderBottom: '1px solid var(--border-subtle)', textAlign: 'center' }}>
-            {['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'].map((dName, idx) => (
-              <div key={dName} style={{
-                padding: '10px 4px', fontSize: 11, fontWeight: 800,
-                color: idx >= 5 ? 'var(--status-warning)' : 'var(--text-secondary)',
-                letterSpacing: '0.5px'
-              }}>
-                {dName.toUpperCase()}
-              </div>
-            ))}
-          </div>
-
-          {/* Monthly Day Grid (Semantic CSS Proportional Cells) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1, background: 'var(--border-subtle)' }}>
-            {calendarMonthData.map((day, idx) => (
-              <div
-                key={`${day.dateStr}_${idx}`}
-                style={{
-                  height: 132,
-                  maxHeight: 132,
-                  boxSizing: 'border-box',
-                  background: day.isToday
-                    ? 'var(--status-info-soft)'
-                    : day.isCurrentMonth
-                    ? 'var(--surface)'
-                    : 'var(--canvas)',
-                  opacity: !day.isCurrentMonth && !day.isToday ? 0.7 : 1,
-                  border: day.isToday ? '1px solid var(--link)' : 'none',
-                  padding: '6px 8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  transition: 'background 0.15s ease',
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Day Header: Date Num + Today Badge + Add '+' Button */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{
-                      fontSize: 13,
-                      fontWeight: day.isToday ? 900 : 700,
-                      color: day.isToday ? 'var(--link)' : day.isCurrentMonth ? 'var(--text-primary)' : 'var(--text-muted)'
-                    }}>
-                      {day.dateNum}
-                    </span>
-                    {day.isToday && (
-                      <span style={{ background: 'var(--link)', color: '#fff', fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 4 }}>
-                        HARI INI
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenScheduleForDate(day.dateStr);
-                    }}
-                    title={`Jadwalkan publikasi konten pada ${day.dateStr}`}
-                    style={{
-                      background: 'var(--surface-interactive)',
-                      border: '1px solid var(--border-strong)',
-                      color: 'var(--text-secondary)',
-                      borderRadius: 5,
-                      width: 20,
-                      height: 20,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      fontSize: 13,
-                      fontWeight: 800,
-                      lineHeight: 1,
-                      padding: 0,
-                      transition: 'all 0.15s ease'
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--status-neutral)'; e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = 'var(--status-neutral)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--surface-interactive)'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border-strong)'; }}
-                  >
-                    +
-                  </button>
-                </div>
-
-                {/* Day Scheduled Items (Fixed 2 Max Items + Click to open Detail Modal) */}
-                <div
-                  onClick={() => {
-                    setSelectedDayData(day);
-                    setShowDayDetailModal(true);
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, overflow: 'hidden', cursor: 'pointer' }}
-                >
-                  {day.jobs.slice(0, 2).map((j) => {
-                    const timeStr = j.scheduled_at ? new Date(j.scheduled_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
-                    const platLabel = j.platform === 'facebook' ? 'FB' : 
-                                       j.platform === 'instagram' ? 'IG' :
-                                       j.platform === 'threads' ? 'TH' :
-                                       j.platform === 'tiktok' ? 'TK' :
-                                       j.platform === 'linkedin' ? 'LN' :
-                                       j.platform === 'youtube' ? 'YT' : '◎';
-                    const prodLabel = j.product_name || j.content_title || 'Produk';
-                    const videoIdLabel = j.content_id ? ` - ${j.content_id}` : '';
-
-                    const pillBg = j.platform === 'instagram' ? 'rgba(236, 72, 153, 0.12)' :
-                                   j.platform === 'facebook' ? 'rgba(59, 130, 246, 0.12)' :
-                                   j.platform === 'tiktok' ? 'rgba(6, 182, 212, 0.12)' :
-                                   j.platform === 'youtube' ? 'rgba(239, 68, 68, 0.12)' :
-                                   'var(--surface-raised)';
-                    const pillBorderLeft = j.platform === 'instagram' ? '#ec4899' :
-                                           j.platform === 'facebook' ? '#3b82f6' :
-                                           j.platform === 'tiktok' ? '#06b6d4' :
-                                           j.platform === 'youtube' ? '#ef4444' :
-                                           'var(--status-info)';
-
-                    return (
-                      <div
-                        key={j.id}
-                        title={`${prodLabel}${videoIdLabel} (${platLabel} · ${timeStr}) - Status: ${j.status}`}
-                        style={{
-                          padding: '3px 6px',
-                          borderRadius: 5,
-                          background: pillBg,
-                          border: '1px solid var(--border-subtle)',
-                          borderLeft: `3px solid ${
-                            j.status === 'published' ? 'var(--status-success)' :
-                            j.status === 'failed' ? 'var(--status-danger)' :
-                            j.status === 'retry_wait' ? 'var(--status-warning)' :
-                            pillBorderLeft
-                          }`,
-                          fontSize: 10,
-                          lineHeight: 1.25,
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                        }}
-                      >
-                        {/* Baris 1: [Platform] · [Jam] + Status Dot */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: 9.5 }}>
-                            {platLabel} · {timeStr}
-                          </span>
-                          <span style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            background: j.status === 'published' ? 'var(--status-success)' :
-                                        j.status === 'failed' ? 'var(--status-danger)' :
-                                        j.status === 'retry_wait' ? 'var(--status-warning)' : 'var(--link)'
-                          }} />
-                        </div>
-                        {/* Baris 2: [Nama Produk] - [Video ID] */}
-                        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 9.5, color: 'var(--text-secondary)', marginTop: 1 }}>
-                          {prodLabel}{videoIdLabel}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Badge +N konten lainnya */}
-                  {day.jobs.length > 2 && (
-                    <div style={{
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                      background: 'var(--status-info-soft)',
-                      border: '1px solid var(--status-info)',
-                      color: 'var(--link)',
-                      fontSize: 9.5,
-                      fontWeight: 800,
-                      textAlign: 'center'
-                    }}>
-                      +{day.jobs.length - 2} konten lainnya
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Modal: Daily Content Schedule Detail (Semantic CSS Option B) */}
       {showDayDetailModal && selectedDayData && (
@@ -2618,7 +3003,7 @@ export default function PublishingScheduler({
           </div>
         </div>
       )}
-        </>
+        </div>
       )}
 
       {/* Modal: Schedule Content Dialog */}
@@ -3905,341 +4290,504 @@ export default function PublishingScheduler({
       {/* Modal: Accounts Connection & Health Hub */}
       {showAccountsModal && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)',
-          backdropFilter: 'blur(8px)', display: 'grid', placeItems: 'center', zIndex: 9999, padding: 16
+          position: 'fixed', inset: 0, background: 'var(--overlay-backdrop)',
+          backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', zIndex: 9999, padding: 16
         }}>
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
-            width: '100%', maxWidth: 840, maxHeight: '90vh', display: 'flex', flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.7)', overflow: 'hidden', color: 'var(--text-primary)'
-          }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="accounts-modal-title"
+            style={{
+              background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
+              width: '100%', maxWidth: 860, maxHeight: '90vh', display: 'flex', flexDirection: 'column',
+              boxShadow: 'var(--shadow-modal)', overflow: 'hidden', color: 'var(--text-primary)'
+            }}
+          >
             {/* Modal Header */}
             <div style={{
               padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: 'rgba(255,255,255,0.02)'
+              background: 'var(--surface-raised)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10, background: 'rgba(168, 85, 247, 0.15)',
-                  border: '1px solid rgba(168, 85, 247, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 18
-                }}>
-                  🔗
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
-                    Status & Koneksi Akun Sosial Media
-                  </h3>
-                  <p style={{ margin: 0, fontSize: 11, color: 'var(--text-muted)' }}>
-                    Kelola akun terhubung (Meta & Repliz), pantau status sesi, dan lakukan health check real-time.
-                  </p>
-                </div>
+              <div>
+                <h3 id="accounts-modal-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+                  Status &amp; Koneksi Akun Sosial Media
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+                  Kelola akun terhubung (Meta &amp; Repliz), periksa sesi, arsipkan akun lama, atau hapus permanen.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAccountsModal(false)}
+                aria-label="Tutup modal akun"
                 style={{
-                  background: 'transparent', border: 'none', color: 'var(--text-muted)',
-                  fontSize: 18, cursor: 'pointer', padding: '4px 8px', borderRadius: 6
+                  background: 'var(--surface-interactive)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)',
+                  fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '6px 12px', borderRadius: 8
                 }}
               >
-                ✕
+                Tutup
               </button>
             </div>
 
             {/* Top Hub Banner: Repliz Account Link & Global Actions */}
-            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', background: 'rgba(0,0,0,0.2)' }}>
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(168, 85, 247, 0.1) 100%)',
-                border: '1px solid rgba(168, 85, 247, 0.25)', borderRadius: 12, padding: '12px 16px',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
-              }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#e0e7ff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span>⚡ Integrasi Akun Repliz</span>
-                    <span style={{ fontSize: 10, background: 'rgba(59, 130, 246, 0.25)', color: '#93c5fd', padding: '1px 6px', borderRadius: 6, fontWeight: 700 }}>
-                      TikTok · FB · IG · Threads · YouTube · LinkedIn
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Tambah akun baru atau reconnect akun yang kedaluwarsa langsung di dashboard Repliz.
-                  </div>
+            <div style={{
+              padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
+            }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span>Integrasi Akun Repliz &amp; Meta</span>
+                  <span style={{
+                    fontSize: 10.5, background: 'var(--status-info-soft)', color: 'var(--status-info)',
+                    padding: '1px 7px', borderRadius: 6, fontWeight: 700
+                  }}>
+                    TikTok · FB · IG · Threads · YouTube · LinkedIn
+                  </span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <a
-                    href="https://repliz.com/user/account"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 6,
-                      background: 'linear-gradient(135deg, var(--status-neutral) 0%, #2563eb 100%)',
-                      border: '1px solid rgba(255,255,255,0.2)', color: '#fff', padding: '7px 14px',
-                      borderRadius: 8, fontSize: 11, fontWeight: 800, textDecoration: 'none',
-                      boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-                    }}
-                  >
-                    <span>↗️ Kelola di Repliz</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => fetchAccounts(true)}
-                    disabled={syncingAccounts}
-                    style={{
-                      padding: '7px 12px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
-                      color: 'var(--text-primary)', borderRadius: 8, fontSize: 11, fontWeight: 750,
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
-                    }}
-                  >
-                    <span>{syncingAccounts ? '⏳ Menyinkronkan...' : '🔄 Sinkronkan Akun'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCheckAllAccountsHealth}
-                    disabled={checkingAllHealth || accounts.length === 0}
-                    style={{
-                      padding: '7px 12px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                      color: 'var(--link)', borderRadius: 8, fontSize: 11, fontWeight: 750,
-                      cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5
-                    }}
-                  >
-                    <span>{checkingAllHealth ? '⏳ Memeriksa Semua...' : '🔍 Periksa Semua Akun'}</span>
-                  </button>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                  Akun yang diarsipkan tetap menjaga riwayat posting &amp; metrik performa, serta tidak aktif kembali saat sinkronisasi.
                 </div>
               </div>
-            </div>
-
-            {/* Platform Filter Tabs */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 6, padding: '10px 20px',
-              borderBottom: '1px solid var(--border-subtle)', overflowX: 'auto', background: 'rgba(255,255,255,0.01)'
-            }}>
-              {[
-                { key: 'all', label: 'Semua Akun', icon: '🌐', count: accounts.length },
-                { key: 'tiktok', label: 'TikTok', icon: '🎵', count: accounts.filter(a => a.platform === 'tiktok').length },
-                { key: 'instagram', label: 'Instagram', icon: '📸', count: accounts.filter(a => a.platform === 'instagram').length },
-                { key: 'facebook', label: 'Facebook', icon: '📘', count: accounts.filter(a => a.platform === 'facebook').length },
-                { key: 'youtube', label: 'YouTube', icon: '🎥', count: accounts.filter(a => a.platform === 'youtube').length },
-                { key: 'threads', label: 'Threads', icon: '🧵', count: accounts.filter(a => a.platform === 'threads').length },
-                { key: 'linkedin', label: 'LinkedIn', icon: '💼', count: accounts.filter(a => a.platform === 'linkedin').length }
-              ].filter(tab => tab.key === 'all' || tab.count > 0).map(tab => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setAccountFilterPlatform(tab.key)}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <a
+                  href="https://repliz.com/user/account"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6,
-                    padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 750,
-                    cursor: 'pointer', border: '1px solid',
-                    background: accountFilterPlatform === tab.key ? 'var(--status-neutral)' : 'transparent',
-                    borderColor: accountFilterPlatform === tab.key ? 'var(--status-neutral)' : 'var(--border-subtle)',
-                    color: accountFilterPlatform === tab.key ? '#fff' : 'var(--text-secondary)'
+                    background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                    color: 'var(--status-info)', padding: '7px 12px', borderRadius: 8, fontSize: 11.5, fontWeight: 750, textDecoration: 'none'
                   }}
                 >
-                  <span>{tab.icon}</span>
-                  <span>{tab.label}</span>
-                  <span style={{
-                    fontSize: 10, padding: '1px 5px', borderRadius: 10,
-                    background: accountFilterPlatform === tab.key ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)'
-                  }}>
-                    {tab.count}
-                  </span>
+                  Kelola di Repliz
+                </a>
+                <button
+                  type="button"
+                  onClick={() => fetchAccounts(true)}
+                  disabled={syncingAccounts}
+                  style={{
+                    padding: '7px 12px', background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
+                    color: 'var(--text-primary)', borderRadius: 8, fontSize: 11.5, fontWeight: 750, cursor: 'pointer'
+                  }}
+                >
+                  {syncingAccounts ? 'Menyinkronkan...' : 'Sinkronkan Akun'}
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={handleCheckAllAccountsHealth}
+                  disabled={checkingAllHealth || accounts.length === 0}
+                  style={{
+                    padding: '7px 12px', background: 'var(--action-primary)', border: '1px solid var(--action-primary)',
+                    color: 'var(--on-action-primary)', borderRadius: 8, fontSize: 11.5, fontWeight: 800, cursor: 'pointer'
+                  }}
+                >
+                  {checkingAllHealth ? 'Memeriksa...' : 'Periksa Semua'}
+                </button>
+              </div>
             </div>
 
-            {/* Accounts Scrollable List */}
-            <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {(() => {
-                const filtered = accounts.filter(a => accountFilterPlatform === 'all' ? true : a.platform === accountFilterPlatform);
-                if (filtered.length === 0) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                      <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                        Belum ada akun sosial media yang terdaftar
-                      </div>
-                      <div style={{ fontSize: 11, marginTop: 4 }}>
-                        Hubungkan akun Anda di Repliz lalu klik "Sinkronkan Akun" di atas.
-                      </div>
-                      <a
-                        href="https://repliz.com/user/account"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14,
-                          background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                          color: '#93c5fd', padding: '6px 14px', borderRadius: 6, fontSize: 11, fontWeight: 700, textDecoration: 'none'
-                        }}
-                      >
-                        ↗️ Buka repliz.com/user/account
-                      </a>
+            {/* Platform Filter Tabs + Toggle Akun Diarsipkan */}
+            {(() => {
+              const modalSourceList = allModalAccounts.length > 0 ? allModalAccounts : accounts;
+              const archivedCount = modalSourceList.filter(a => a.status === 'archived').length;
+              const visibleBase = showArchivedAccounts
+                ? modalSourceList
+                : modalSourceList.filter(a => a.status !== 'archived');
+
+              return (
+                <>
+                  <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 20px',
+                    borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap', background: 'var(--surface-raised)'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {[
+                        { key: 'all', label: 'Semua Akun', count: visibleBase.length },
+                        { key: 'tiktok', label: 'TikTok', count: visibleBase.filter(a => a.platform === 'tiktok').length },
+                        { key: 'instagram', label: 'Instagram', count: visibleBase.filter(a => a.platform === 'instagram').length },
+                        { key: 'facebook', label: 'Facebook', count: visibleBase.filter(a => a.platform === 'facebook').length },
+                        { key: 'youtube', label: 'YouTube', count: visibleBase.filter(a => a.platform === 'youtube').length },
+                        { key: 'threads', label: 'Threads', count: visibleBase.filter(a => a.platform === 'threads').length },
+                        { key: 'linkedin', label: 'LinkedIn', count: visibleBase.filter(a => a.platform === 'linkedin').length }
+                      ].filter(tab => tab.key === 'all' || tab.count > 0).map(tab => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setAccountFilterPlatform(tab.key)}
+                          style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                            padding: '5px 11px', borderRadius: 999, fontSize: 11.5, fontWeight: 750,
+                            cursor: 'pointer', border: '1px solid',
+                            background: accountFilterPlatform === tab.key ? 'var(--action-primary)' : 'var(--surface)',
+                            borderColor: accountFilterPlatform === tab.key ? 'var(--action-primary)' : 'var(--border-subtle)',
+                            color: accountFilterPlatform === tab.key ? 'var(--on-action-primary)' : 'var(--text-secondary)'
+                          }}
+                        >
+                          <span>{tab.label}</span>
+                          <span style={{ fontSize: 10.5, opacity: 0.85 }}>({tab.count})</span>
+                        </button>
+                      ))}
                     </div>
-                  );
-                }
 
-                return filtered.map((acc) => {
-                  const health = accountHealthMap[acc.id];
-                  const isChecking = checkingHealthId === acc.id || checkingAllHealth;
-                  const isConnected = health ? health.isConnected : (acc.status !== 'disconnected' && acc.status !== 'inactive');
-                  const errorMsg = health?.lastErrorMessage || acc.last_error_message;
-                  const platformIcon = acc.platform === 'tiktok' ? '🎵' :
-                                       acc.platform === 'instagram' ? '📸' :
-                                       acc.platform === 'facebook' ? '📘' :
-                                       acc.platform === 'youtube' ? '🎥' :
-                                       acc.platform === 'threads' ? '🧵' :
-                                       acc.platform === 'linkedin' ? '💼' : '🌐';
-                  const platformColor = acc.platform === 'tiktok' ? '#00f2fe' :
-                                        acc.platform === 'instagram' ? '#ec4899' :
-                                        acc.platform === 'facebook' ? '#3b82f6' :
-                                        acc.platform === 'youtube' ? '#ef4444' :
-                                        acc.platform === 'threads' ? '#ffffff' :
-                                        acc.platform === 'linkedin' ? '#0a66c2' : '#a855f7';
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={showArchivedAccounts}
+                        onChange={(e) => setShowArchivedAccounts(e.target.checked)}
+                      />
+                      <span>Tampilkan Akun Diarsipkan ({archivedCount})</span>
+                    </label>
+                  </div>
 
-                  return (
-                    <div
-                      key={acc.id}
-                      style={{
-                        background: '#0b111d', border: `1px solid ${isConnected ? '#222d41' : 'rgba(239, 68, 68, 0.4)'}`,
-                        borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div style={{
-                            width: 38, height: 38, borderRadius: 8,
-                            background: `linear-gradient(135deg, ${platformColor}22, ${platformColor}11)`,
-                            border: `1px solid ${platformColor}44`,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18
-                          }}>
-                            {platformIcon}
-                          </div>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>
-                                {acc.display_name}
-                              </span>
-                              <span style={{
-                                fontSize: 10, padding: '1px 6px', borderRadius: 4, fontWeight: 700,
-                                background: acc.provider === 'repliz' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(168, 85, 247, 0.15)',
-                                color: acc.provider === 'repliz' ? '#93c5fd' : '#d8b4fe',
-                                border: `1px solid ${acc.provider === 'repliz' ? 'rgba(59, 130, 246, 0.3)' : 'rgba(168, 85, 247, 0.3)'}`
-                              }}>
-                                {acc.provider === 'repliz' ? 'Repliz API' : 'Meta Direct API'}
-                              </span>
+                  {/* Accounts Scrollable List */}
+                  <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {(() => {
+                      const filtered = visibleBase.filter(a => accountFilterPlatform === 'all' ? true : a.platform === accountFilterPlatform);
+                      if (filtered.length === 0) {
+                        return (
+                          <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                            <div style={{ fontSize: 13.5, fontWeight: 750, color: 'var(--text-secondary)' }}>
+                              {showArchivedAccounts ? 'Tidak ada akun di filter ini' : 'Belum ada akun sosial media aktif'}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span>Platform: <strong style={{ color: 'var(--text-secondary)' }}>{acc.platform.toUpperCase()}</strong></span>
-                              <span>·</span>
-                              <span>ID: <code style={{ fontSize: 10, color: 'var(--text-muted)' }}>{acc.provider_account_id || acc.facebook_page_id || acc.id}</code></span>
+                            <div style={{ fontSize: 12, marginTop: 4 }}>
+                              Hubungkan akun di Repliz lalu klik "Sinkronkan Akun", atau aktifkan "Tampilkan Akun Diarsipkan".
                             </div>
                           </div>
-                        </div>
+                        );
+                      }
 
-                        {/* Status Badge & Action Buttons */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          {isChecking ? (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(234, 179, 8, 0.15)', color: '#facc15',
-                              border: '1px solid rgba(234, 179, 8, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              ⏳ Memeriksa...
-                            </span>
-                          ) : isConnected ? (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(34, 197, 94, 0.15)', color: '#4ade80',
-                              border: '1px solid rgba(34, 197, 94, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              🟢 Aktif & Valid
-                            </span>
-                          ) : (
-                            <span style={{
-                              display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: 'rgba(239, 68, 68, 0.15)', color: '#f87171',
-                              border: '1px solid rgba(239, 68, 68, 0.3)', padding: '3px 8px',
-                              borderRadius: 6, fontSize: 11, fontWeight: 700
-                            }}>
-                              🔴 Perlu Reconnect
-                            </span>
-                          )}
+                      return filtered.map((acc) => {
+                        const isArchived = acc.status === 'archived';
+                        const health = accountHealthMap[acc.id];
+                        const isChecking = checkingHealthId === acc.id || checkingAllHealth;
+                        const isArchiving = archivingAccountId === acc.id;
+                        const isConnected = !isArchived && (health ? health.isConnected : (acc.status !== 'disconnected' && acc.status !== 'inactive'));
+                        const errorMsg = health?.lastErrorMessage || acc.last_error_message;
+                        const platCode = acc.platform === 'tiktok' ? 'TK' :
+                                         acc.platform === 'instagram' ? 'IG' :
+                                         acc.platform === 'facebook' ? 'FB' :
+                                         acc.platform === 'youtube' ? 'YT' :
+                                         acc.platform === 'threads' ? 'TH' :
+                                         acc.platform === 'linkedin' ? 'LN' : 'ACC';
 
-                          <button
-                            type="button"
-                            disabled={isChecking}
-                            onClick={() => handleCheckAccountHealth(acc.id)}
+                        return (
+                          <div
+                            key={acc.id}
                             style={{
-                              padding: '5px 10px', background: 'var(--surface)', border: '1px solid var(--surface-interactive)',
-                              color: 'var(--text-secondary)', borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: 'pointer'
+                              background: 'var(--surface-raised)',
+                              border: `1px solid ${isArchived ? 'var(--border-subtle)' : isConnected ? 'var(--border-subtle)' : 'var(--status-danger)'}`,
+                              borderStyle: isArchived ? 'dashed' : 'solid',
+                              opacity: isArchived ? 0.8 : 1,
+                              borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10
                             }}
                           >
-                            {isChecking ? '⏳' : '🔍 Periksa Status'}
-                          </button>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div style={{
+                                  width: 38, height: 38, borderRadius: 8,
+                                  background: 'var(--surface-interactive)',
+                                  border: '1px solid var(--border-subtle)',
+                                  display: 'grid', placeItems: 'center', fontSize: 11.5, fontWeight: 800, color: 'var(--text-primary)'
+                                }}>
+                                  {platCode}
+                                </div>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-primary)' }}>
+                                      {acc.display_name}
+                                    </span>
+                                    <span style={{
+                                      fontSize: 10.5, padding: '1px 7px', borderRadius: 4, fontWeight: 700,
+                                      background: 'var(--status-info-soft)', color: 'var(--status-info)'
+                                    }}>
+                                      {acc.provider === 'repliz' ? 'Repliz API' : 'Meta Direct API'}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <span>Platform: <strong style={{ color: 'var(--text-secondary)' }}>{acc.platform.toUpperCase()}</strong></span>
+                                    <span>ID: <code style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>{acc.provider_account_id || acc.facebook_page_id || acc.id}</code></span>
+                                  </div>
+                                </div>
+                              </div>
 
-                          {!isConnected && acc.provider === 'repliz' && (
-                            <a
-                              href="https://repliz.com/user/account"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{
-                                padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
-                                color: '#93c5fd', borderRadius: 6, fontSize: 10, fontWeight: 700, textDecoration: 'none',
-                                display: 'inline-flex', alignItems: 'center', gap: 4
-                              }}
-                            >
-                              🔗 Reconnect
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                              {/* Status Badge & Action Buttons */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                {isChecking ? (
+                                  <span style={{
+                                    background: 'var(--status-warning-soft)', color: 'var(--status-warning)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Memeriksa...
+                                  </span>
+                                ) : isArchived ? (
+                                  <span style={{
+                                    background: 'var(--surface-interactive)', color: 'var(--text-muted)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Diarsipkan
+                                  </span>
+                                ) : isConnected ? (
+                                  <span style={{
+                                    background: 'var(--status-success-soft)', color: 'var(--status-success)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Aktif &amp; Valid
+                                  </span>
+                                ) : (
+                                  <span style={{
+                                    background: 'var(--status-danger-soft)', color: 'var(--status-danger)',
+                                    padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800
+                                  }}>
+                                    Perlu Reconnect
+                                  </span>
+                                )}
 
-                      {/* Error Banner if Disconnected */}
-                      {!isConnected && errorMsg && (
-                        <div style={{
-                          background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)',
-                          borderRadius: 6, padding: '8px 12px', fontSize: 11, color: '#fca5a5',
-                          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
-                        }}>
-                          <span>⚠️ {errorMsg}</span>
-                          {acc.provider === 'repliz' && (
-                            <a
-                              href="https://repliz.com/user/account"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ color: '#93c5fd', fontWeight: 700, textDecoration: 'underline', fontSize: 11, whiteSpace: 'nowrap' }}
-                            >
-                              Buka Repliz Account ↗️
-                            </a>
-                          )}
-                        </div>
-                      )}
+                                {!isArchived ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isChecking}
+                                      onClick={() => handleCheckAccountHealth(acc.id)}
+                                      style={{
+                                        padding: '5px 10px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
+                                        color: 'var(--text-primary)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                      }}
+                                    >
+                                      {isChecking ? '...' : 'Periksa Status'}
+                                    </button>
+                                    {!isConnected && acc.provider === 'repliz' && (
+                                      <a
+                                        href="https://repliz.com/user/account"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                          padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                                          color: 'var(--status-info)', borderRadius: 6, fontSize: 11, fontWeight: 700, textDecoration: 'none'
+                                        }}
+                                      >
+                                        Reconnect
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={isArchiving}
+                                      onClick={() => handleArchiveOrRestoreAccount(acc, 'archived')}
+                                      title="Sembunyikan akun dari daftar aktif tanpa menghapus riwayat posting dan metrik"
+                                      style={{
+                                        padding: '5px 10px', background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                                        color: 'var(--status-warning)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                      }}
+                                    >
+                                      {isArchiving ? '...' : 'Arsipkan'}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isArchiving}
+                                    onClick={() => handleArchiveOrRestoreAccount(acc, 'active')}
+                                    style={{
+                                      padding: '5px 10px', background: 'var(--status-info-soft)', border: '1px solid var(--status-info)',
+                                      color: 'var(--status-info)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                    }}
+                                  >
+                                    {isArchiving ? '...' : 'Pulihkan'}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDeleteAccountDialog(acc)}
+                                  style={{
+                                    padding: '5px 10px', background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                                    color: 'var(--status-danger)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                  }}
+                                >
+                                  Hapus Permanen
+                                </button>
+                              </div>
+                            </div>
+
+                            {!isArchived && !isConnected && errorMsg && (
+                              <div style={{
+                                background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                                borderRadius: 6, padding: '8px 12px', fontSize: 11.5, color: 'var(--status-danger)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap'
+                              }}>
+                                <span>{errorMsg}</span>
+                                {acc.provider === 'repliz' && (
+                                  <a
+                                    href="https://repliz.com/user/account"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ color: 'var(--status-info)', fontWeight: 700, textDecoration: 'underline', fontSize: 11.5 }}
+                                  >
+                                    Buka Repliz Account
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Modal Footer */}
+                  <div style={{
+                    padding: '12px 20px', borderTop: '1px solid var(--border-subtle)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
+                    background: 'var(--surface-raised)'
+                  }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      Tips: Pilih &quot;Arsipkan&quot; untuk akun yang sudah pernah dipakai posting agar riwayat laporan tidak hilang.
                     </div>
-                  );
-                });
-              })()}
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700 }}>
+                      {accounts.length} akun aktif · {archivedCount} diarsipkan
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* Dialog Konfirmasi Hapus Permanen Akun Sosial Media */}
+      {deleteAccountConfirm && (
+        <div
+          onClick={() => { if (!deleteAccountConfirm.deleting) setDeleteAccountConfirm(null); }}
+          style={{
+            position: 'fixed', inset: 0, background: 'var(--overlay-backdrop)',
+            display: 'grid', placeItems: 'center', zIndex: 10020, padding: 16
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'var(--surface)', border: '1px solid var(--border-strong)', borderRadius: 16,
+              width: '100%', maxWidth: 500, padding: 20, boxShadow: 'var(--shadow-modal)',
+              color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: 14
+            }}
+          >
+            <h3 id="delete-account-dialog-title" style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+              Hapus Akun Permanen?
+            </h3>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              Anda akan menghapus akun <strong style={{ color: 'var(--text-primary)' }}>{deleteAccountConfirm.account.display_name}</strong> ({String(deleteAccountConfirm.account.platform || '').toUpperCase()}) dari database CF Studio.
             </div>
 
-            {/* Modal Footer */}
-            <div style={{
-              padding: '12px 20px', borderTop: '1px solid var(--border-subtle)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              background: 'rgba(255,255,255,0.02)'
-            }}>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                💡 Reconnect hanya diperlukan jika sesi OAuth kedaluwarsa atau password/izin diubah.
+            {deleteAccountConfirm.loadingImpact ? (
+              <div style={{ padding: 16, textAlign: 'center', fontSize: 12.5, color: 'var(--text-muted)', background: 'var(--surface-raised)', borderRadius: 8 }}>
+                Memeriksa riwayat jadwal &amp; metrik akun...
               </div>
+            ) : deleteAccountConfirm.impact ? (
+              <>
+                <div style={{
+                  display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8,
+                  padding: 12, background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)',
+                  borderRadius: 8, textAlign: 'center'
+                }}>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.activeJobs}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Jadwal Aktif</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.totalJobs}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Total Riwayat Job</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{deleteAccountConfirm.impact.metricRows}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Baris Metrik</div>
+                  </div>
+                </div>
+
+                {deleteAccountConfirm.impact.activeJobs > 0 ? (
+                  <div style={{
+                    background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                    color: 'var(--status-danger)', borderRadius: 8, padding: '10px 12px', fontSize: 12
+                  }}>
+                    <strong>Tidak bisa langsung dihapus:</strong> Akun ini masih memiliki <strong>{deleteAccountConfirm.impact.activeJobs}</strong> jadwal aktif. Batalkan jadwalnya terlebih dahulu atau pilih <strong>Arsipkan Saja</strong>.
+                  </div>
+                ) : (deleteAccountConfirm.impact.totalJobs > 0 || deleteAccountConfirm.impact.metricRows > 0) ? (
+                  <div style={{
+                    background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                    color: 'var(--status-warning)', borderRadius: 8, padding: '10px 12px', fontSize: 12
+                  }}>
+                    <strong>Peringatan data riwayat:</strong> Menghapus permanen akan ikut menghapus <strong>{deleteAccountConfirm.impact.totalJobs} riwayat jadwal/post</strong> dan <strong>{deleteAccountConfirm.impact.metricRows} data metrik performa</strong> (karena relasi CASCADE). Disarankan pilih <strong>Arsipkan Saja</strong> agar laporan tetap utuh.
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Akun ini belum memiliki jadwal maupun metrik performa, sehingga aman untuk dihapus permanen.
+                  </div>
+                )}
+              </>
+            ) : null}
+
+            {deleteAccountConfirm.account.provider === 'repliz' && (
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                Catatan: Jika akun masih terhubung di dashboard Repliz, putuskan juga di Repliz agar tidak masuk ulang saat menekan Sinkronkan Akun.
+              </div>
+            )}
+
+            {deleteAccountConfirm.error && (
+              <div style={{
+                background: 'var(--status-danger-soft)', border: '1px solid var(--status-danger)',
+                color: 'var(--status-danger)', borderRadius: 8, padding: '8px 12px', fontSize: 12
+              }}>
+                {deleteAccountConfirm.error}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => setShowAccountsModal(false)}
+                disabled={deleteAccountConfirm.deleting}
+                onClick={() => setDeleteAccountConfirm(null)}
                 style={{
-                  padding: '7px 16px', background: 'var(--surface)', border: '1px solid var(--border-strong)',
-                  color: 'var(--text-primary)', borderRadius: 8, fontSize: 11, fontWeight: 800, cursor: 'pointer'
+                  padding: '8px 14px', background: 'var(--surface-interactive)', border: '1px solid var(--border-strong)',
+                  color: 'var(--text-primary)', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
                 }}
               >
-                Tutup
+                Batal
+              </button>
+              {deleteAccountConfirm.account.status !== 'archived' && (
+                <button
+                  type="button"
+                  disabled={deleteAccountConfirm.deleting}
+                  onClick={async () => {
+                    const acc = deleteAccountConfirm.account;
+                    setDeleteAccountConfirm(null);
+                    await handleArchiveOrRestoreAccount(acc, 'archived');
+                  }}
+                  style={{
+                    padding: '8px 14px', background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)',
+                    color: 'var(--status-warning)', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
+                  }}
+                >
+                  Arsipkan Saja (Aman)
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={
+                  deleteAccountConfirm.deleting ||
+                  deleteAccountConfirm.loadingImpact ||
+                  Boolean(deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)
+                }
+                onClick={handleConfirmDeleteAccount}
+                style={{
+                  padding: '8px 14px', background: 'var(--status-danger)', border: '1px solid var(--status-danger)',
+                  color: '#ffffff', borderRadius: 8, fontSize: 12, fontWeight: 800,
+                  cursor: (deleteAccountConfirm.deleting || deleteAccountConfirm.loadingImpact || (deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)) ? 'not-allowed' : 'pointer',
+                  opacity: (deleteAccountConfirm.deleting || deleteAccountConfirm.loadingImpact || (deleteAccountConfirm.impact && deleteAccountConfirm.impact.activeJobs > 0)) ? 0.55 : 1
+                }}
+              >
+                {deleteAccountConfirm.deleting ? 'Menghapus...' : 'Hapus Permanen'}
               </button>
             </div>
           </div>
