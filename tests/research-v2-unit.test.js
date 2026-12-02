@@ -15,6 +15,13 @@ import {
   sendExtensionMessage,
   validateCopyDraftClient
 } from '../lib/research-client-helpers.js';
+import {
+  buildResearchReportRows,
+  canonicalizeMarketplaceUrl,
+  resolveReportScope,
+  sanitizeCsvCell,
+  serializeResearchReportCsv
+} from '../lib/research-report-csv.js';
 
 const SAMPLE_PRODUCT = {
   name: 'NutriBake Air Fryer Digital 4L',
@@ -214,4 +221,107 @@ test('buildExtensionStartBatchPayload: sesuai kontrak makeJob CF_Extension_v2 ta
   assert.deepEqual(payload.shopee.shopTypes, [1, 4]);
   assert.equal(payload.shopee.tag1, 'NutriBake');
   assert.equal(payload.studio.batchToken, 'tok_secret');
+});
+
+test('Laporan CSV helper: kanonisasi URL Shopee & Tokopedia, filter scope, deduplikasi, BOM & proteksi formula', () => {
+  assert.equal(
+    canonicalizeMarketplaceUrl({
+      marketplace: 'shopee',
+      source_url: 'https://shopee.co.id/Air-Fryer-Digital-4L-i.12345.67890?sp_atk=abc'
+    }),
+    'https://shopee.co.id/product/12345/67890'
+  );
+  assert.equal(
+    canonicalizeMarketplaceUrl({
+      marketplace: 'shopee',
+      source_url: 'https://s.shopee.co.id/abc',
+      raw_product: { shop_id: '12345', item_id: '67890' }
+    }),
+    'https://shopee.co.id/product/12345/67890'
+  );
+  assert.equal(
+    canonicalizeMarketplaceUrl({
+      marketplace: 'tokopedia',
+      source_url: 'https://tokopedia.com/toko-dapur/timbangan-kopi?extParam=foo'
+    }),
+    'https://www.tokopedia.com/toko-dapur/timbangan-kopi'
+  );
+
+  assert.equal(resolveReportScope('', 'awaiting_pre_studio'), 'valid');
+  assert.equal(resolveReportScope('', 'published'), 'published');
+  assert.equal(resolveReportScope('valid', 'published'), 'valid');
+  assert.throws(() => resolveReportScope('all', 'published'), (err) => err.status === 400);
+
+  const sampleItems = [
+    {
+      id: 'ri_1',
+      status: 'complete',
+      studio_mode: 'clean',
+      included: true,
+      source_url: 'https://shopee.co.id/Air-Fryer-i.111.222?sp_atk=1',
+      raw_product: { name: 'Air Fryer Asli' },
+      copy_draft: { nama_final: '=HYPERLINK("https://evil.test","Air Fryer")' },
+      affiliate_link: ''
+    },
+    {
+      id: 'ri_2',
+      status: 'complete',
+      studio_mode: 'clean',
+      included: true,
+      source_url: 'https://shopee.co.id/product/111/222',
+      raw_product: { name: 'Air Fryer Duplikat Lengkap' },
+      copy_draft: { nama_final: '=HYPERLINK("https://evil.test","Air Fryer")' },
+      affiliate_link: 'https://s.shopee.co.id/AFF_111',
+      published_product_id: 'pe_111'
+    },
+    {
+      id: 'ri_3',
+      status: 'failed',
+      studio_mode: 'clean',
+      included: true,
+      source_url: 'https://shopee.co.id/product/333/444',
+      raw_product: { name: 'Produk Gagal Scrape' }
+    },
+    {
+      id: 'ri_4',
+      status: 'complete',
+      studio_mode: 'skip',
+      included: true,
+      source_url: 'https://shopee.co.id/product/555/666',
+      raw_product: { name: 'Produk Skip Pre-Studio' }
+    },
+    {
+      id: 'ri_5',
+      status: 'partial',
+      studio_mode: 'use_original',
+      included: true,
+      source_url: 'https://tokopedia.com/alat/teko-leher-angsa?src=search',
+      raw_product: { name: 'Teko "Leher Angsa" 600ml' },
+      affiliate_link: ''
+    }
+  ];
+
+  const validRows = buildResearchReportRows(sampleItems, { scope: 'valid' });
+  assert.equal(validRows.length, 2);
+  assert.equal(validRows[0].url_marketplace, 'https://shopee.co.id/product/111/222');
+  assert.equal(validRows[0].url_affiliate, 'https://s.shopee.co.id/AFF_111');
+  assert.equal(validRows[1].url_marketplace, 'https://www.tokopedia.com/alat/teko-leher-angsa');
+  assert.equal(validRows[1].url_affiliate, '');
+
+  const pubRows = buildResearchReportRows(sampleItems, { scope: 'published' });
+  assert.equal(pubRows.length, 1);
+  assert.equal(pubRows[0].url_marketplace, 'https://shopee.co.id/product/111/222');
+
+  assert.equal(sanitizeCsvCell('=HYPERLINK("a","b")'), '"\'=HYPERLINK(""a"",""b"")"');
+  assert.equal(sanitizeCsvCell('  +1+1'), '"\'  +1+1"');
+  assert.equal(sanitizeCsvCell('\t-cmd'), '"\'\t-cmd"');
+  assert.equal(sanitizeCsvCell('@SUM(A1)'), '"\'@SUM(A1)"');
+
+  const csv = serializeResearchReportCsv(validRows);
+  assert.ok(csv.startsWith('\uFEFF"nama_produk","url_marketplace","url_affiliate"\r\n'));
+  assert.ok(csv.includes('"\'=HYPERLINK(""https://evil.test"",""Air Fryer"")"'));
+  assert.ok(csv.includes('"Teko ""Leher Angsa"" 600ml"'));
+
+  const emptyCsv = serializeResearchReportCsv([]);
+  assert.equal(emptyCsv, '\uFEFF"nama_produk","url_marketplace","url_affiliate"');
 });
