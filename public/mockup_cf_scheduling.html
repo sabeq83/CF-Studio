@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mockup UI: CF Scheduling (/content-flow?view=publishing)</title>
+  <title>Mockup UI v2: CF Scheduling Gaya ContentFlowAnalytics</title>
   <style>
     /* Semantic Design Tokens dari app/theme.css */
     :root,
@@ -15,7 +15,7 @@
       --radius-lg: 16px;
       --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       --canvas: #080c14;
       --surface: #101827;
       --surface-raised: #162235;
@@ -33,6 +33,7 @@
       --action-primary-hover: #5eead4;
       --on-action-primary: #042f2e;
       --link: #67e8f9;
+      --link-hover: #a5f3fc;
       --status-info: #60a5fa;
       --status-info-soft: rgba(96, 165, 250, 0.14);
       --status-success: #4ade80;
@@ -41,8 +42,9 @@
       --status-warning-soft: rgba(251, 191, 36, 0.14);
       --status-danger: #fb7185;
       --status-danger-soft: rgba(251, 113, 133, 0.14);
-      --status-neutral: #a78bfa;
-      --status-neutral-soft: rgba(167, 139, 250, 0.14);
+      --status-rose: #f43f5e;
+      --platform-facebook: #60a5fa;
+      --platform-youtube: #ef4444;
       --focus-ring: #a78bfa;
       --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
       --shadow-modal: 0 26px 80px rgba(0, 0, 0, 0.52);
@@ -67,6 +69,7 @@
       --action-primary-hover: #06665d;
       --on-action-primary: #ffffff;
       --link: #075ea8;
+      --link-hover: #064b86;
       --status-info: #1d63b7;
       --status-info-soft: #e8f1fc;
       --status-success: #177a43;
@@ -75,8 +78,9 @@
       --status-warning-soft: #fff3d7;
       --status-danger: #b4233d;
       --status-danger-soft: #fdebef;
-      --status-neutral: #6548bd;
-      --status-neutral-soft: #f0ecfb;
+      --status-rose: #e11d48;
+      --platform-facebook: #1769c2;
+      --platform-youtube: #c81e1e;
       --focus-ring: #6d4ed6;
       --shadow-card: 0 12px 34px rgba(31, 45, 61, 0.09);
       --shadow-modal: 0 26px 80px rgba(31, 45, 61, 0.22);
@@ -99,8 +103,7 @@
     a[href],
     button:not(:disabled),
     select:not(:disabled),
-    input[type='date']:not(:disabled),
-    summary {
+    input[type='date']:not(:disabled) {
       cursor: pointer;
     }
 
@@ -108,7 +111,7 @@
     select:disabled,
     input:disabled {
       cursor: not-allowed;
-      opacity: 0.6;
+      opacity: 0.55;
     }
 
     :focus-visible {
@@ -116,19 +119,7 @@
       outline-offset: 2px;
     }
 
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    /* Preview Bar khusus Mockup */
+    /* Bar Review Mockup */
     .mockup-bar {
       background: var(--surface-raised);
       border-bottom: 1px solid var(--border-subtle);
@@ -157,7 +148,6 @@
     .mockup-tag strong {
       color: var(--action-primary);
       font-weight: 800;
-      letter-spacing: 0.02em;
     }
 
     .mockup-controls {
@@ -184,7 +174,6 @@
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 6px;
-      transition: background var(--transition), color var(--transition);
     }
 
     .state-btn[aria-pressed='true'] {
@@ -193,9 +182,6 @@
     }
 
     .theme-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       padding: 6px 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
@@ -205,37 +191,33 @@
       font-weight: 700;
     }
 
-    .theme-btn:hover {
-      background: var(--surface-interactive);
-    }
-
-    /* Container Utama Halaman */
+    /* Shell Halaman (Mengikuti ContentFlowAnalytics) */
     .page-shell {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 24px 20px 56px;
+      padding: 24px 20px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
 
-    /* Header Halaman */
     .page-header {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 20px;
     }
 
-    .page-title-group h1 {
+    .page-header h1 {
       margin: 0;
       font-size: 24px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: var(--text-primary);
     }
 
-    .page-title-group p {
-      margin: 4px 0 0;
+    .page-header p {
+      margin: 3px 0 0;
       font-size: 13px;
       color: var(--text-muted);
     }
@@ -247,61 +229,57 @@
       flex-wrap: wrap;
     }
 
-    .btn {
+    .btn-secondary,
+    .btn-primary,
+    .btn-danger-soft {
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 700;
+      min-height: 38px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 36px;
-      padding: 7px 13px;
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      font-weight: 700;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text-primary);
       text-decoration: none;
-      transition: background var(--transition), border-color var(--transition);
+      transition: var(--transition);
     }
 
-    .btn:hover:not(:disabled) {
+    .btn-secondary {
       background: var(--surface-interactive);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-hover);
     }
 
     .btn-primary {
       background: var(--action-primary);
-      border-color: var(--action-primary);
+      border: 1px solid var(--action-primary);
       color: var(--on-action-primary);
     }
 
     .btn-primary:hover:not(:disabled) {
       background: var(--action-primary-hover);
-      border-color: var(--action-primary-hover);
     }
 
     .btn-danger-soft {
       background: var(--status-danger-soft);
-      border-color: var(--status-danger);
+      border: 1px solid var(--status-danger);
       color: var(--status-danger);
-    }
-
-    .btn-danger-soft:hover:not(:disabled) {
-      background: var(--status-danger-soft);
-      border-color: var(--status-danger);
     }
 
     .btn-sm {
       min-height: 30px;
-      padding: 4px 9px;
+      padding: 4px 10px;
       font-size: 11.5px;
       border-radius: var(--radius-xs);
     }
 
     .badge-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1px 6px;
+      padding: 1px 7px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
@@ -309,64 +287,68 @@
       color: var(--status-success);
     }
 
-    /* Bar Filter Konteks (Waktu Dropdown + Brand + Platform + Status + Cari) */
-    .filter-panel {
+    /* Filter Card (Sama gaya ContentFlowAnalytics) */
+    .filter-card {
       background: var(--surface);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      margin-bottom: 14px;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 14px;
+    }
+
+    .filter-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 750;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .filter-grid {
       display: grid;
-      grid-template-columns: minmax(175px, 1.1fr) minmax(160px, 1fr) minmax(140px, 0.85fr) minmax(150px, 0.9fr) minmax(210px, 1.4fr) auto;
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
       align-items: end;
     }
 
-    .filter-grid.has-custom-date {
-      grid-template-columns: minmax(165px, 1fr) minmax(150px, 0.95fr) minmax(155px, 0.95fr) minmax(135px, 0.85fr) minmax(145px, 0.9fr) minmax(190px, 1.25fr) auto;
-    }
-
-    .date-input {
-      height: 36px;
-      padding: 0 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--input-bg);
-      color: var(--text-primary);
-      border-radius: var(--radius-xs);
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      width: 100%;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
     .field-label {
-      font-size: 11px;
-      font-weight: 700;
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--text-muted);
+      margin-bottom: 6px;
     }
 
     .field-control {
-      height: 36px;
-      padding: 0 10px;
-      border-radius: var(--radius-xs);
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border-subtle);
       background: var(--input-bg);
       color: var(--text-primary);
       font-family: var(--font-sans);
-      font-size: 12.5px;
-      width: 100%;
+      font-size: 13px;
+      font-weight: 600;
+      min-height: 40px;
     }
 
     .search-wrap {
@@ -385,135 +367,287 @@
     }
 
     .search-input {
-      padding-left: 30px;
+      padding-left: 31px;
     }
 
-    /* Strip Ringkasan Terikat Filter */
-    .summary-strip {
-      background: var(--surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      margin-bottom: 18px;
-    }
-
-    .summary-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    .summary-scope {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-secondary);
-    }
-
-    .summary-scope strong {
-      color: var(--text-primary);
-    }
-
-    .summary-hint {
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
-    .summary-grid {
+    /* Hero KPI Status Cards (4 Kartu Terikat Filter) */
+    .hero-stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
+      gap: 14px;
     }
 
-    .metric-btn {
+    .hero-stat-btn {
       text-align: left;
-      background: var(--surface-raised);
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      padding: 12px 14px;
+      box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
-      gap: 3px;
-      transition: border-color var(--transition), background var(--transition);
+      gap: 4px;
+      transition: var(--transition);
     }
 
-    .metric-btn:hover {
-      background: var(--surface-interactive);
+    .hero-stat-btn:hover {
+      background: var(--surface-raised);
       border-color: var(--border-strong);
     }
 
-    .metric-btn[aria-pressed='true'][data-tone='info'] {
+    .hero-stat-btn[aria-pressed='true'][data-tone='info'] {
       border-color: var(--status-info);
       background: var(--status-info-soft);
     }
 
-    .metric-btn[aria-pressed='true'][data-tone='success'] {
+    .hero-stat-btn[aria-pressed='true'][data-tone='success'] {
       border-color: var(--status-success);
       background: var(--status-success-soft);
     }
 
-    .metric-btn[aria-pressed='true'][data-tone='danger'] {
+    .hero-stat-btn[aria-pressed='true'][data-tone='danger'] {
       border-color: var(--status-danger);
       background: var(--status-danger-soft);
     }
 
-    .metric-btn[aria-pressed='true'][data-tone='warning'] {
+    .hero-stat-btn[aria-pressed='true'][data-tone='warning'] {
       border-color: var(--status-warning);
       background: var(--status-warning-soft);
     }
 
-    .metric-top {
+    .hero-stat-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
       width: 100%;
     }
 
-    .metric-title {
-      font-size: 11px;
+    .hero-stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .hero-stat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .hero-stat-val {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
       font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      line-height: 1.15;
+    }
+
+    .hero-stat-sub {
+      font-size: 11.5px;
       color: var(--text-muted);
     }
 
-    .metric-dot {
+    /* Section Card (Gaya ContentFlowAnalytics) */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 750;
+      color: var(--text-primary);
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 6 Platform Cards */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .plat-card {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      transition: var(--transition);
+    }
+
+    .plat-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .plat-card[aria-pressed='true'] {
+      border-color: var(--action-primary);
+      background: var(--surface-interactive);
+    }
+
+    .plat-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .plat-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .metric-value {
-      font-size: 26px;
-      font-weight: 850;
-      line-height: 1.15;
+    .plat-count {
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      margin-top: 2px;
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-primary);
     }
 
-    .metric-sub {
-      font-size: 11.5px;
+    .plat-foot {
+      font-size: 11px;
+      font-weight: 600;
       color: var(--text-muted);
     }
 
-    /* Tabs Navigasi Mode Kerja */
+    /* Tabel Ringkasan (Brand & Produk) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .table thead th {
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .table tbody td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    .table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .table tbody tr:hover {
+      background: var(--surface-raised);
+    }
+
+    .num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .brand-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--link);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .brand-link:hover {
+      color: var(--link-hover);
+      text-decoration: underline;
+    }
+
+    .pill-num {
+      display: inline-block;
+      min-width: 26px;
+      text-align: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    .pill-info {
+      background: var(--status-info-soft);
+      color: var(--status-info);
+    }
+
+    .pill-success {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    .pill-danger {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    .pill-warning {
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+    }
+
+    .pill-zero {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    /* Tabs Area Kerja (Daftar Jadwal / Kalender) */
     .tabs-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       border-bottom: 1px solid var(--border-subtle);
-      margin-bottom: 14px;
       flex-wrap: wrap;
     }
 
     .tab-list {
       display: flex;
-      align-items: center;
       gap: 4px;
     }
 
@@ -523,13 +657,8 @@
       background: transparent;
       color: var(--text-muted);
       padding: 10px 14px;
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 800;
-      transition: color var(--transition), border-color var(--transition);
-    }
-
-    .tab-btn:hover {
-      color: var(--text-primary);
     }
 
     .tab-btn[aria-selected='true'] {
@@ -537,88 +666,9 @@
       border-bottom-color: var(--action-primary);
     }
 
-    .tabs-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-bottom: 6px;
-    }
-
-    /* Panel Tabel Jadwal */
-    .panel-card {
-      background: var(--surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
-      overflow: hidden;
-    }
-
-    .panel-head {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .panel-head-title {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: var(--text-primary);
-    }
-
-    .panel-head-meta {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-weight: 500;
-      margin-left: 6px;
-    }
-
-    .jobs-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
-
-    .jobs-table th {
-      text-align: left;
-      padding: 10px 14px;
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      background: var(--surface-raised);
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .jobs-table th:last-child {
-      text-align: right;
-    }
-
-    .jobs-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border-subtle);
-      vertical-align: top;
-    }
-
-    .jobs-table tbody tr:last-child td {
-      border-bottom: none;
-    }
-
-    .jobs-table tbody tr:hover {
-      background: var(--surface-raised);
-    }
-
-    .jobs-table tbody tr.is-selected {
-      background: var(--surface-interactive);
-      box-shadow: inset 3px 0 0 var(--action-primary);
-    }
-
+    /* Daftar Jadwal Operasional */
     .time-main {
       font-weight: 800;
-      color: var(--text-primary);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -630,35 +680,14 @@
       white-space: nowrap;
     }
 
-    .time-sub.is-published {
+    .time-sub.is-pub {
       color: var(--status-success);
       font-weight: 600;
     }
 
-    .brand-tag {
-      display: inline-block;
-      font-size: 11.5px;
-      font-weight: 800;
-      color: var(--link);
-      margin-bottom: 3px;
-    }
-
-    .product-name {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .product-empty {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-style: italic;
-    }
-
     .content-title {
-      font-weight: 750;
-      color: var(--text-primary);
-      max-width: 300px;
+      font-weight: 700;
+      max-width: 280px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -681,14 +710,11 @@
     }
 
     .plat-badge {
-      display: inline-flex;
-      align-items: center;
       padding: 1px 6px;
       border-radius: 4px;
       font-size: 10.5px;
       font-weight: 800;
       background: var(--surface-interactive);
-      color: var(--text-primary);
       border: 1px solid var(--border-subtle);
     }
 
@@ -709,25 +735,10 @@
       border-radius: 50%;
     }
 
-    .status-scheduled {
-      background: var(--status-info-soft);
-      color: var(--status-info);
-    }
-
-    .status-published {
-      background: var(--status-success-soft);
-      color: var(--status-success);
-    }
-
-    .status-failed {
-      background: var(--status-danger-soft);
-      color: var(--status-danger);
-    }
-
-    .status-retry_wait {
-      background: var(--status-warning-soft);
-      color: var(--status-warning);
-    }
+    .status-scheduled { background: var(--status-info-soft); color: var(--status-info); }
+    .status-published { background: var(--status-success-soft); color: var(--status-success); }
+    .status-failed { background: var(--status-danger-soft); color: var(--status-danger); }
+    .status-retry_wait { background: var(--status-warning-soft); color: var(--status-warning); }
 
     .error-snippet {
       margin-top: 4px;
@@ -739,12 +750,6 @@
       white-space: nowrap;
     }
 
-    .retry-snippet {
-      margin-top: 4px;
-      font-size: 11px;
-      color: var(--status-warning);
-    }
-
     .row-actions {
       display: flex;
       justify-content: flex-end;
@@ -752,23 +757,7 @@
       flex-wrap: wrap;
     }
 
-    /* Kalender Bulanan */
-    .cal-header {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .cal-month-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text-primary);
-    }
-
+    /* Kalender */
     .cal-weekdays {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -790,15 +779,18 @@
       grid-template-columns: repeat(7, 1fr);
       gap: 1px;
       background: var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
     }
 
     .cal-cell {
-      min-height: 112px;
+      min-height: 110px;
       background: var(--surface);
       padding: 8px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
 
     .cal-cell.is-muted {
@@ -809,13 +801,6 @@
     .cal-cell.is-today {
       background: var(--status-info-soft);
       box-shadow: inset 0 0 0 1px var(--status-info);
-    }
-
-    .cal-cell-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
     }
 
     .cal-day-btn {
@@ -830,13 +815,9 @@
       gap: 5px;
     }
 
-    .cal-day-btn:hover {
-      color: var(--action-primary);
-    }
-
     .today-tag {
-      background: var(--status-info);
-      color: #ffffff;
+      background: var(--action-primary);
+      color: var(--on-action-primary);
       font-size: 9.5px;
       font-weight: 800;
       padding: 1px 5px;
@@ -849,35 +830,12 @@
       gap: 4px;
     }
 
-    .cal-mini-pill {
+    .cal-mini {
       font-size: 10.5px;
       font-weight: 800;
       padding: 2px 6px;
       border-radius: 4px;
       font-variant-numeric: tabular-nums;
-    }
-
-    .cal-mini-t {
-      background: var(--status-info-soft);
-      color: var(--status-info);
-    }
-
-    .cal-mini-p {
-      background: var(--status-success-soft);
-      color: var(--status-success);
-    }
-
-    .cal-mini-f {
-      background: var(--status-danger-soft);
-      color: var(--status-danger);
-    }
-
-    .cal-preview-item {
-      font-size: 10.5px;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .cal-open-btn {
@@ -889,17 +847,11 @@
       font-weight: 700;
       padding: 4px 6px;
       border-radius: 5px;
-      text-align: center;
     }
 
-    .cal-open-btn:hover {
-      background: var(--surface-interactive);
-      color: var(--text-primary);
-    }
-
-    /* Empty, Loading, Error States */
+    /* States */
     .state-box {
-      padding: 48px 20px;
+      padding: 40px 20px;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -907,27 +859,8 @@
       gap: 10px;
     }
 
-    .state-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text-primary);
-    }
-
-    .state-desc {
-      margin: 0;
-      max-width: 460px;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .state-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 6px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
+    .state-title { margin: 0; font-size: 15px; font-weight: 800; }
+    .state-desc { margin: 0; max-width: 460px; font-size: 13px; color: var(--text-muted); }
 
     .spinner {
       width: 24px;
@@ -938,20 +871,9 @@
       animation: spin 0.7s linear infinite;
     }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    @media (prefers-reduced-motion: reduce) {
-      .spinner {
-        animation: none;
-      }
-      * {
-        transition: none !important;
-      }
-    }
-
-    /* Slide-Over Detail Drawer */
+    /* Drawer */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
@@ -982,13 +904,6 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-    }
-
-    .drawer-head h2 {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 800;
     }
 
     .drawer-body {
@@ -1001,7 +916,7 @@
 
     .kv-grid {
       display: grid;
-      grid-template-columns: 120px 1fr;
+      grid-template-columns: 115px 1fr;
       gap: 8px 12px;
       padding: 12px;
       background: var(--surface-raised);
@@ -1009,39 +924,9 @@
       border-radius: var(--radius-sm);
     }
 
-    .kv-label {
-      font-size: 11.5px;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
+    .kv-label { font-size: 11.5px; color: var(--text-muted); font-weight: 700; }
+    .kv-val { font-size: 12.5px; font-weight: 600; word-break: break-word; }
 
-    .kv-val {
-      font-size: 12.5px;
-      color: var(--text-primary);
-      font-weight: 600;
-      word-break: break-word;
-    }
-
-    .caption-box {
-      padding: 12px;
-      background: var(--input-bg);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      white-space: pre-wrap;
-    }
-
-    .error-box {
-      padding: 12px;
-      background: var(--status-danger-soft);
-      border: 1px solid var(--status-danger);
-      border-radius: var(--radius-sm);
-      font-size: 12.5px;
-      color: var(--status-danger);
-    }
-
-    /* Toast Feedback */
     .toast {
       position: fixed;
       bottom: 20px;
@@ -1049,7 +934,6 @@
       z-index: 1100;
       background: var(--surface-raised);
       border: 1px solid var(--action-primary);
-      color: var(--text-primary);
       padding: 10px 16px;
       border-radius: var(--radius-sm);
       font-size: 12.5px;
@@ -1057,78 +941,29 @@
       box-shadow: var(--shadow-card);
     }
 
-    /* Mobile Responsive Breakpoints */
-    @media (max-width: 960px) {
-      .filter-grid,
-      .filter-grid.has-custom-date {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .summary-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .cal-cell {
-        min-height: 86px;
-        padding: 6px;
-      }
+    @media (max-width: 980px) {
+      .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .platform-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
 
     @media (max-width: 640px) {
-      .page-shell {
-        padding: 16px 14px 48px;
-      }
-      .filter-grid,
-      .filter-grid.has-custom-date {
-        grid-template-columns: 1fr;
-      }
-      .btn,
-      .field-control,
-      .date-input,
-      .tab-btn {
-        min-height: 44px;
-      }
-      /* Tabel menjadi kartu per baris di layar ponsel */
-      .jobs-table,
-      .jobs-table thead,
-      .jobs-table tbody,
-      .jobs-table tr,
-      .jobs-table td {
-        display: block;
-        width: 100%;
-      }
-      .jobs-table thead {
-        display: none;
-      }
-      .jobs-table tbody tr {
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--border-subtle);
-      }
-      .jobs-table td {
-        padding: 4px 0;
-        border-bottom: none;
-      }
-      .content-title {
-        max-width: 100%;
-        white-space: normal;
-      }
-      .row-actions {
-        justify-content: flex-start;
-        margin-top: 8px;
-      }
-      .cal-weekday {
-        font-size: 10px;
-      }
-      .cal-preview-item {
-        display: none;
-      }
+      .page-shell { padding: 16px 14px 48px; }
+      .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .btn-secondary, .btn-primary, .btn-danger-soft, .field-control, .tab-btn { min-height: 44px; }
+      .jobs-table, .jobs-table thead, .jobs-table tbody, .jobs-table tr, .jobs-table td { display: block; width: 100%; }
+      .jobs-table thead { display: none; }
+      .jobs-table tbody tr { padding: 12px; border-bottom: 1px solid var(--border-subtle); }
+      .jobs-table td { padding: 4px 0; border-bottom: none; }
+      .content-title { max-width: 100%; white-space: normal; }
+      .row-actions { justify-content: flex-start; margin-top: 8px; }
     }
   </style>
 </head>
 <body>
-  <!-- Bar Kontrol Khusus Mockup (Bukan bagian dari UI produksi) -->
   <div class="mockup-bar">
     <div class="mockup-bar-inner">
       <div class="mockup-tag">
-        <strong>MOCKUP INTERAKTIF</strong>
+        <strong>MOCKUP v2 (GAYA CF PUBLISHING)</strong>
         <span>/content-flow?view=publishing [DATA SIMULASI]</span>
       </div>
       <div class="mockup-controls">
@@ -1138,45 +973,46 @@
           <button type="button" class="state-btn" data-sim-state="loading" aria-pressed="false">Loading</button>
           <button type="button" class="state-btn" data-sim-state="error" aria-pressed="false">Error</button>
         </div>
-        <button type="button" id="themeToggleBtn" class="theme-btn" aria-label="Ganti tema terang atau gelap">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="5"></circle>
-            <path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
-          </svg>
-          <span id="themeToggleLabel">Light Mode</span>
-        </button>
+        <button type="button" id="themeToggleBtn" class="theme-btn">Light Mode</button>
       </div>
     </div>
   </div>
 
   <main class="page-shell">
-    <!-- Header Halaman -->
+    <!-- Header -->
     <header class="page-header">
-      <div class="page-title-group">
+      <div>
         <h1>CF Scheduling</h1>
-        <p>Penjadwalan dan pantauan antrean tayang multi-platform berbasis WIB.</p>
+        <p>Penjadwalan, ringkasan per brand, per platform, per produk, dan pantauan status tayang (WIB).</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn" id="pauseWorkerBtn" aria-pressed="false">
-          <span id="pauseWorkerLabel">Pause Worker</span>
-        </button>
-        <button type="button" class="btn" id="accountsBtn">
+        <button type="button" class="btn-secondary" id="pauseWorkerBtn">Pause Worker</button>
+        <button type="button" class="btn-secondary" id="accountsBtn">
           <span>Status Akun</span>
           <span class="badge-count">6</span>
         </button>
-        <button type="button" class="btn btn-primary" id="openScheduleBtn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-            <path stroke-linecap="round" d="M12 5v14M5 12h14"></path>
-          </svg>
-          <span>Jadwalkan Konten</span>
-        </button>
+        <button type="button" class="btn-primary" id="openScheduleBtn">+ Jadwalkan Konten</button>
       </div>
     </header>
 
-    <!-- Bar Filter Konteks (Dropdown Waktu/Kalender + Brand + Platform + Status + Cari) -->
-    <section class="filter-panel" aria-label="Filter Jadwal Publikasi">
-      <div class="filter-grid" id="filterGrid">
-        <div class="field-group">
+    <!-- Filter Card (Gaya ContentFlowAnalytics) -->
+    <section class="filter-card" aria-label="Filter Jadwal Publikasi">
+      <div class="filter-top-row">
+        <h2 class="filter-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--action-primary)" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Filter CF Scheduling</span>
+          <span class="section-sub" id="scopeBadgeText" style="margin-left: 4px;"></span>
+        </h2>
+        <div class="filter-actions">
+          <button type="button" class="btn-secondary" id="resetFilterBtn">Reset Filter</button>
+          <button type="button" class="btn-primary" id="refreshBtn">Muat Ulang</button>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div>
           <label class="field-label" for="timePresetSelect">Waktu (WIB)</label>
           <select id="timePresetSelect" class="field-control">
             <option value="today">Hari Ini</option>
@@ -1187,12 +1023,12 @@
           </select>
         </div>
 
-        <div class="field-group" id="customDateWrap" hidden>
+        <div id="customDateWrap" hidden>
           <label class="field-label" for="datePickerInput">Tanggal (WIB)</label>
-          <input type="date" id="datePickerInput" class="date-input" value="2026-12-02" />
+          <input type="date" id="datePickerInput" class="field-control" value="2026-12-02" />
         </div>
 
-        <div class="field-group">
+        <div>
           <label class="field-label" for="brandSelect">Brand</label>
           <select id="brandSelect" class="field-control">
             <option value="all">Semua Brand</option>
@@ -1202,114 +1038,141 @@
           </select>
         </div>
 
-        <div class="field-group">
+        <div>
           <label class="field-label" for="platformSelect">Platform</label>
           <select id="platformSelect" class="field-control">
-            <option value="all">Semua Platform</option>
+            <option value="all">Semua Platform (6 Kanal)</option>
             <option value="tiktok">TikTok</option>
+            <option value="facebook">Facebook</option>
             <option value="instagram">Instagram</option>
-            <option value="facebook">Facebook Page</option>
             <option value="youtube">YouTube</option>
             <option value="threads">Threads</option>
+            <option value="linkedin">LinkedIn</option>
           </select>
         </div>
 
-        <div class="field-group">
+        <div>
           <label class="field-label" for="statusSelect">Status</label>
           <select id="statusSelect" class="field-control">
             <option value="all">Semua Status</option>
-            <option value="scheduled">Terjadwal (Scheduled)</option>
+            <option value="scheduled">Terjadwal (Aktif)</option>
             <option value="published">Published</option>
             <option value="failed">Failed / Needs Review</option>
             <option value="retry_wait">Menunggu Retry</option>
           </select>
         </div>
 
-        <div class="field-group">
+        <div>
           <label class="field-label" for="searchInput">Cari Konten / Produk / Akun</label>
           <div class="search-wrap">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
               <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
             </svg>
-            <input
-              id="searchInput"
-              type="search"
-              class="field-control search-input"
-              placeholder="Judul, ID, produk, akun..."
-            />
+            <input id="searchInput" type="search" class="field-control search-input" placeholder="Judul, ID, produk, akun..." />
           </div>
         </div>
-
-        <button type="button" id="resetFilterBtn" class="btn">Reset</button>
       </div>
     </section>
 
-    <!-- Strip Ringkasan Angka Terikat Filter -->
-    <section class="summary-strip" aria-label="Ringkasan Status Berdasarkan Filter">
-      <div class="summary-header">
-        <div class="summary-scope" id="summaryScopeText"></div>
-        <span class="summary-hint">Klik kotak angka untuk menyaring daftar berdasarkan status</span>
-      </div>
-      <div class="summary-grid">
-        <button type="button" class="metric-btn" data-metric-status="scheduled" data-tone="info" aria-pressed="false">
-          <div class="metric-top">
-            <span class="metric-title">Terjadwal</span>
-            <span class="metric-dot" style="background: var(--status-info);"></span>
-          </div>
-          <div class="metric-value" id="metricScheduled" style="color: var(--status-info);">0</div>
-          <div class="metric-sub" id="metricScheduledSub">Jadwal aktif pada tanggal ini</div>
-        </button>
+    <!-- 4 Hero KPI Cards (Terjadwal, Published, Failed, Menunggu Retry) -->
+    <section class="hero-stats" aria-label="Ringkasan Status Penjadwalan">
+      <button type="button" class="hero-stat-btn" data-metric-status="scheduled" data-tone="info" aria-pressed="false">
+        <div class="hero-stat-top">
+          <span class="hero-stat-label">Terjadwal</span>
+          <span class="hero-stat-dot" style="background: var(--status-info);"></span>
+        </div>
+        <div class="hero-stat-val" id="metricScheduled" style="color: var(--status-info);">0</div>
+        <div class="hero-stat-sub" id="metricScheduledSub">Antrean jadwal sesuai filter</div>
+      </button>
 
-        <button type="button" class="metric-btn" data-metric-status="published" data-tone="success" aria-pressed="false">
-          <div class="metric-top">
-            <span class="metric-title">Published</span>
-            <span class="metric-dot" style="background: var(--status-success);"></span>
-          </div>
-          <div class="metric-value" id="metricPublished" style="color: var(--status-success);">0</div>
-          <div class="metric-sub" id="metricPublishedSub">Terbit aktual pada tanggal ini</div>
-        </button>
+      <button type="button" class="hero-stat-btn" data-metric-status="published" data-tone="success" aria-pressed="false">
+        <div class="hero-stat-top">
+          <span class="hero-stat-label">Published</span>
+          <span class="hero-stat-dot" style="background: var(--status-success);"></span>
+        </div>
+        <div class="hero-stat-val" id="metricPublished" style="color: var(--status-success);">0</div>
+        <div class="hero-stat-sub" id="metricPublishedSub">Berdasarkan tanggal terbit aktual</div>
+      </button>
 
-        <button type="button" class="metric-btn" data-metric-status="failed" data-tone="danger" aria-pressed="false">
-          <div class="metric-top">
-            <span class="metric-title">Failed</span>
-            <span class="metric-dot" style="background: var(--status-danger);"></span>
-          </div>
-          <div class="metric-value" id="metricFailed" style="color: var(--status-danger);">0</div>
-          <div class="metric-sub">Gagal atau butuh tinjauan</div>
-        </button>
+      <button type="button" class="hero-stat-btn" data-metric-status="failed" data-tone="danger" aria-pressed="false">
+        <div class="hero-stat-top">
+          <span class="hero-stat-label">Failed</span>
+          <span class="hero-stat-dot" style="background: var(--status-danger);"></span>
+        </div>
+        <div class="hero-stat-val" id="metricFailed" style="color: var(--status-danger);">0</div>
+        <div class="hero-stat-sub">Gagal atau butuh tindakan</div>
+      </button>
 
-        <button type="button" class="metric-btn" data-metric-status="retry_wait" data-tone="warning" aria-pressed="false">
-          <div class="metric-top">
-            <span class="metric-title">Menunggu Retry</span>
-            <span class="metric-dot" style="background: var(--status-warning);"></span>
-          </div>
-          <div class="metric-value" id="metricRetry" style="color: var(--status-warning);">0</div>
-          <div class="metric-sub">Percobaan ulang otomatis</div>
-        </button>
-      </div>
+      <button type="button" class="hero-stat-btn" data-metric-status="retry_wait" data-tone="warning" aria-pressed="false">
+        <div class="hero-stat-top">
+          <span class="hero-stat-label">Menunggu Retry</span>
+          <span class="hero-stat-dot" style="background: var(--status-warning);"></span>
+        </div>
+        <div class="hero-stat-val" id="metricRetry" style="color: var(--status-warning);">0</div>
+        <div class="hero-stat-sub">Percobaan ulang otomatis</div>
+      </button>
     </section>
 
-    <!-- Tabs Mode Tampilan -->
-    <div class="tabs-bar">
-      <div class="tab-list" role="tablist" aria-label="Tampilan penjadwalan">
-        <button type="button" role="tab" class="tab-btn" data-tab="list" aria-selected="true" id="tabList">
-          Daftar Jadwal (<span id="tabListCount">0</span>)
-        </button>
-        <button type="button" role="tab" class="tab-btn" data-tab="calendar" aria-selected="false" id="tabCalendar">
-          Kalender Bulanan
-        </button>
+    <!-- 6 Platform Cards -->
+    <section class="section-card" aria-label="Distribusi per Platform">
+      <div class="section-head">
+        <h3 class="section-title">Distribusi Jadwal &amp; Tayang per Platform</h3>
+        <span class="section-sub">Klik kartu platform untuk memfilter fokus kanal</span>
       </div>
-      <div class="tabs-right">
-        <button type="button" class="btn btn-sm btn-danger-soft" id="clearFailedBtn" hidden>
-          Bersihkan Gagal (<span id="clearFailedCount">0</span>)
-        </button>
-        <button type="button" class="btn btn-sm" id="refreshBtn">Muat Ulang</button>
-      </div>
-    </div>
+      <div class="platform-grid" id="platformGrid"></div>
+    </section>
 
-    <!-- Konten Utama -->
-    <section class="panel-card" id="mainPanel" aria-live="polite"></section>
+    <!-- Ringkasan per Brand -->
+    <section class="section-card" aria-label="Ringkasan per Brand">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">Ringkasan per Brand</h3>
+          <span class="section-sub">Klik nama brand untuk memfilter seluruh halaman ke brand tersebut</span>
+        </div>
+        <span class="section-sub" id="brandSummaryCount">0 brand dalam scope</span>
+      </div>
+      <div id="brandSummaryWrap"></div>
+    </section>
+
+    <!-- Ringkasan per Produk (Ditampilkan di tabel tanpa filter dropdown atas) -->
+    <section class="section-card" aria-label="Ringkasan per Produk">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">Ringkasan per Produk</h3>
+          <span class="section-sub" id="productSummaryCount">0 produk dalam scope</span>
+        </div>
+        <div class="search-wrap" style="min-width: 240px;">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
+          </svg>
+          <input id="productTableSearch" type="search" class="field-control search-input" placeholder="Cari produk di tabel ini..." style="min-height: 36px;" />
+        </div>
+      </div>
+      <div id="productSummaryWrap"></div>
+    </section>
+
+    <!-- Detail Daftar Jadwal & Kalender Bulanan -->
+    <section class="section-card" aria-label="Daftar Jadwal dan Kalender">
+      <div class="tabs-bar">
+        <div class="tab-list" role="tablist" aria-label="Mode Daftar dan Kalender">
+          <button type="button" role="tab" class="tab-btn" id="tabList" aria-selected="true">
+            Daftar Jadwal (<span id="tabListCount">0</span>)
+          </button>
+          <button type="button" role="tab" class="tab-btn" id="tabCalendar" aria-selected="false">
+            Kalender Bulanan
+          </button>
+        </div>
+        <div style="display:flex; gap:8px; padding-bottom: 8px;">
+          <button type="button" class="btn-danger-soft btn-sm" id="clearFailedBtn" hidden>
+            Bersihkan Gagal (<span id="clearFailedCount">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <div id="mainPanel" aria-live="polite"></div>
+    </section>
   </main>
 
   <!-- Slide-Over Detail Drawer -->
@@ -1317,249 +1180,129 @@
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
     <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
       <div class="drawer-head">
-        <h2 id="drawerTitle">Detail Jadwal Publikasi</h2>
-        <button type="button" class="btn btn-sm" id="closeDrawerBtn" aria-label="Tutup panel detail">Tutup</button>
+        <h2 id="drawerTitle" style="margin:0; font-size:15px; font-weight:800;">Detail Jadwal Publikasi</h2>
+        <button type="button" class="btn-secondary btn-sm" id="closeDrawerBtn">Tutup</button>
       </div>
       <div class="drawer-body" id="drawerBody"></div>
     </aside>
   </div>
 
-  <!-- Toast Notifikasi -->
   <div class="toast" id="toastBox" role="status" hidden></div>
 
   <script>
-    // Data Simulasi realistis berbasis struktur publishing_jobs & content_flow_items (WIB)
     const TODAY_WIB = '2026-12-02';
     const YESTERDAY_WIB = '2026-12-01';
     const TOMORROW_WIB = '2026-12-03';
 
-    const SAMPLE_JOBS = [
-      {
-        id: 'pub_01',
-        content_id: 'mul_261202_oat01',
-        brand_profile: 'nutribake_id',
-        product_name: 'Rolled Oat Premium 500g',
-        content_title: 'Sarapan Oat Hangat 3 Menit Tanpa Gula Tambahan',
-        platform: 'tiktok',
-        account_name: '@nutribake.id',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '08:30',
-        published_date_wib: '2026-12-02',
-        published_time_wib: '08:32',
-        status: 'published',
-        external_permalink: 'https://www.tiktok.com/@nutribake.id/video/1',
-        caption: 'Menu sarapan praktis 3 menit pakai Rolled Oat 500g. Cocok untuk pagi yang padat.'
-      },
-      {
-        id: 'pub_02',
-        content_id: 'opc_261201_coco2',
-        brand_profile: 'nutribake_id',
-        product_name: 'Premix Cocoa Powder 250g',
-        content_title: 'Minuman Cokelat Klasik Tanpa Krimer',
-        platform: 'instagram',
-        account_name: '@nutribake_id',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-01',
-        scheduled_time_wib: '23:50',
-        published_date_wib: '2026-12-02',
-        published_time_wib: '00:04',
-        status: 'published',
-        external_permalink: 'https://www.instagram.com/reel/abc123/',
-        caption: 'Jadwal malam 1 Des yang baru terbit aktual lewat tengah malam 2 Des WIB.'
-      },
-      {
-        id: 'pub_03',
-        content_id: 'mul_261202_chia3',
-        brand_profile: 'nutribake_id',
-        product_name: 'Organic Chia Seed 200g',
-        content_title: 'Overnight Chia Pudding Tinggi Serat',
-        platform: 'facebook',
-        account_name: 'NutriBake Official',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '11:00',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'failed',
-        last_error: 'Token Facebook Page kadaluwarsa (OAuth 190). Perlu sambung ulang.',
-        caption: 'Siapkan malam ini, nikmati dingin besok pagi dengan Chia Seed 200g.'
-      },
-      {
-        id: 'pub_04',
-        content_id: 'opc_261202_oat04',
-        brand_profile: 'nutribake_id',
-        product_name: 'Rolled Oat Premium 500g',
-        content_title: 'Cookies Oat Panggang Renyah 4 Bahan',
-        platform: 'youtube',
-        account_name: 'NutriBake Dapur',
-        media_type: 'shorts',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '16:30',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'scheduled',
-        caption: 'Camilan panggang sederhana dari Rolled Oat 500g untuk sore hari.'
-      },
-      {
-        id: 'pub_05',
-        content_id: 'mul_261202_herb5',
-        brand_profile: 'dapur_botani',
-        product_name: 'Minyak Kemiri Bakar 100ml',
-        content_title: 'Cara Pakai Minyak Kemiri Sebelum Keramas',
-        platform: 'tiktok',
-        account_name: '@dapurbotani.id',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '10:00',
-        published_date_wib: '2026-12-02',
-        published_time_wib: '10:01',
-        status: 'published',
-        external_permalink: 'https://www.tiktok.com/@dapurbotani.id/video/5',
-        caption: 'Perawatan rambut rutin dengan Minyak Kemiri Bakar 100ml.'
-      },
-      {
-        id: 'pub_06',
-        content_id: 'opc_261202_tea06',
-        brand_profile: 'dapur_botani',
-        product_name: 'Teh Bunga Telang Kering 50g',
-        content_title: 'Seduhan Telang Lemon Hangat Sore Hari',
-        platform: 'instagram',
-        account_name: '@dapurbotani',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '17:00',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'retry_wait',
-        retry_time_wib: '17:15',
-        last_error: 'Timeout unggah media sementara ke server Repliz (504).',
-        caption: 'Warna biru alami dari bunga telang kering pilihan.'
-      },
-      {
-        id: 'pub_07',
-        content_id: 'rec_261202_tips7',
-        brand_profile: 'siasat_sehat',
-        product_name: '',
-        content_title: '3 Kebiasaan Minum Air Putih Setelah Bangun Tidur',
-        platform: 'threads',
-        account_name: '@siasatsehat',
-        media_type: 'text_only',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-02',
-        scheduled_time_wib: '19:00',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'scheduled',
-        caption: 'Konten edukasi non-produk: mulai pagi dengan segelas air hangat.'
-      },
-      {
-        id: 'pub_08',
-        content_id: 'mul_261201_oat08',
-        brand_profile: 'nutribake_id',
-        product_name: 'Rolled Oat Premium 500g',
-        content_title: 'Smoothie Bowl Pisang Oat Dingin',
-        platform: 'tiktok',
-        account_name: '@nutribake.id',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-01',
-        scheduled_time_wib: '13:00',
-        published_date_wib: '2026-12-01',
-        published_time_wib: '13:02',
-        status: 'published',
-        external_permalink: 'https://www.tiktok.com/@nutribake.id/video/8',
-        caption: 'Segar dan mengenyangkan untuk makan siang.'
-      },
-      {
-        id: 'pub_09',
-        content_id: 'opc_261201_tea09',
-        brand_profile: 'dapur_botani',
-        product_name: 'Teh Bunga Telang Kering 50g',
-        content_title: 'Cara Menyimpan Bunga Telang Agar Tetap Kering',
-        platform: 'facebook',
-        account_name: 'Dapur Botani ID',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-01',
-        scheduled_time_wib: '15:30',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'failed',
-        last_error: 'Rasio video tidak memenuhi syarat Facebook Reels (400).',
-        caption: 'Simpan dalam wadah kedap udara jauh dari sinar matahari.'
-      },
-      {
-        id: 'pub_10',
-        content_id: 'mul_261203_oat10',
-        brand_profile: 'nutribake_id',
-        product_name: 'Premix Cocoa Powder 250g',
-        content_title: 'Brownies Kukus Takaran Sendok',
-        platform: 'instagram',
-        account_name: '@nutribake_id',
-        media_type: 'reels',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-03',
-        scheduled_time_wib: '10:00',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'scheduled',
-        caption: 'Praktis tanpa oven menggunakan Premix Cocoa Powder 250g.'
-      },
-      {
-        id: 'pub_11',
-        content_id: 'opc_261203_herb11',
-        brand_profile: 'dapur_botani',
-        product_name: 'Minyak Kemiri Bakar 100ml',
-        content_title: 'Pijat Kulit Kepala 5 Menit Sebelum Tidur',
-        platform: 'youtube',
-        account_name: 'Dapur Botani Channel',
-        media_type: 'shorts',
-        publish_mode: 'live',
-        scheduled_date_wib: '2026-12-03',
-        scheduled_time_wib: '19:30',
-        published_date_wib: null,
-        published_time_wib: null,
-        status: 'scheduled',
-        caption: 'Langkah sederhana menjaga kekuatan akar rambut.'
-      }
+    const PLATFORMS = [
+      { key: 'tiktok', label: 'TikTok', color: 'var(--action-primary)' },
+      { key: 'facebook', label: 'Facebook', color: 'var(--platform-facebook)' },
+      { key: 'instagram', label: 'Instagram', color: 'var(--status-rose)' },
+      { key: 'youtube', label: 'YouTube', color: 'var(--platform-youtube)' },
+      { key: 'threads', label: 'Threads', color: 'var(--text-secondary)' },
+      { key: 'linkedin', label: 'LinkedIn', color: 'var(--status-info)' }
     ];
-
-    const state = {
-      jobs: SAMPLE_JOBS.map((j) => ({ ...j })),
-      datePreset: 'today', // 'all' | 'yesterday' | 'today' | 'tomorrow' | 'custom'
-      selectedDate: TODAY_WIB,
-      brand: 'all',
-      platform: 'all',
-      status: 'all',
-      search: '',
-      activeTab: 'list', // 'list' | 'calendar'
-      simState: 'ready', // 'ready' | 'empty' | 'loading' | 'error'
-      selectedJobId: null,
-      calendarMonth: { year: 2026, month: 11 }, // 0-indexed: 11 = Desember 2026
-      isPaused: false
-    };
-
-    const PLATFORM_LABELS = {
-      tiktok: 'TikTok',
-      instagram: 'Instagram',
-      facebook: 'Facebook',
-      youtube: 'YouTube',
-      threads: 'Threads',
-      linkedin: 'LinkedIn'
-    };
 
     const STATUS_LABELS = {
       scheduled: 'Terjadwal',
       published: 'Published',
       failed: 'Failed',
       retry_wait: 'Menunggu Retry'
+    };
+
+    const SAMPLE_JOBS = [
+      {
+        id: 'pub_01', content_id: 'mul_261202_oat01', brand_profile: 'nutribake_id',
+        product_name: 'Rolled Oat Premium 500g', content_title: 'Sarapan Oat Hangat 3 Menit Tanpa Gula Tambahan',
+        platform: 'tiktok', account_name: '@nutribake.id', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '08:30',
+        published_date_wib: '2026-12-02', published_time_wib: '08:32', status: 'published',
+        external_permalink: 'https://www.tiktok.com/@nutribake.id/video/1'
+      },
+      {
+        id: 'pub_02', content_id: 'opc_261201_coco2', brand_profile: 'nutribake_id',
+        product_name: 'Premix Cocoa Powder 250g', content_title: 'Minuman Cokelat Klasik Tanpa Krimer',
+        platform: 'instagram', account_name: '@nutribake_id', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-01', scheduled_time_wib: '23:50',
+        published_date_wib: '2026-12-02', published_time_wib: '00:04', status: 'published',
+        external_permalink: 'https://www.instagram.com/reel/abc123/'
+      },
+      {
+        id: 'pub_03', content_id: 'mul_261202_chia3', brand_profile: 'nutribake_id',
+        product_name: 'Organic Chia Seed 200g', content_title: 'Overnight Chia Pudding Tinggi Serat',
+        platform: 'facebook', account_name: 'NutriBake Official', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '11:00',
+        published_date_wib: null, published_time_wib: null, status: 'failed',
+        last_error: 'Token Facebook Page kadaluwarsa (OAuth 190).'
+      },
+      {
+        id: 'pub_04', content_id: 'opc_261202_oat04', brand_profile: 'nutribake_id',
+        product_name: 'Rolled Oat Premium 500g', content_title: 'Cookies Oat Panggang Renyah 4 Bahan',
+        platform: 'youtube', account_name: 'NutriBake Dapur', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '16:30',
+        published_date_wib: null, published_time_wib: null, status: 'scheduled'
+      },
+      {
+        id: 'pub_05', content_id: 'mul_261202_herb5', brand_profile: 'dapur_botani',
+        product_name: 'Minyak Kemiri Bakar 100ml', content_title: 'Cara Pakai Minyak Kemiri Sebelum Keramas',
+        platform: 'tiktok', account_name: '@dapurbotani.id', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '10:00',
+        published_date_wib: '2026-12-02', published_time_wib: '10:01', status: 'published',
+        external_permalink: 'https://www.tiktok.com/@dapurbotani.id/video/5'
+      },
+      {
+        id: 'pub_06', content_id: 'opc_261202_tea06', brand_profile: 'dapur_botani',
+        product_name: 'Teh Bunga Telang Kering 50g', content_title: 'Seduhan Telang Lemon Hangat Sore Hari',
+        platform: 'instagram', account_name: '@dapurbotani', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '17:00',
+        published_date_wib: null, published_time_wib: null, status: 'retry_wait',
+        retry_time_wib: '17:15', last_error: 'Timeout unggah media ke Repliz (504).'
+      },
+      {
+        id: 'pub_07', content_id: 'rec_261202_tips7', brand_profile: 'siasat_sehat',
+        product_name: '', content_title: '3 Kebiasaan Minum Air Putih Setelah Bangun Tidur',
+        platform: 'threads', account_name: '@siasatsehat', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-02', scheduled_time_wib: '19:00',
+        published_date_wib: null, published_time_wib: null, status: 'scheduled'
+      },
+      {
+        id: 'pub_08', content_id: 'mul_261201_oat08', brand_profile: 'nutribake_id',
+        product_name: 'Rolled Oat Premium 500g', content_title: 'Smoothie Bowl Pisang Oat Dingin',
+        platform: 'tiktok', account_name: '@nutribake.id', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-01', scheduled_time_wib: '13:00',
+        published_date_wib: '2026-12-01', published_time_wib: '13:02', status: 'published'
+      },
+      {
+        id: 'pub_09', content_id: 'opc_261201_tea09', brand_profile: 'dapur_botani',
+        product_name: 'Teh Bunga Telang Kering 50g', content_title: 'Cara Menyimpan Bunga Telang Agar Tetap Kering',
+        platform: 'facebook', account_name: 'Dapur Botani ID', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-01', scheduled_time_wib: '15:30',
+        published_date_wib: null, published_time_wib: null, status: 'failed',
+        last_error: 'Rasio video tidak memenuhi syarat Facebook Reels (400).'
+      },
+      {
+        id: 'pub_10', content_id: 'mul_261203_oat10', brand_profile: 'nutribake_id',
+        product_name: 'Premix Cocoa Powder 250g', content_title: 'Brownies Kukus Takaran Sendok',
+        platform: 'instagram', account_name: '@nutribake_id', publish_mode: 'live',
+        scheduled_date_wib: '2026-12-03', scheduled_time_wib: '10:00',
+        published_date_wib: null, published_time_wib: null, status: 'scheduled'
+      }
+    ];
+
+    const state = {
+      jobs: SAMPLE_JOBS.map((j) => ({ ...j })),
+      datePreset: 'today',
+      selectedDate: TODAY_WIB,
+      brand: 'all',
+      platform: 'all',
+      status: 'all',
+      search: '',
+      productSearch: '',
+      activeTab: 'list',
+      simState: 'ready',
+      selectedJobId: null,
+      calendarMonth: { year: 2026, month: 11 },
+      isPaused: false
     };
 
     function escapeHtml(str) {
@@ -1573,138 +1316,288 @@
     function formatIndoDate(dateStr) {
       if (!dateStr) return 'Semua Hari';
       const dt = new Date(dateStr + 'T00:00:00+07:00');
-      return dt.toLocaleDateString('id-ID', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'Asia/Jakarta'
-      });
+      return dt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
     }
 
     function formatShortDate(dateStr) {
       if (!dateStr) return '';
       const dt = new Date(dateStr + 'T00:00:00+07:00');
-      return dt.toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'Asia/Jakarta'
-      });
-    }
-
-    function shiftDateStr(dateStr, deltaDays) {
-      const base = new Date((dateStr || TODAY_WIB) + 'T12:00:00Z');
-      base.setUTCDate(base.getUTCDate() + deltaDays);
-      return base.toISOString().slice(0, 10);
+      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
     }
 
     function showToast(msg) {
       const box = document.getElementById('toastBox');
       box.textContent = msg;
       box.hidden = false;
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => {
-        box.hidden = true;
-      }, 2800);
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { box.hidden = true; }, 2600);
     }
 
-    function matchesNonDateFilters(job) {
+    function matchesSearchAndBrand(job) {
       if (state.brand !== 'all' && job.brand_profile !== state.brand) return false;
-      if (state.platform !== 'all' && job.platform !== state.platform) return false;
       if (state.search.trim()) {
         const q = state.search.trim().toLowerCase();
-        const hay = [
-          job.content_title,
-          job.content_id,
-          job.product_name,
-          job.account_name,
-          job.brand_profile
-        ].join(' ').toLowerCase();
+        const hay = [job.content_title, job.content_id, job.product_name, job.account_name, job.brand_profile].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     }
 
-    function matchesDateForMetrics(job, targetDate) {
+    function matchesDate(job, targetDate) {
       if (!targetDate) return true;
-      if (job.status === 'published') {
-        // Patokan tanggal Published: tanggal aktual terbit (published_at WIB)
-        return (job.published_date_wib || job.scheduled_date_wib) === targetDate;
-      }
-      // Terjadwal, Failed, Menunggu Retry: berdasarkan tanggal jadwalnya (scheduled_at WIB)
+      if (job.status === 'published') return (job.published_date_wib || job.scheduled_date_wib) === targetDate;
       return job.scheduled_date_wib === targetDate;
     }
 
-    function getScopedJobsForMetrics() {
+    function getBaseDateScopedJobs(includePlatformFilter = true) {
+      if (state.simState === 'empty' || state.simState === 'error' || state.simState === 'loading') return [];
       const targetDate = state.datePreset === 'all' ? null : state.selectedDate;
       return state.jobs.filter((job) => {
-        if (!matchesNonDateFilters(job)) return false;
-        return matchesDateForMetrics(job, targetDate);
+        if (!matchesSearchAndBrand(job)) return false;
+        if (includePlatformFilter && state.platform !== 'all' && job.platform !== state.platform) return false;
+        return matchesDate(job, targetDate);
       });
     }
 
     function getFilteredListJobs() {
-      const base = getScopedJobsForMetrics();
+      const base = getBaseDateScopedJobs(true);
       if (state.status === 'all') return base;
-      return base.filter((job) => job.status === state.status);
+      return base.filter((j) => j.status === state.status);
     }
 
     function renderFilterControls() {
-      const timeSelect = document.getElementById('timePresetSelect');
-      const customWrap = document.getElementById('customDateWrap');
-      const filterGrid = document.getElementById('filterGrid');
-      const dateInput = document.getElementById('datePickerInput');
-
-      timeSelect.value = state.datePreset;
-      const isCustom = state.datePreset === 'custom';
-      customWrap.hidden = !isCustom;
-      filterGrid.classList.toggle('has-custom-date', isCustom);
-      dateInput.value = state.selectedDate || TODAY_WIB;
-
+      document.getElementById('timePresetSelect').value = state.datePreset;
+      document.getElementById('customDateWrap').hidden = state.datePreset !== 'custom';
+      document.getElementById('datePickerInput').value = state.selectedDate || TODAY_WIB;
       document.getElementById('brandSelect').value = state.brand;
       document.getElementById('platformSelect').value = state.platform;
       document.getElementById('statusSelect').value = state.status;
       document.getElementById('searchInput').value = state.search;
+      document.getElementById('productTableSearch').value = state.productSearch;
+
+      const scopeLabel = [
+        state.datePreset === 'all' ? 'Semua Hari (WIB)' : `${formatIndoDate(state.selectedDate)} (WIB)`,
+        state.brand === 'all' ? 'Semua Brand' : `@${state.brand}`
+      ].join(' · ');
+      document.getElementById('scopeBadgeText').textContent = scopeLabel;
     }
 
-    function renderSummaryStrip() {
-      const scoped = state.simState === 'empty' ? [] : getScopedJobsForMetrics();
-      const countScheduled = scoped.filter((j) => j.status === 'scheduled').length;
-      const countPublished = scoped.filter((j) => j.status === 'published').length;
-      const countFailed = scoped.filter((j) => j.status === 'failed').length;
-      const countRetry = scoped.filter((j) => j.status === 'retry_wait').length;
+    function renderHeroMetrics() {
+      const scoped = getBaseDateScopedJobs(true);
+      const isLoading = state.simState === 'loading';
+      const cntT = scoped.filter((j) => j.status === 'scheduled').length;
+      const cntP = scoped.filter((j) => j.status === 'published').length;
+      const cntF = scoped.filter((j) => j.status === 'failed').length;
+      const cntR = scoped.filter((j) => j.status === 'retry_wait').length;
 
-      document.getElementById('metricScheduled').textContent = state.simState === 'loading' ? '...' : String(countScheduled);
-      document.getElementById('metricPublished').textContent = state.simState === 'loading' ? '...' : String(countPublished);
-      document.getElementById('metricFailed').textContent = state.simState === 'loading' ? '...' : String(countFailed);
-      document.getElementById('metricRetry').textContent = state.simState === 'loading' ? '...' : String(countRetry);
+      document.getElementById('metricScheduled').textContent = isLoading ? '...' : String(cntT);
+      document.getElementById('metricPublished').textContent = isLoading ? '...' : String(cntP);
+      document.getElementById('metricFailed').textContent = isLoading ? '...' : String(cntF);
+      document.getElementById('metricRetry').textContent = isLoading ? '...' : String(cntR);
 
-      const scopeParts = [];
-      scopeParts.push(state.datePreset === 'all' ? 'Semua Tanggal (WIB)' : `${formatIndoDate(state.selectedDate)} (WIB)`);
-      scopeParts.push(state.brand === 'all' ? 'Semua Brand' : `@${state.brand}`);
-      if (state.platform !== 'all') scopeParts.push(PLATFORM_LABELS[state.platform] || state.platform);
-      if (state.search.trim()) scopeParts.push(`Cari: "${state.search.trim()}"`);
+      const dateText = state.datePreset === 'all' ? 'semua hari' : formatShortDate(state.selectedDate);
+      document.getElementById('metricScheduledSub').textContent = `Jadwal pada ${dateText}`;
+      document.getElementById('metricPublishedSub').textContent = `Terbit aktual pada ${dateText}`;
 
-      document.getElementById('summaryScopeText').innerHTML =
-        `Ringkasan scope: <strong>${escapeHtml(scopeParts.join(' · '))}</strong>`;
-
-      const dateHint = state.datePreset === 'all' ? 'Semua tanggal' : formatShortDate(state.selectedDate);
-      document.getElementById('metricScheduledSub').textContent =
-        state.datePreset === 'all' ? 'Antrean aktif semua hari' : `Jadwal pada ${dateHint}`;
-      document.getElementById('metricPublishedSub').textContent =
-        state.datePreset === 'all' ? 'Total berhasil tayang' : `Terbit aktual pada ${dateHint}`;
-
-      document.querySelectorAll('.metric-btn').forEach((btn) => {
+      document.querySelectorAll('.hero-stat-btn').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.metricStatus === state.status));
       });
 
       const clearBtn = document.getElementById('clearFailedBtn');
-      if (countFailed > 0 && state.simState === 'ready') {
-        clearBtn.hidden = false;
-        document.getElementById('clearFailedCount').textContent = String(countFailed);
-      } else {
-        clearBtn.hidden = true;
+      clearBtn.hidden = !(cntF > 0 && state.simState === 'ready');
+      document.getElementById('clearFailedCount').textContent = String(cntF);
+    }
+
+    function renderPlatformCards() {
+      // Gunakan scope tanpa platform agar semua 6 kartu tetap terlihat angka perbandingannya
+      const scopedNoPlat = getBaseDateScopedJobs(false);
+      const grid = document.getElementById('platformGrid');
+
+      grid.innerHTML = PLATFORMS.map((pl) => {
+        const list = scopedNoPlat.filter((j) => j.platform === pl.key);
+        const total = list.length;
+        const t = list.filter((j) => j.status === 'scheduled' || j.status === 'retry_wait').length;
+        const p = list.filter((j) => j.status === 'published').length;
+        const f = list.filter((j) => j.status === 'failed').length;
+        const isSel = state.platform === pl.key;
+        const sub = total > 0 ? `${t} Terjadwal · ${p} Pub · ${f} Fail` : '0 item pada filter ini';
+        return `
+          <button type="button" class="plat-card" data-plat-key="${pl.key}" aria-pressed="${isSel}">
+            <span class="plat-name">
+              <span class="plat-dot" style="background:${pl.color};"></span>
+              <span>${pl.label}</span>
+            </span>
+            <span class="plat-count">${state.simState === 'loading' ? '...' : total}</span>
+            <span class="plat-foot">${escapeHtml(sub)}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-plat-key]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.platKey;
+          state.platform = state.platform === key ? 'all' : key;
+          renderAll();
+        });
+      });
+    }
+
+    function aggregateGroupRows(jobsList, keyFn, metaFn) {
+      const map = new Map();
+      for (const j of jobsList) {
+        const k = keyFn(j);
+        if (!map.has(k)) {
+          map.set(k, {
+            ...metaFn(j),
+            total: 0, scheduled: 0, published: 0, failed: 0, retry_wait: 0,
+            tiktok: 0, facebook: 0, instagram: 0, youtube: 0, threads: 0, linkedin: 0
+          });
+        }
+        const row = map.get(k);
+        row.total += 1;
+        if (j.status === 'scheduled') row.scheduled += 1;
+        else if (j.status === 'published') row.published += 1;
+        else if (j.status === 'failed') row.failed += 1;
+        else if (j.status === 'retry_wait') row.retry_wait += 1;
+        if (row[j.platform] !== undefined) row[j.platform] += 1;
       }
+      return Array.from(map.values()).sort((a, b) => b.total - a.total);
+    }
+
+    function renderPillNum(val, cls) {
+      if (!val) return `<span class="pill-zero">0</span>`;
+      return `<span class="pill-num ${cls}">${val}</span>`;
+    }
+
+    function renderBrandSummary() {
+      const scoped = getBaseDateScopedJobs(true);
+      const rows = aggregateGroupRows(scoped, (j) => j.brand_profile, (j) => ({ brand: j.brand_profile }));
+      document.getElementById('brandSummaryCount').textContent = `${rows.length} brand dalam scope`;
+      const wrap = document.getElementById('brandSummaryWrap');
+
+      if (state.simState === 'loading') {
+        wrap.innerHTML = `<div class="state-box"><div class="spinner"></div><p class="state-desc">Memuat ringkasan brand...</p></div>`;
+        return;
+      }
+      if (rows.length === 0) {
+        wrap.innerHTML = `<div class="state-box"><p class="state-desc">Tidak ada data brand pada filter ini.</p></div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Brand</th>
+                <th class="num">Total</th>
+                <th class="num">Terjadwal</th>
+                <th class="num">Published</th>
+                <th class="num">Failed</th>
+                <th class="num">Retry</th>
+                ${PLATFORMS.map((pl) => `<th class="num">${pl.label}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td>
+                    <button type="button" class="brand-link" data-pick-brand="${escapeHtml(r.brand)}">
+                      @${escapeHtml(r.brand)}
+                    </button>
+                  </td>
+                  <td class="num"><strong>${r.total}</strong></td>
+                  <td class="num">${renderPillNum(r.scheduled, 'pill-info')}</td>
+                  <td class="num">${renderPillNum(r.published, 'pill-success')}</td>
+                  <td class="num">${renderPillNum(r.failed, 'pill-danger')}</td>
+                  <td class="num">${renderPillNum(r.retry_wait, 'pill-warning')}</td>
+                  ${PLATFORMS.map((pl) => `<td class="num">${r[pl.key] || '<span class="pill-zero">0</span>'}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      wrap.querySelectorAll('[data-pick-brand]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const b = btn.dataset.pickBrand;
+          state.brand = state.brand === b ? 'all' : b;
+          renderAll();
+        });
+      });
+    }
+
+    function renderProductSummary() {
+      const scoped = getBaseDateScopedJobs(true);
+      const q = state.productSearch.trim().toLowerCase();
+      let rows = aggregateGroupRows(
+        scoped,
+        (j) => `${j.brand_profile}__${j.product_name || 'Non-produk / Umum'}`,
+        (j) => ({ brand: j.brand_profile, product: j.product_name || 'Non-produk / Umum' })
+      );
+      if (q) {
+        rows = rows.filter((r) => r.product.toLowerCase().includes(q) || r.brand.toLowerCase().includes(q));
+      }
+
+      document.getElementById('productSummaryCount').textContent = `Menampilkan ${rows.length} produk dalam scope`;
+      const wrap = document.getElementById('productSummaryWrap');
+
+      if (state.simState === 'loading') {
+        wrap.innerHTML = `<div class="state-box"><div class="spinner"></div><p class="state-desc">Memuat ringkasan produk...</p></div>`;
+        return;
+      }
+      if (rows.length === 0) {
+        wrap.innerHTML = `<div class="state-box"><p class="state-desc">Tidak ada data produk pada filter ini.</p></div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Nama Produk</th>
+                <th>Brand</th>
+                <th class="num">Total</th>
+                <th class="num">Terjadwal</th>
+                <th class="num">Published</th>
+                <th class="num">Failed</th>
+                ${PLATFORMS.map((pl) => `<th class="num">${pl.label}</th>`).join('')}
+                <th style="text-align:right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td><strong>${escapeHtml(r.product)}</strong></td>
+                  <td><span style="color:var(--link); font-weight:700;">@${escapeHtml(r.brand)}</span></td>
+                  <td class="num"><strong>${r.total}</strong></td>
+                  <td class="num">${renderPillNum(r.scheduled, 'pill-info')}</td>
+                  <td class="num">${renderPillNum(r.published, 'pill-success')}</td>
+                  <td class="num">${renderPillNum(r.failed, 'pill-danger')}</td>
+                  ${PLATFORMS.map((pl) => `<td class="num">${r[pl.key] || '<span class="pill-zero">0</span>'}</td>`).join('')}
+                  <td style="text-align:right;">
+                    <button type="button" class="btn-secondary btn-sm" data-focus-product="${escapeHtml(r.product === 'Non-produk / Umum' ? '' : r.product)}">
+                      Sorot di Daftar
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      wrap.querySelectorAll('[data-focus-product]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const prod = btn.dataset.focusProduct;
+          state.search = prod;
+          state.activeTab = 'list';
+          renderAll();
+          document.getElementById('tabList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
     }
 
     function renderStatusBadge(status) {
@@ -1712,11 +1605,10 @@
       const dotColor =
         status === 'published' ? 'var(--status-success)' :
         status === 'failed' ? 'var(--status-danger)' :
-        status === 'retry_wait' ? 'var(--status-warning)' :
-        'var(--status-info)';
+        status === 'retry_wait' ? 'var(--status-warning)' : 'var(--status-info)';
       return `
         <span class="status-pill status-${escapeHtml(status)}">
-          <span class="status-dot" style="background: ${dotColor};"></span>
+          <span class="status-dot" style="background:${dotColor};"></span>
           <span>${escapeHtml(label)}</span>
         </span>
       `;
@@ -1724,205 +1616,114 @@
 
     function renderListPanel(filteredJobs) {
       const panel = document.getElementById('mainPanel');
-      const headLabel = state.datePreset === 'all'
-        ? 'Daftar Jadwal Semua Hari'
-        : `Daftar Jadwal ${formatIndoDate(state.selectedDate)}`;
-
       if (state.simState === 'loading') {
-        panel.innerHTML = `
-          <div class="state-box">
-            <div class="spinner" aria-hidden="true"></div>
-            <p class="state-title">Memuat jadwal publikasi...</p>
-            <p class="state-desc">Mengambil data antrean dan status tayang WIB dari server.</p>
-          </div>
-        `;
+        panel.innerHTML = `<div class="state-box"><div class="spinner"></div><p class="state-title">Memuat daftar jadwal...</p></div>`;
         return;
       }
-
       if (state.simState === 'error') {
         panel.innerHTML = `
           <div class="state-box">
             <p class="state-title">Gagal memuat data jadwal</p>
-            <p class="state-desc">Koneksi ke endpoint /api/v2/publishing/jobs terputus atau timeout. Periksa server lalu coba muat ulang.</p>
-            <div class="state-actions">
-              <button type="button" class="btn btn-primary" id="retryLoadBtn">Coba Muat Ulang</button>
-            </div>
+            <p class="state-desc">Koneksi ke /api/v2/publishing/jobs gagal. Periksa server lalu coba lagi.</p>
+            <button type="button" class="btn-primary" id="retryLoadBtn">Coba Muat Ulang</button>
           </div>
         `;
-        document.getElementById('retryLoadBtn').addEventListener('click', () => {
-          setSimState('ready');
-          showToast('Data jadwal berhasil dimuat ulang.');
-        });
+        document.getElementById('retryLoadBtn').addEventListener('click', () => { state.simState = 'ready'; syncSimButtons(); renderAll(); });
         return;
       }
-
-      if (state.simState === 'empty' || filteredJobs.length === 0) {
-        const desc = state.datePreset === 'all'
-          ? 'Belum ada jadwal yang cocok dengan filter Brand, Platform, Status, atau pencarian saat ini.'
-          : `Tidak ada jadwal maupun posting terbit untuk filter aktif pada ${formatIndoDate(state.selectedDate)}.`;
+      if (filteredJobs.length === 0) {
         panel.innerHTML = `
           <div class="state-box">
             <p class="state-title">Tidak ada jadwal pada scope ini</p>
-            <p class="state-desc">${escapeHtml(desc)}</p>
-            <div class="state-actions">
-              <button type="button" class="btn" id="emptyResetBtn">Reset Filter</button>
-              <button type="button" class="btn btn-primary" id="emptyScheduleBtn">Jadwalkan di Tanggal Ini</button>
-            </div>
+            <p class="state-desc">Tidak ada jadwal maupun posting terbit yang cocok dengan kombinasi filter aktif.</p>
+            <button type="button" class="btn-secondary" id="emptyResetBtn">Reset Filter</button>
           </div>
         `;
         document.getElementById('emptyResetBtn').addEventListener('click', resetAllFilters);
-        document.getElementById('emptyScheduleBtn').addEventListener('click', () => {
-          showToast(`Membuka form jadwal untuk ${formatIndoDate(state.selectedDate)} (simulasi).`);
-        });
         return;
       }
 
-      const sorted = [...filteredJobs].sort((a, b) => {
-        const keyA = `${a.status === 'published' ? (a.published_date_wib || a.scheduled_date_wib) : a.scheduled_date_wib} ${a.status === 'published' ? (a.published_time_wib || a.scheduled_time_wib) : a.scheduled_time_wib}`;
-        const keyB = `${b.status === 'published' ? (b.published_date_wib || b.scheduled_date_wib) : b.scheduled_date_wib} ${b.status === 'published' ? (b.published_time_wib || b.scheduled_time_wib) : b.scheduled_time_wib}`;
-        return keyA.localeCompare(keyB);
-      });
-
-      const rowsHtml = sorted.map((job) => {
-        const isPublished = job.status === 'published';
-        const mainTime = isPublished
-          ? `${job.published_time_wib || job.scheduled_time_wib} WIB`
-          : `${job.scheduled_time_wib} WIB`;
-
-        let subTimeHtml = '';
-        if (isPublished) {
-          const schedNote = job.scheduled_date_wib !== job.published_date_wib
-            ? `Terbit aktual (Jadwal ${formatShortDate(job.scheduled_date_wib)} ${job.scheduled_time_wib})`
-            : `Terbit aktual (Jadwal ${job.scheduled_time_wib})`;
-          subTimeHtml = `<div class="time-sub is-published">${escapeHtml(schedNote)}</div>`;
-        } else {
-          subTimeHtml = `<div class="time-sub">${escapeHtml(formatShortDate(job.scheduled_date_wib))}</div>`;
-        }
-
-        const productHtml = job.product_name
-          ? `<div class="product-name">${escapeHtml(job.product_name)}</div>`
-          : `<div class="product-empty">Non-produk / Umum</div>`;
-
-        const errorHtml = job.status === 'failed' && job.last_error
-          ? `<div class="error-snippet" title="${escapeHtml(job.last_error)}">${escapeHtml(job.last_error)}</div>`
-          : job.status === 'retry_wait' && job.retry_time_wib
-          ? `<div class="retry-snippet">Coba ulang: ${escapeHtml(job.retry_time_wib)} WIB</div>`
-          : '';
-
-        const actionBtns = [];
-        if (job.status === 'scheduled') {
-          actionBtns.push(`<button type="button" class="btn btn-sm" data-row-action="reschedule" data-job-id="${escapeHtml(job.id)}">Ubah</button>`);
-        }
-        if (job.status === 'failed') {
-          actionBtns.push(`<button type="button" class="btn btn-sm" data-row-action="retry" data-job-id="${escapeHtml(job.id)}">Retry</button>`);
-        }
-        if (job.status === 'published' && job.external_permalink) {
-          actionBtns.push(`<a class="btn btn-sm" href="${escapeHtml(job.external_permalink)}" target="_blank" rel="noopener noreferrer">Buka Post</a>`);
-        }
-        actionBtns.push(`<button type="button" class="btn btn-sm" data-row-action="detail" data-job-id="${escapeHtml(job.id)}">Detail</button>`);
-
-        return `
-          <tr class="${state.selectedJobId === job.id ? 'is-selected' : ''}" data-job-id="${escapeHtml(job.id)}">
-            <td>
-              <div class="time-main">${escapeHtml(mainTime)}</div>
-              ${subTimeHtml}
-            </td>
-            <td>
-              <div class="brand-tag">@${escapeHtml(job.brand_profile)}</div>
-              ${productHtml}
-            </td>
-            <td>
-              <div class="content-title" title="${escapeHtml(job.content_title)}">${escapeHtml(job.content_title)}</div>
-              <div class="content-meta">
-                <span class="plat-badge">${escapeHtml(PLATFORM_LABELS[job.platform] || job.platform)}</span>
-                <span>${escapeHtml(job.account_name)}</span>
-                <span class="mono-id">${escapeHtml(job.content_id)}</span>
-              </div>
-            </td>
-            <td>
-              ${renderStatusBadge(job.status)}
-              ${errorHtml}
-            </td>
-            <td>
-              <div class="row-actions">${actionBtns.join('')}</div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-
       panel.innerHTML = `
-        <div class="panel-head">
-          <div>
-            <span class="panel-head-title">${escapeHtml(headLabel)}</span>
-            <span class="panel-head-meta">(${sorted.length} item)</span>
-          </div>
-          <span class="panel-head-meta">Urutan waktu WIB</span>
+        <div class="table-scroll">
+          <table class="table jobs-table">
+            <thead>
+              <tr>
+                <th>Waktu (WIB)</th>
+                <th>Brand &amp; Produk</th>
+                <th>Konten &amp; Platform</th>
+                <th>Status</th>
+                <th style="text-align:right;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredJobs.map((job) => {
+                const isPub = job.status === 'published';
+                const timeMain = isPub ? `${job.published_time_wib} WIB` : `${job.scheduled_time_wib} WIB`;
+                const subTime = isPub
+                  ? `Terbit aktual (Jadwal ${formatShortDate(job.scheduled_date_wib)} ${job.scheduled_time_wib})`
+                  : formatShortDate(job.scheduled_date_wib);
+                return `
+                  <tr>
+                    <td>
+                      <div class="time-main">${escapeHtml(timeMain)}</div>
+                      <div class="time-sub ${isPub ? 'is-pub' : ''}">${escapeHtml(subTime)}</div>
+                    </td>
+                    <td>
+                      <div style="color:var(--link); font-weight:800; font-size:11.5px;">@${escapeHtml(job.brand_profile)}</div>
+                      <div style="font-weight:700; font-size:12.5px;">${escapeHtml(job.product_name || 'Non-produk / Umum')}</div>
+                    </td>
+                    <td>
+                      <div class="content-title">${escapeHtml(job.content_title)}</div>
+                      <div class="content-meta">
+                        <span class="plat-badge">${escapeHtml(PLATFORMS.find(p => p.key === job.platform)?.label || job.platform)}</span>
+                        <span>${escapeHtml(job.account_name)}</span>
+                        <span class="mono-id">${escapeHtml(job.content_id)}</span>
+                      </div>
+                    </td>
+                    <td>
+                      ${renderStatusBadge(job.status)}
+                      ${job.last_error ? `<div class="error-snippet" title="${escapeHtml(job.last_error)}">${escapeHtml(job.last_error)}</div>` : ''}
+                    </td>
+                    <td>
+                      <div class="row-actions">
+                        ${job.status === 'failed' ? `<button type="button" class="btn-secondary btn-sm" data-retry-id="${job.id}">Retry</button>` : ''}
+                        ${job.external_permalink ? `<a class="btn-secondary btn-sm" href="${escapeHtml(job.external_permalink)}" target="_blank" rel="noopener noreferrer">Buka Post</a>` : ''}
+                        <button type="button" class="btn-secondary btn-sm" data-detail-id="${job.id}">Detail</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
-        <table class="jobs-table">
-          <thead>
-            <tr>
-              <th>Waktu (WIB)</th>
-              <th>Brand &amp; Produk</th>
-              <th>Konten &amp; Platform</th>
-              <th>Status</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
       `;
 
-      panel.querySelectorAll('[data-row-action]').forEach((el) => {
-        el.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const jobId = el.dataset.jobId;
-          const action = el.dataset.rowAction;
-          if (action === 'detail') {
-            openDetailDrawer(jobId);
-          } else if (action === 'retry') {
-            const target = state.jobs.find((j) => j.id === jobId);
-            if (target) {
-              target.status = 'scheduled';
-              target.last_error = '';
-              renderAll();
-              showToast(`Job ${target.content_id} dimasukkan ulang ke antrean terjadwal.`);
-            }
-          } else if (action === 'reschedule') {
-            showToast('Modal ubah jam tayang dibuka (simulasi).');
-          }
+      panel.querySelectorAll('[data-detail-id]').forEach((b) => {
+        b.addEventListener('click', () => openDrawer(b.dataset.detailId));
+      });
+      panel.querySelectorAll('[data-retry-id]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const target = state.jobs.find((j) => j.id === b.dataset.retryId);
+          if (target) { target.status = 'scheduled'; target.last_error = ''; renderAll(); showToast('Job masuk ulang ke antrean.'); }
         });
       });
     }
 
     function renderCalendarPanel() {
       const panel = document.getElementById('mainPanel');
-      if (state.simState === 'loading' || state.simState === 'error') {
-        renderListPanel([]);
-        return;
-      }
-
       const { year, month } = state.calendarMonth;
       const firstDay = new Date(Date.UTC(year, month, 1));
       const lastDay = new Date(Date.UTC(year, month + 1, 0));
       let startDay = firstDay.getUTCDay() - 1;
       if (startDay === -1) startDay = 6;
-
-      const monthTitle = new Date(Date.UTC(year, month, 1)).toLocaleDateString('id-ID', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC'
-      });
-
-      const scopedAll = state.simState === 'empty'
-        ? []
-        : state.jobs.filter((j) => matchesNonDateFilters(j));
+      const scopedAll = state.jobs.filter((j) => matchesSearchAndBrand(j) && (state.platform === 'all' || j.platform === state.platform));
 
       const cells = [];
-      const prevMonthLast = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const prevLast = new Date(Date.UTC(year, month, 0)).getUTCDate();
       for (let i = startDay - 1; i >= 0; i--) {
-        const dNum = prevMonthLast - i;
-        const dt = new Date(Date.UTC(year, month - 1, dNum));
-        cells.push({ dateStr: dt.toISOString().slice(0, 10), dayNum: dNum, inMonth: false });
+        const dt = new Date(Date.UTC(year, month - 1, prevLast - i));
+        cells.push({ dateStr: dt.toISOString().slice(0, 10), dayNum: prevLast - i, inMonth: false });
       }
       for (let d = 1; d <= lastDay.getUTCDate(); d++) {
         const dt = new Date(Date.UTC(year, month, d));
@@ -1934,77 +1735,38 @@
         cells.push({ dateStr: dt.toISOString().slice(0, 10), dayNum: t, inMonth: false });
       }
 
-      const cellsHtml = cells.map((cell) => {
-        const dayJobs = scopedAll.filter((j) => matchesDateForMetrics(j, cell.dateStr));
-        const cntT = dayJobs.filter((j) => j.status === 'scheduled' || j.status === 'retry_wait').length;
-        const cntP = dayJobs.filter((j) => j.status === 'published').length;
-        const cntF = dayJobs.filter((j) => j.status === 'failed').length;
-        const isToday = cell.dateStr === TODAY_WIB;
-
-        const pills = [];
-        if (cntT > 0) pills.push(`<span class="cal-mini-pill cal-mini-t">T:${cntT}</span>`);
-        if (cntP > 0) pills.push(`<span class="cal-mini-pill cal-mini-p">P:${cntP}</span>`);
-        if (cntF > 0) pills.push(`<span class="cal-mini-pill cal-mini-f">F:${cntF}</span>`);
-
-        const previews = dayJobs.slice(0, 2).map((j) =>
-          `<div class="cal-preview-item">${escapeHtml(j.product_name || j.content_title)}</div>`
-        ).join('');
-
-        return `
-          <div class="cal-cell ${cell.inMonth ? '' : 'is-muted'} ${isToday ? 'is-today' : ''}">
-            <div class="cal-cell-top">
-              <button type="button" class="cal-day-btn" data-jump-date="${cell.dateStr}">
-                <span>${cell.dayNum}</span>
-                ${isToday ? '<span class="today-tag">HARI INI</span>' : ''}
-              </button>
-            </div>
-            <div class="cal-counts">${pills.join('')}</div>
-            ${previews}
-            ${dayJobs.length > 0 ? `<button type="button" class="cal-open-btn" data-jump-date="${cell.dateStr}">Lihat ${dayJobs.length} item</button>` : ''}
-          </div>
-        `;
-      }).join('');
-
       panel.innerHTML = `
-        <div class="cal-header">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="calPrevBtn">Sebelumnya</button>
-            <button type="button" class="btn btn-sm" id="calTodayBtn">Bulan Ini</button>
-            <button type="button" class="btn btn-sm" id="calNextBtn">Selanjutnya</button>
-            <span class="cal-month-title">${escapeHtml(monthTitle)}</span>
-          </div>
-          <span class="panel-head-meta">T: Terjadwal | P: Published aktual | F: Failed</span>
-        </div>
         <div class="cal-weekdays">
-          <div class="cal-weekday">Sen</div>
-          <div class="cal-weekday">Sel</div>
-          <div class="cal-weekday">Rab</div>
-          <div class="cal-weekday">Kam</div>
-          <div class="cal-weekday">Jum</div>
-          <div class="cal-weekday">Sab</div>
-          <div class="cal-weekday">Min</div>
+          ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(d => `<div class="cal-weekday">${d}</div>`).join('')}
         </div>
-        <div class="cal-grid">${cellsHtml}</div>
+        <div class="cal-grid">
+          ${cells.map((c) => {
+            const dJobs = scopedAll.filter((j) => matchesDate(j, c.dateStr));
+            const t = dJobs.filter((j) => j.status === 'scheduled' || j.status === 'retry_wait').length;
+            const p = dJobs.filter((j) => j.status === 'published').length;
+            const f = dJobs.filter((j) => j.status === 'failed').length;
+            const isToday = c.dateStr === TODAY_WIB;
+            return `
+              <div class="cal-cell ${c.inMonth ? '' : 'is-muted'} ${isToday ? 'is-today' : ''}">
+                <button type="button" class="cal-day-btn" data-jump-date="${c.dateStr}">
+                  <span>${c.dayNum}</span>
+                  ${isToday ? '<span class="today-tag">HARI INI</span>' : ''}
+                </button>
+                <div class="cal-counts">
+                  ${t > 0 ? `<span class="cal-mini pill-info">T:${t}</span>` : ''}
+                  ${p > 0 ? `<span class="cal-mini pill-success">P:${p}</span>` : ''}
+                  ${f > 0 ? `<span class="cal-mini pill-danger">F:${f}</span>` : ''}
+                </div>
+                ${dJobs.length > 0 ? `<button type="button" class="cal-open-btn" data-jump-date="${c.dateStr}">Lihat ${dJobs.length} item</button>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
       `;
 
-      document.getElementById('calPrevBtn').addEventListener('click', () => {
-        const d = new Date(Date.UTC(state.calendarMonth.year, state.calendarMonth.month - 1, 1));
-        state.calendarMonth = { year: d.getUTCFullYear(), month: d.getUTCMonth() };
-        renderAll();
-      });
-      document.getElementById('calNextBtn').addEventListener('click', () => {
-        const d = new Date(Date.UTC(state.calendarMonth.year, state.calendarMonth.month + 1, 1));
-        state.calendarMonth = { year: d.getUTCFullYear(), month: d.getUTCMonth() };
-        renderAll();
-      });
-      document.getElementById('calTodayBtn').addEventListener('click', () => {
-        state.calendarMonth = { year: 2026, month: 11 };
-        renderAll();
-      });
-
-      panel.querySelectorAll('[data-jump-date]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const dStr = btn.dataset.jumpDate;
+      panel.querySelectorAll('[data-jump-date]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const dStr = b.dataset.jumpDate;
           state.selectedDate = dStr;
           state.datePreset = dStr === TODAY_WIB ? 'today' : dStr === YESTERDAY_WIB ? 'yesterday' : dStr === TOMORROW_WIB ? 'tomorrow' : 'custom';
           state.activeTab = 'list';
@@ -2013,47 +1775,24 @@
       });
     }
 
-    function openDetailDrawer(jobId) {
+    function openDrawer(jobId) {
       const job = state.jobs.find((j) => j.id === jobId);
       if (!job) return;
-      state.selectedJobId = jobId;
-      renderAll();
-
-      const body = document.getElementById('drawerBody');
-      body.innerHTML = `
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      document.getElementById('drawerBody').innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
           ${renderStatusBadge(job.status)}
           <span class="mono-id">${escapeHtml(job.content_id)}</span>
         </div>
-        <div>
-          <div style="font-size:16px; font-weight:800; color:var(--text-primary);">${escapeHtml(job.content_title)}</div>
-        </div>
+        <div style="font-size:15px; font-weight:800;">${escapeHtml(job.content_title)}</div>
         <div class="kv-grid">
-          <div class="kv-label">Brand</div>
-          <div class="kv-val">@${escapeHtml(job.brand_profile)}</div>
-          <div class="kv-label">Produk</div>
-          <div class="kv-val">${escapeHtml(job.product_name || 'Non-produk / Umum')}</div>
-          <div class="kv-label">Platform &amp; Akun</div>
-          <div class="kv-val">${escapeHtml(PLATFORM_LABELS[job.platform] || job.platform)} (${escapeHtml(job.account_name)})</div>
-          <div class="kv-label">Jadwal (WIB)</div>
-          <div class="kv-val">${escapeHtml(formatIndoDate(job.scheduled_date_wib))}, ${escapeHtml(job.scheduled_time_wib)} WIB</div>
-          <div class="kv-label">Terbit Aktual</div>
-          <div class="kv-val">${job.published_date_wib ? `${escapeHtml(formatIndoDate(job.published_date_wib))}, ${escapeHtml(job.published_time_wib)} WIB` : 'Belum terbit'}</div>
-        </div>
-        ${job.last_error ? `<div class="error-box"><strong>Catatan Error:</strong><br/>${escapeHtml(job.last_error)}</div>` : ''}
-        <div>
-          <div class="field-label" style="margin-bottom:6px;">Caption Snapshot</div>
-          <div class="caption-box">${escapeHtml(job.caption)}</div>
+          <div class="kv-label">Brand</div><div class="kv-val">@${escapeHtml(job.brand_profile)}</div>
+          <div class="kv-label">Produk</div><div class="kv-val">${escapeHtml(job.product_name || 'Non-produk / Umum')}</div>
+          <div class="kv-label">Platform</div><div class="kv-val">${escapeHtml(job.platform.toUpperCase())} (${escapeHtml(job.account_name)})</div>
+          <div class="kv-label">Jadwal (WIB)</div><div class="kv-val">${escapeHtml(formatIndoDate(job.scheduled_date_wib))}, ${escapeHtml(job.scheduled_time_wib)} WIB</div>
+          <div class="kv-label">Terbit Aktual</div><div class="kv-val">${job.published_date_wib ? `${escapeHtml(formatIndoDate(job.published_date_wib))}, ${escapeHtml(job.published_time_wib)} WIB` : 'Belum terbit'}</div>
         </div>
       `;
       document.getElementById('detailDrawerWrap').hidden = false;
-      document.getElementById('closeDrawerBtn').focus();
-    }
-
-    function closeDetailDrawer() {
-      document.getElementById('detailDrawerWrap').hidden = true;
-      state.selectedJobId = null;
-      renderAll();
     }
 
     function resetAllFilters() {
@@ -2063,13 +1802,8 @@
       state.platform = 'all';
       state.status = 'all';
       state.search = '';
+      state.productSearch = '';
       if (state.simState === 'empty') state.simState = 'ready';
-      syncSimButtons();
-      renderAll();
-    }
-
-    function setSimState(nextState) {
-      state.simState = nextState;
       syncSimButtons();
       renderAll();
     }
@@ -2082,130 +1816,58 @@
 
     function renderAll() {
       renderFilterControls();
-      renderSummaryStrip();
+      renderHeroMetrics();
+      renderPlatformCards();
+      renderBrandSummary();
+      renderProductSummary();
 
-      const filteredJobs = state.simState === 'empty' ? [] : getFilteredListJobs();
+      const filteredJobs = getFilteredListJobs();
       document.getElementById('tabListCount').textContent = state.simState === 'loading' ? '...' : String(filteredJobs.length);
-
       document.getElementById('tabList').setAttribute('aria-selected', String(state.activeTab === 'list'));
       document.getElementById('tabCalendar').setAttribute('aria-selected', String(state.activeTab === 'calendar'));
 
-      if (state.activeTab === 'calendar') {
-        renderCalendarPanel();
-      } else {
-        renderListPanel(filteredJobs);
-      }
+      if (state.activeTab === 'calendar') renderCalendarPanel();
+      else renderListPanel(filteredJobs);
     }
 
-    // Event Bindings
     document.getElementById('timePresetSelect').addEventListener('change', (e) => {
-      const preset = e.target.value;
-      state.datePreset = preset;
-      if (preset === 'today') state.selectedDate = TODAY_WIB;
-      else if (preset === 'yesterday') state.selectedDate = YESTERDAY_WIB;
-      else if (preset === 'tomorrow') state.selectedDate = TOMORROW_WIB;
+      state.datePreset = e.target.value;
+      if (state.datePreset === 'today') state.selectedDate = TODAY_WIB;
+      else if (state.datePreset === 'yesterday') state.selectedDate = YESTERDAY_WIB;
+      else if (state.datePreset === 'tomorrow') state.selectedDate = TOMORROW_WIB;
       renderAll();
     });
-
     document.getElementById('datePickerInput').addEventListener('change', (e) => {
-      const val = e.target.value;
-      if (!val) return;
-      state.selectedDate = val;
-      state.datePreset = 'custom';
-      renderAll();
+      if (e.target.value) { state.selectedDate = e.target.value; state.datePreset = 'custom'; renderAll(); }
     });
-
-    document.getElementById('brandSelect').addEventListener('change', (e) => {
-      state.brand = e.target.value;
-      renderAll();
-    });
-
-    document.getElementById('platformSelect').addEventListener('change', (e) => {
-      state.platform = e.target.value;
-      renderAll();
-    });
-
-    document.getElementById('statusSelect').addEventListener('change', (e) => {
-      state.status = e.target.value;
-      renderAll();
-    });
-
-    document.getElementById('searchInput').addEventListener('input', (e) => {
-      state.search = e.target.value;
-      renderAll();
-    });
-
+    document.getElementById('brandSelect').addEventListener('change', (e) => { state.brand = e.target.value; renderAll(); });
+    document.getElementById('platformSelect').addEventListener('change', (e) => { state.platform = e.target.value; renderAll(); });
+    document.getElementById('statusSelect').addEventListener('change', (e) => { state.status = e.target.value; renderAll(); });
+    document.getElementById('searchInput').addEventListener('input', (e) => { state.search = e.target.value; renderAll(); });
+    document.getElementById('productTableSearch').addEventListener('input', (e) => { state.productSearch = e.target.value; renderProductSummary(); });
     document.getElementById('resetFilterBtn').addEventListener('click', resetAllFilters);
-
-    document.querySelectorAll('.metric-btn').forEach((btn) => {
+    document.getElementById('refreshBtn').addEventListener('click', () => { renderAll(); showToast('Data diperbarui.'); });
+    document.querySelectorAll('.hero-stat-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const targetStatus = btn.dataset.metricStatus;
-        state.status = state.status === targetStatus ? 'all' : targetStatus;
+        const s = btn.dataset.metricStatus;
+        state.status = state.status === s ? 'all' : s;
         state.activeTab = 'list';
         renderAll();
       });
     });
-
-    document.getElementById('tabList').addEventListener('click', () => {
-      state.activeTab = 'list';
-      renderAll();
+    document.getElementById('tabList').addEventListener('click', () => { state.activeTab = 'list'; renderAll(); });
+    document.getElementById('tabCalendar').addEventListener('click', () => { state.activeTab = 'calendar'; renderAll(); });
+    document.getElementById('closeDrawerBtn').addEventListener('click', () => { document.getElementById('detailDrawerWrap').hidden = true; });
+    document.getElementById('drawerBackdrop').addEventListener('click', () => { document.getElementById('detailDrawerWrap').hidden = true; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('detailDrawerWrap').hidden = true; });
+    document.querySelectorAll('[data-sim-state]').forEach((b) => {
+      b.addEventListener('click', () => { state.simState = b.dataset.simState; syncSimButtons(); renderAll(); });
     });
-
-    document.getElementById('tabCalendar').addEventListener('click', () => {
-      state.activeTab = 'calendar';
-      renderAll();
-    });
-
-    document.getElementById('clearFailedBtn').addEventListener('click', () => {
-      const targetDate = state.datePreset === 'all' ? null : state.selectedDate;
-      const before = state.jobs.length;
-      state.jobs = state.jobs.filter((j) => !(j.status === 'failed' && matchesNonDateFilters(j) && matchesDateForMetrics(j, targetDate)));
-      const removed = before - state.jobs.length;
-      renderAll();
-      showToast(`${removed} jadwal failed pada scope ini dibersihkan (simulasi).`);
-    });
-
-    document.getElementById('refreshBtn').addEventListener('click', () => {
-      showToast('Daftar jadwal disegarkan.');
-      renderAll();
-    });
-
-    document.getElementById('pauseWorkerBtn').addEventListener('click', () => {
-      state.isPaused = !state.isPaused;
-      const btn = document.getElementById('pauseWorkerBtn');
-      btn.setAttribute('aria-pressed', String(state.isPaused));
-      btn.className = state.isPaused ? 'btn btn-danger-soft' : 'btn';
-      document.getElementById('pauseWorkerLabel').textContent = state.isPaused ? 'Lanjutkan Worker' : 'Pause Worker';
-      showToast(state.isPaused ? 'Worker publikasi dijeda (simulasi).' : 'Worker publikasi dilanjutkan (simulasi).');
-    });
-
-    document.getElementById('accountsBtn').addEventListener('click', () => {
-      showToast('Panel Status & Koneksi Akun dibuka (simulasi).');
-    });
-
-    document.getElementById('openScheduleBtn').addEventListener('click', () => {
-      showToast('Modal Jadwalkan Konten dibuka (simulasi).');
-    });
-
-    document.getElementById('closeDrawerBtn').addEventListener('click', closeDetailDrawer);
-    document.getElementById('drawerBackdrop').addEventListener('click', closeDetailDrawer);
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !document.getElementById('detailDrawerWrap').hidden) {
-        closeDetailDrawer();
-      }
-    });
-
-    document.querySelectorAll('[data-sim-state]').forEach((btn) => {
-      btn.addEventListener('click', () => setSimState(btn.dataset.simState));
-    });
-
     document.getElementById('themeToggleBtn').addEventListener('click', () => {
       const root = document.documentElement;
-      const current = root.getAttribute('data-theme') || 'dark';
-      const next = current === 'dark' ? 'light' : 'dark';
+      const next = (root.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
-      document.getElementById('themeToggleLabel').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
+      document.getElementById('themeToggleBtn').textContent = next === 'dark' ? 'Light Mode' : 'Dark Mode';
     });
 
     renderAll();

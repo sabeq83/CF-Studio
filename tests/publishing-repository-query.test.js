@@ -197,7 +197,7 @@ test('listPublishingJobs: date filter uses published_at (WIB) for published and 
       [`pub_d1_${ts}`, `pub_d2_${ts}`, `pub_d3_${ts}`, `pub_d4_${ts}`, tenantId, accId, cfOatId, cfCocoaId]
     );
 
-    const dec2 = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-02' });
+    const dec2 = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-02', includeSummary: true });
     assert.deepEqual(dec2.metrics, {
       scheduled: 1,
       publishedToday: 1,
@@ -206,6 +206,15 @@ test('listPublishingJobs: date filter uses published_at (WIB) for published and 
     });
     assert.equal(dec2.total, 3);
     assert.equal(dec2.publishedTotal, 1);
+    assert.equal(dec2.summary.platforms.tiktok.total, 3);
+    assert.equal(dec2.summary.platforms.tiktok.published, 1);
+    assert.equal(dec2.summary.brands.length, 1);
+    assert.equal(dec2.summary.brands[0].brand, 'nutribake_id');
+    assert.equal(dec2.summary.brands[0].tiktok, 3);
+    assert.equal(dec2.summary.products.length, 2);
+    assert.equal(dec2.summary.products[0].product_name, 'Cocoa Powder 250g');
+    assert.equal(dec2.summary.products[0].scheduled, 1);
+    assert.equal(dec2.summary.products[0].failed, 1);
 
     const dec1 = await listPublishingJobs(tenantId, { view: 'all', date: '2026-12-01' });
     assert.deepEqual(dec1.metrics, {

@@ -1,4 +1,4 @@
-# Implementation Plan: Perbaikan UI & Filter Halaman CF Scheduling (`/content-flow?view=publishing`)
+# Implementation Plan: Perbaikan UI & Filter Halaman CF Scheduling (`/content-flow?view=publishing`) — v2 (Gaya CF Publishing)
 
 Branch: `fitur/cf-scheduling-filter-ui`  
 Referensi Usulan & Mockup Disetujui:
@@ -9,11 +9,11 @@ Referensi Usulan & Mockup Disetujui:
 
 ## Execution Task List
 
-- [x] **Tahap 1: Mockup HTML & Persetujuan Pengguna** (`public/mockup_cf_scheduling.html` disetujui setelah revisi dropdown waktu WIB tanpa tanggal di label opsi)
-- [x] **Tahap 2: Pembaruan Repository & API Publishing** (`lib/publishing-repository.js` & `app/api/v2/publishing/jobs/route.js`)
-- [x] **Tahap 3: Pembaruan UI & CSS Module `PublishingScheduler`** (`app/content-flow/PublishingScheduler.module.css` & `app/content-flow/PublishingScheduler.js`)
-- [x] **Tahap 4: Penambahan Unit Test Query Filter Waktu/Search & Verifikasi Build Lokal** (`tests/publishing-repository-query.test.js`, unit tests, `npm run build` dengan `PG_SEARCH_PATH=dev`)
-- [ ] **Tahap 5: Pembaruan Kartu Menu, Commit, Push, & Deploy ke Dev** (`sot/menus/kartu/content-flow.md`, `git push`, `npm run deploy:dev:atomic`)
+- [x] **Tahap 1: Mockup HTML v2 & Persetujuan Pengguna** (`public/mockup_cf_scheduling.html` gaya `ContentFlowAnalytics` disetujui)
+- [x] **Tahap 2: Agregasi Platform, Brand, & Produk di Repository & API** (`lib/publishing-repository.js` & `app/api/v2/publishing/jobs/route.js`)
+- [x] **Tahap 3: Pembaruan UI & CSS Module `PublishingScheduler` Gaya `CF Publishing`** (`app/content-flow/PublishingScheduler.module.css` & `app/content-flow/PublishingScheduler.js`)
+- [x] **Tahap 4: Penambahan Unit Test Agregasi & Verifikasi Build Lokal** (`tests/publishing-repository-query.test.js`, unit tests, `PG_SEARCH_PATH=dev`)
+- [x] **Tahap 5: Pembaruan Kartu Menu, Commit, Push, & Deploy ke Dev** (`sot/menus/kartu/content-flow.md`, `git push`, `npm run deploy:dev:atomic`)
 
 ---
 

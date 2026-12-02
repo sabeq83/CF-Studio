@@ -26,6 +26,7 @@ export const GET = withTenantContext(async (request) => {
     const startDate = searchParams.get('start_date') || searchParams.get('startDate') || '';
     const endDate = searchParams.get('end_date') || searchParams.get('endDate') || '';
     const search = searchParams.get('search') || searchParams.get('q') || '';
+    const includeSummary = ['1', 'true', 'yes'].includes(String(searchParams.get('includeSummary') || searchParams.get('include_summary') || '').toLowerCase());
     const limit = parseInt(searchParams.get('limit') || '50', 10);
     const offset = parseInt(searchParams.get('offset') || '0', 10);
 
@@ -40,6 +41,7 @@ export const GET = withTenantContext(async (request) => {
       startDate,
       endDate,
       search,
+      includeSummary,
       limit,
       offset
     });
@@ -51,7 +53,8 @@ export const GET = withTenantContext(async (request) => {
       limit: result.limit,
       offset: result.offset,
       metrics: result.metrics,
-      publishedTotal: result.publishedTotal
+      publishedTotal: result.publishedTotal,
+      ...(result.summary ? { summary: result.summary } : {})
     });
   } catch (error) {
     console.error('[Publishing Jobs GET Error]:', error);

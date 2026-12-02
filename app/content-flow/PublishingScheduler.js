@@ -72,6 +72,21 @@ const PLATFORM_LABELS = {
   linkedin: 'LinkedIn'
 };
 
+const PLATFORMS = [
+  { key: 'tiktok', label: 'TikTok', color: 'var(--action-primary)' },
+  { key: 'facebook', label: 'Facebook', color: 'var(--platform-facebook)' },
+  { key: 'instagram', label: 'Instagram', color: 'var(--status-rose)' },
+  { key: 'youtube', label: 'YouTube', color: 'var(--platform-youtube)' },
+  { key: 'threads', label: 'Threads', color: 'var(--text-secondary)' },
+  { key: 'linkedin', label: 'LinkedIn', color: 'var(--status-info)' }
+];
+
+const FilterIcon = ({ style }) => (
+  <svg style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+  </svg>
+);
+
 const ClockIcon = ({ style }) => (
   <svg style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -149,6 +164,9 @@ export default function PublishingScheduler({
   const [activeTab, setActiveTab] = useState('list'); // 'list', 'calendar'
   const [jobs, setJobs] = useState([]);
   const [metrics, setMetrics] = useState({ scheduled: 0, publishedToday: 0, retryWait: 0, needsAction: 0, publishedTotal: 0 });
+  const [summary, setSummary] = useState({ platforms: {}, brands: [], products: [] });
+  const [productTableSearch, setProductTableSearch] = useState('');
+  const listSectionRef = useRef(null);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -641,6 +659,7 @@ export default function PublishingScheduler({
       } else {
         if (resolvedDateStr) params.set('date', resolvedDateStr);
         params.set('limit', '200');
+        params.set('includeSummary', '1');
       }
 
       if (filterBrandProfile !== 'all') params.set('brand', filterBrandProfile);
@@ -658,6 +677,13 @@ export default function PublishingScheduler({
         setMetrics({
           ...json.metrics,
           publishedTotal: typeof json.publishedTotal === 'number' ? json.publishedTotal : (json.metrics.publishedToday || 0)
+        });
+      }
+      if (json.summary) {
+        setSummary({
+          platforms: json.summary.platforms || {},
+          brands: Array.isArray(json.summary.brands) ? json.summary.brands : [],
+          products: Array.isArray(json.summary.products) ? json.summary.products : []
         });
       }
     } catch (err) {
@@ -1292,11 +1318,27 @@ export default function PublishingScheduler({
     setFilterPlatform('all');
     setFilterStatus('all');
     setSearchTerm('');
+    setProductTableSearch('');
   };
 
   const handleToggleMetricStatus = (targetStatus) => {
     setFilterStatus(prev => (prev === targetStatus ? 'all' : targetStatus));
     setActiveTab('list');
+  };
+
+  const processedSummaryProducts = useMemo(() => {
+    const list = Array.isArray(summary.products) ? summary.products : [];
+    const q = productTableSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(p =>
+      (p.product_name && p.product_name.toLowerCase().includes(q)) ||
+      (p.brand && p.brand.toLowerCase().includes(q))
+    );
+  }, [summary.products, productTableSearch]);
+
+  const renderPillCount = (val, toneClass) => {
+    if (!val) return <span className={styles.pillZero}>0</span>;
+    return <span className={`${styles.pillNum} ${toneClass}`}>{val}</span>;
   };
 
   // Calendar Month Navigation
@@ -1418,9 +1460,31 @@ export default function PublishingScheduler({
             </div>
           </div>
 
-          {/* Filter Bar: Dropdown Waktu (WIB), Brand, Platform, Status, Cari, Reset */}
-          <section className={styles.filterPanel} aria-label="Filter Jadwal Publikasi">
-            <div className={`${styles.filterGrid} ${datePreset === 'custom' ? styles.filterGridCustom : ''}`}>
+          {/* Filter Card (Gaya ContentFlowAnalytics) */}
+          <section className={styles.filterCard} aria-label="Filter Jadwal Publikasi">
+            <div className={styles.filterTopRow}>
+              <h2 className={styles.filterTitle}>
+                <FilterIcon style={{ width: 16, height: 16, color: 'var(--action-primary)' }} />
+                <span>Filter CF Scheduling</span>
+                <span className={styles.sectionSub}>
+                  {[
+                    resolvedDateStr ? `${formatIndoDateLabel(resolvedDateStr)} (WIB)` : 'Semua Hari (WIB)',
+                    selectedBrandOptionValue === 'all' ? 'Semua Brand' : `@${selectedBrandOptionValue}`,
+                    filterPlatform !== 'all' ? (PLATFORM_LABELS[filterPlatform] || filterPlatform) : null
+                  ].filter(Boolean).join(' · ')}
+                </span>
+              </h2>
+              <div className={styles.filterActions}>
+                <button type="button" onClick={handleResetFilters} className={styles.btn}>
+                  Reset Filter
+                </button>
+                <button type="button" onClick={fetchJobs} className={`${styles.btn} ${styles.btnPrimary}`} disabled={loading}>
+                  Muat Ulang
+                </button>
+              </div>
+            </div>
+
+            <div className={styles.filterGrid}>
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel} htmlFor="pub-filter-time">Waktu (WIB)</label>
                 <select
@@ -1483,13 +1547,10 @@ export default function PublishingScheduler({
                   value={filterPlatform}
                   onChange={(e) => setFilterPlatform(e.target.value)}
                 >
-                  <option value="all">Semua Platform</option>
-                  <option value="facebook">Facebook Page</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="threads">Threads</option>
-                  <option value="tiktok">TikTok</option>
-                  <option value="linkedin">LinkedIn</option>
-                  <option value="youtube">YouTube</option>
+                  <option value="all">Semua Platform (6 Kanal)</option>
+                  {PLATFORMS.map(pl => (
+                    <option key={pl.key} value={pl.key}>{pl.label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1525,140 +1586,8 @@ export default function PublishingScheduler({
                   />
                 </div>
               </div>
-
-              <button type="button" onClick={handleResetFilters} className={styles.btn}>
-                Reset
-              </button>
             </div>
           </section>
-
-          {/* Strip Ringkasan Angka Terikat Filter */}
-          <section className={styles.summaryStrip} aria-label="Ringkasan Status Berdasarkan Filter">
-            <div className={styles.summaryHeader}>
-              <div className={styles.summaryScope}>
-                Ringkasan scope:{' '}
-                <strong>
-                  {[
-                    resolvedDateStr ? `${formatIndoDateLabel(resolvedDateStr)} (WIB)` : 'Semua Hari (WIB)',
-                    selectedBrandOptionValue === 'all' ? 'Semua Brand' : `@${selectedBrandOptionValue}`,
-                    filterPlatform !== 'all' ? (PLATFORM_LABELS[filterPlatform] || filterPlatform) : null,
-                    searchTerm.trim() ? `Cari: "${searchTerm.trim()}"` : null
-                  ].filter(Boolean).join(' · ')}
-                </strong>
-              </div>
-              <span className={styles.summaryHint}>Klik kotak angka untuk menyaring daftar berdasarkan status</span>
-            </div>
-
-            <div className={styles.summaryGrid}>
-              <button
-                type="button"
-                className={`${styles.metricBtn} ${filterStatus === 'scheduled_active' ? styles.metricBtnActiveInfo : ''}`}
-                aria-pressed={filterStatus === 'scheduled_active'}
-                onClick={() => handleToggleMetricStatus('scheduled_active')}
-              >
-                <div className={styles.metricTop}>
-                  <span className={styles.metricTitle}>Terjadwal</span>
-                  <span className={styles.metricDot} style={{ background: 'var(--status-info)' }} />
-                </div>
-                <div className={styles.metricValue} style={{ color: 'var(--status-info)' }}>
-                  {loading ? '...' : metrics.scheduled}
-                </div>
-                <div className={styles.metricSub}>
-                  {resolvedDateStr ? `Jadwal pada ${formatShortWibDate(resolvedDateStr)}` : 'Antrean aktif semua hari'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`${styles.metricBtn} ${filterStatus === 'published' ? styles.metricBtnActiveSuccess : ''}`}
-                aria-pressed={filterStatus === 'published'}
-                onClick={() => handleToggleMetricStatus('published')}
-              >
-                <div className={styles.metricTop}>
-                  <span className={styles.metricTitle}>Published</span>
-                  <span className={styles.metricDot} style={{ background: 'var(--status-success)' }} />
-                </div>
-                <div className={styles.metricValue} style={{ color: 'var(--status-success)' }}>
-                  {loading ? '...' : (datePreset === 'all' ? (metrics.publishedTotal ?? metrics.publishedToday) : metrics.publishedToday)}
-                </div>
-                <div className={styles.metricSub}>
-                  {resolvedDateStr ? `Terbit aktual pada ${formatShortWibDate(resolvedDateStr)}` : 'Total berhasil tayang'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`${styles.metricBtn} ${filterStatus === 'failed' ? styles.metricBtnActiveDanger : ''}`}
-                aria-pressed={filterStatus === 'failed'}
-                onClick={() => handleToggleMetricStatus('failed')}
-              >
-                <div className={styles.metricTop}>
-                  <span className={styles.metricTitle}>Failed</span>
-                  <span className={styles.metricDot} style={{ background: 'var(--status-danger)' }} />
-                </div>
-                <div className={styles.metricValue} style={{ color: metrics.needsAction > 0 ? 'var(--status-danger)' : 'var(--text-muted)' }}>
-                  {loading ? '...' : metrics.needsAction}
-                </div>
-                <div className={styles.metricSub}>Gagal atau butuh tinjauan</div>
-              </button>
-
-              <button
-                type="button"
-                className={`${styles.metricBtn} ${filterStatus === 'retry_wait' ? styles.metricBtnActiveWarning : ''}`}
-                aria-pressed={filterStatus === 'retry_wait'}
-                onClick={() => handleToggleMetricStatus('retry_wait')}
-              >
-                <div className={styles.metricTop}>
-                  <span className={styles.metricTitle}>Menunggu Retry</span>
-                  <span className={styles.metricDot} style={{ background: 'var(--status-warning)' }} />
-                </div>
-                <div className={styles.metricValue} style={{ color: 'var(--status-warning)' }}>
-                  {loading ? '...' : metrics.retryWait}
-                </div>
-                <div className={styles.metricSub}>Percobaan ulang otomatis</div>
-              </button>
-            </div>
-          </section>
-
-          {/* Navigation Tabs */}
-          <div className={styles.tabsBar}>
-            <div className={styles.tabList} role="tablist" aria-label="Tampilan penjadwalan">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'list'}
-                onClick={() => setActiveTab('list')}
-                className={`${styles.tabBtn} ${activeTab === 'list' ? styles.tabBtnActive : ''}`}
-              >
-                Daftar Jadwal ({activeTab === 'list' ? jobs.length : metrics.scheduled + metrics.retryWait})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'calendar'}
-                onClick={() => setActiveTab('calendar')}
-                className={`${styles.tabBtn} ${activeTab === 'calendar' ? styles.tabBtnActive : ''}`}
-              >
-                Kalender Bulanan
-              </button>
-            </div>
-            <div className={styles.tabsRight}>
-              {(metrics.needsAction > 0 || jobs.some(j => j.status === 'failed' || j.status === 'needs_review')) && (
-                <button
-                  type="button"
-                  onClick={handleClearFailedJobs}
-                  disabled={clearingFailed}
-                  title="Hapus semua antrean publikasi yang berstatus gagal / perlu tindakan"
-                  className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
-                >
-                  {clearingFailed ? 'Membersihkan...' : `Bersihkan Gagal (${metrics.needsAction})`}
-                </button>
-              )}
-              <button type="button" onClick={fetchJobs} className={`${styles.btn} ${styles.btnSm}`} title="Muat ulang daftar">
-                Muat Ulang
-              </button>
-            </div>
-          </div>
 
           {/* Disconnected Accounts Global Alert Banner */}
           {accounts.some(a => a.status === 'disconnected') && (
@@ -1676,18 +1605,304 @@ export default function PublishingScheduler({
             </div>
           )}
 
-          {/* Tab 1: Daftar Jadwal */}
-          {activeTab === 'list' && (
-            <section className={styles.panelCard}>
-              <div className={styles.panelHead}>
-                <div>
-                  <span className={styles.panelHeadTitle}>
-                    {resolvedDateStr ? `Daftar Jadwal ${formatIndoDateLabel(resolvedDateStr)}` : 'Daftar Jadwal Semua Hari'}
-                  </span>
-                  <span className={styles.panelHeadMeta} style={{ marginLeft: 8 }}>({jobs.length} item)</span>
-                </div>
-                <span className={styles.panelHeadMeta}>Urutan waktu WIB</span>
+          {/* 4 Hero KPI Cards (Terjadwal, Published, Failed, Menunggu Retry) */}
+          <section className={styles.heroStats} aria-label="Ringkasan Status Penjadwalan">
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'scheduled_active' ? styles.metricBtnActiveInfo : ''}`}
+              aria-pressed={filterStatus === 'scheduled_active'}
+              onClick={() => handleToggleMetricStatus('scheduled_active')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Terjadwal</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-info)' }} />
               </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-info)' }}>
+                {loading ? '...' : metrics.scheduled}
+              </div>
+              <div className={styles.metricSub}>
+                {resolvedDateStr ? `Jadwal pada ${formatShortWibDate(resolvedDateStr)}` : 'Antrean aktif semua hari'}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'published' ? styles.metricBtnActiveSuccess : ''}`}
+              aria-pressed={filterStatus === 'published'}
+              onClick={() => handleToggleMetricStatus('published')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Published</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-success)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-success)' }}>
+                {loading ? '...' : (datePreset === 'all' ? (metrics.publishedTotal ?? metrics.publishedToday) : metrics.publishedToday)}
+              </div>
+              <div className={styles.metricSub}>
+                {resolvedDateStr ? `Terbit aktual pada ${formatShortWibDate(resolvedDateStr)}` : 'Total berhasil tayang'}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'failed' ? styles.metricBtnActiveDanger : ''}`}
+              aria-pressed={filterStatus === 'failed'}
+              onClick={() => handleToggleMetricStatus('failed')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Failed</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-danger)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: metrics.needsAction > 0 ? 'var(--status-danger)' : 'var(--text-muted)' }}>
+                {loading ? '...' : metrics.needsAction}
+              </div>
+              <div className={styles.metricSub}>Gagal atau butuh tindakan</div>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.heroStatBtn} ${filterStatus === 'retry_wait' ? styles.metricBtnActiveWarning : ''}`}
+              aria-pressed={filterStatus === 'retry_wait'}
+              onClick={() => handleToggleMetricStatus('retry_wait')}
+            >
+              <div className={styles.metricTop}>
+                <span className={styles.metricTitle}>Menunggu Retry</span>
+                <span className={styles.metricDot} style={{ background: 'var(--status-warning)' }} />
+              </div>
+              <div className={styles.metricValue} style={{ color: 'var(--status-warning)' }}>
+                {loading ? '...' : metrics.retryWait}
+              </div>
+              <div className={styles.metricSub}>Percobaan ulang otomatis</div>
+            </button>
+          </section>
+
+          {/* 6 Platform Cards */}
+          <section className={styles.sectionCard} aria-label="Distribusi per Platform">
+            <div className={styles.sectionHead}>
+              <h3 className={styles.sectionTitle}>Distribusi Jadwal &amp; Tayang per Platform</h3>
+              <span className={styles.sectionSub}>Klik kartu platform untuk memfilter fokus kanal</span>
+            </div>
+            <div className={styles.platformGrid}>
+              {PLATFORMS.map((pl) => {
+                const stat = summary.platforms?.[pl.key] || { total: 0, scheduled: 0, published: 0, failed: 0, retry_wait: 0 };
+                const isSelected = filterPlatform === pl.key;
+                const schedTotal = (stat.scheduled || 0) + (stat.retry_wait || 0);
+                const foot = stat.total > 0
+                  ? `${schedTotal} Terjadwal · ${stat.published || 0} Pub · ${stat.failed || 0} Fail`
+                  : '0 item pada filter ini';
+                return (
+                  <button
+                    key={pl.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setFilterPlatform(isSelected ? 'all' : pl.key)}
+                    className={`${styles.platCard} ${isSelected ? styles.platCardSelected : ''}`}
+                  >
+                    <span className={styles.platName}>
+                      <span className={styles.platDot} style={{ background: pl.color }} />
+                      <span>{pl.label}</span>
+                    </span>
+                    <span className={styles.platCount}>{loading ? '...' : stat.total}</span>
+                    <span className={styles.platFoot}>{foot}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Ringkasan per Brand */}
+          <section className={styles.sectionCard} aria-label="Ringkasan per Brand">
+            <div className={styles.sectionHead}>
+              <div>
+                <h3 className={styles.sectionTitle}>Ringkasan per Brand</h3>
+                <span className={styles.sectionSub}>Klik nama brand untuk memfilter seluruh halaman ke brand tersebut</span>
+              </div>
+              <span className={styles.sectionSub}>{summary.brands.length} brand dalam scope</span>
+            </div>
+
+            {summary.brands.length === 0 ? (
+              <div className={styles.stateBox} style={{ padding: '24px 16px' }}>
+                <p className={styles.stateDesc} style={{ margin: 0 }}>
+                  {loading ? 'Memuat ringkasan brand...' : 'Tidak ada data brand pada filter ini.'}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.summaryTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Brand</th>
+                      <th scope="col" className={styles.num}>Total</th>
+                      <th scope="col" className={styles.num}>Terjadwal</th>
+                      <th scope="col" className={styles.num}>Published</th>
+                      <th scope="col" className={styles.num}>Failed</th>
+                      <th scope="col" className={styles.num}>Retry</th>
+                      {PLATFORMS.map(pl => (
+                        <th key={pl.key} scope="col" className={styles.num}>{pl.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.brands.map((b) => (
+                      <tr key={b.brand}>
+                        <td>
+                          {b.brand === 'Umum' ? (
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>Umum</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={styles.brandLink}
+                              onClick={() => handleBrandSelectChange(
+                                selectedBrandOptionValue.toLowerCase() === String(b.brand).toLowerCase() ? 'all' : b.brand
+                              )}
+                            >
+                              @{b.brand}
+                            </button>
+                          )}
+                        </td>
+                        <td className={styles.num}><strong>{b.total ?? 0}</strong></td>
+                        <td className={styles.num}>{renderPillCount(b.scheduled, styles.pillInfo)}</td>
+                        <td className={styles.num}>{renderPillCount(b.published, styles.pillSuccess)}</td>
+                        <td className={styles.num}>{renderPillCount(b.failed, styles.pillDanger)}</td>
+                        <td className={styles.num}>{renderPillCount(b.retry_wait, styles.pillWarning)}</td>
+                        {PLATFORMS.map(pl => (
+                          <td key={pl.key} className={styles.num}>
+                            {b[pl.key] > 0 ? b[pl.key] : <span className={styles.pillZero}>0</span>}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Ringkasan per Produk */}
+          <section className={styles.sectionCard} aria-label="Ringkasan per Produk">
+            <div className={styles.sectionHead}>
+              <div>
+                <h3 className={styles.sectionTitle}>Ringkasan per Produk</h3>
+                <span className={styles.sectionSub}>Menampilkan {processedSummaryProducts.length} produk dalam scope</span>
+              </div>
+              <div className={styles.searchWrap} style={{ minWidth: 240 }}>
+                <SearchIcon className={styles.searchIcon} />
+                <input
+                  type="search"
+                  className={`${styles.fieldControl} ${styles.searchInput}`}
+                  value={productTableSearch}
+                  onChange={(e) => setProductTableSearch(e.target.value)}
+                  placeholder="Cari produk di tabel ini..."
+                  aria-label="Cari produk di tabel ringkasan"
+                  style={{ minHeight: 36 }}
+                />
+              </div>
+            </div>
+
+            {processedSummaryProducts.length === 0 ? (
+              <div className={styles.stateBox} style={{ padding: '24px 16px' }}>
+                <p className={styles.stateDesc} style={{ margin: 0 }}>
+                  {loading ? 'Memuat ringkasan produk...' : 'Tidak ada data produk pada filter ini.'}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.summaryTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nama Produk</th>
+                      <th scope="col">Brand</th>
+                      <th scope="col" className={styles.num}>Total</th>
+                      <th scope="col" className={styles.num}>Terjadwal</th>
+                      <th scope="col" className={styles.num}>Published</th>
+                      <th scope="col" className={styles.num}>Failed</th>
+                      {PLATFORMS.map(pl => (
+                        <th key={pl.key} scope="col" className={styles.num}>{pl.label}</th>
+                      ))}
+                      <th scope="col" style={{ textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {processedSummaryProducts.map((p) => (
+                      <tr key={`${p.brand}_${p.product_name}`}>
+                        <td><strong>{p.product_name}</strong></td>
+                        <td><span style={{ color: 'var(--link)', fontWeight: 700 }}>{p.brand === 'Umum' ? 'Umum' : `@${p.brand}`}</span></td>
+                        <td className={styles.num}><strong>{p.total ?? 0}</strong></td>
+                        <td className={styles.num}>{renderPillCount(p.scheduled, styles.pillInfo)}</td>
+                        <td className={styles.num}>{renderPillCount(p.published, styles.pillSuccess)}</td>
+                        <td className={styles.num}>{renderPillCount(p.failed, styles.pillDanger)}</td>
+                        {PLATFORMS.map(pl => (
+                          <td key={pl.key} className={styles.num}>
+                            {p[pl.key] > 0 ? p[pl.key] : <span className={styles.pillZero}>0</span>}
+                          </td>
+                        ))}
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className={`${styles.btn} ${styles.btnSm}`}
+                            onClick={() => {
+                              setSearchTerm(p.product_name === 'Non-produk / Umum' ? '' : p.product_name);
+                              setActiveTab('list');
+                              listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                          >
+                            Sorot di Daftar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Daftar Jadwal & Kalender Bulanan */}
+          <section className={styles.sectionCard} ref={listSectionRef} aria-label="Daftar Jadwal dan Kalender">
+            <div className={styles.tabsBar}>
+              <div className={styles.tabList} role="tablist" aria-label="Tampilan penjadwalan">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'list'}
+                  onClick={() => setActiveTab('list')}
+                  className={`${styles.tabBtn} ${activeTab === 'list' ? styles.tabBtnActive : ''}`}
+                >
+                  Daftar Jadwal ({activeTab === 'list' ? jobs.length : metrics.scheduled + metrics.retryWait})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'calendar'}
+                  onClick={() => setActiveTab('calendar')}
+                  className={`${styles.tabBtn} ${activeTab === 'calendar' ? styles.tabBtnActive : ''}`}
+                >
+                  Kalender Bulanan
+                </button>
+              </div>
+              <div className={styles.tabsRight}>
+                {(metrics.needsAction > 0 || jobs.some(j => j.status === 'failed' || j.status === 'needs_review')) && (
+                  <button
+                    type="button"
+                    onClick={handleClearFailedJobs}
+                    disabled={clearingFailed}
+                    title="Hapus semua antrean publikasi yang berstatus gagal / perlu tindakan"
+                    className={`${styles.btn} ${styles.btnSm} ${styles.btnDangerSoft}`}
+                  >
+                    {clearingFailed ? 'Membersihkan...' : `Bersihkan Gagal (${metrics.needsAction})`}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {activeTab === 'list' && (
+              <div>
+                <div className={styles.sectionHead} style={{ marginBottom: 10 }}>
+                  <span className={styles.sectionTitle} style={{ fontSize: 14 }}>
+                    {resolvedDateStr ? `Daftar Jadwal ${formatIndoDateLabel(resolvedDateStr)}` : 'Daftar Jadwal Semua Hari'} ({jobs.length} item)
+                  </span>
+                  <span className={styles.sectionSub}>Urutan waktu WIB</span>
+                </div>
 
               {loading ? (
                 <div className={styles.stateBox}>
@@ -1896,8 +2111,102 @@ export default function PublishingScheduler({
                   </table>
                 </div>
               )}
-            </section>
-          )}
+              </div>
+            )}
+
+      {/* Tab 2: Monthly Calendar Grid */}
+      {activeTab === 'calendar' && (
+        <div>
+          <div className={styles.calHeader}>
+            <div className={styles.calNavGroup}>
+              <button type="button" onClick={handlePrevMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan sebelumnya">
+                Sebelumnya
+              </button>
+              <button type="button" onClick={handleCurrentMonth} className={`${styles.btn} ${styles.btnSm}`} title="Kembali ke bulan saat ini">
+                Bulan Ini
+              </button>
+              <button type="button" onClick={handleNextMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan selanjutnya">
+                Selanjutnya
+              </button>
+              <span className={styles.calMonthTitle}>
+                {calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
+              </span>
+            </div>
+            <span className={styles.sectionSub}>
+              T: Terjadwal | P: Published aktual | F: Failed (Total {calendarMonthData.reduce((acc, d) => acc + (d.isCurrentMonth ? d.jobs.length : 0), 0)} item bulan ini)
+            </span>
+          </div>
+
+          <div className={styles.calWeekdays} style={{ marginTop: 12 }}>
+            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((dName) => (
+              <div key={dName} className={styles.calWeekday}>{dName}</div>
+            ))}
+          </div>
+
+          <div className={styles.calGrid}>
+            {calendarMonthData.map((day, idx) => {
+              const cntT = day.jobs.filter(j => ['scheduled', 'processing', 'creating_container', 'uploading_media', 'waiting_media', 'publishing', 'verifying', 'retry_wait'].includes(j.status)).length;
+              const cntP = day.jobs.filter(j => j.status === 'published').length;
+              const cntF = day.jobs.filter(j => j.status === 'failed' || j.status === 'needs_review').length;
+
+              return (
+                <div
+                  key={`${day.dateStr}_${idx}`}
+                  className={`${styles.calCell} ${!day.isCurrentMonth && !day.isToday ? styles.calCellMuted : ''} ${day.isToday ? styles.calCellToday : ''}`}
+                >
+                  <div className={styles.calCellTop}>
+                    <button
+                      type="button"
+                      className={styles.calDayBtn}
+                      onClick={() => handleJumpToDate(day.dateStr)}
+                      title={`Buka daftar jadwal ${day.dateStr}`}
+                    >
+                      <span>{day.dateNum}</span>
+                      {day.isToday && <span className={styles.todayTag}>HARI INI</span>}
+                    </button>
+
+                    <button
+                      type="button"
+                      className={styles.calAddBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenScheduleForDate(day.dateStr);
+                      }}
+                      aria-label={`Jadwalkan konten pada ${day.dateStr}`}
+                      title={`Jadwalkan konten pada ${day.dateStr}`}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className={styles.calCounts}>
+                    {cntT > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniT}`}>T:{cntT}</span>}
+                    {cntP > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniP}`}>P:{cntP}</span>}
+                    {cntF > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniF}`}>F:{cntF}</span>}
+                  </div>
+
+                  {day.jobs.slice(0, 2).map((j) => (
+                    <div key={j.id} className={styles.calPreviewItem} title={`${j.product_name || j.content_title || j.content_id}`}>
+                      {j.product_name || j.content_title || j.content_id}
+                    </div>
+                  ))}
+
+                  {day.jobs.length > 0 && (
+                    <button
+                      type="button"
+                      className={styles.calOpenBtn}
+                      onClick={() => handleJumpToDate(day.dateStr)}
+                    >
+                      Lihat {day.jobs.length} item
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+          </section>
 
           {/* Slide-Over Sheet Drawer with Backdrop Overlay */}
           {selectedJobId && (
@@ -2256,99 +2565,6 @@ export default function PublishingScheduler({
               </aside>
             </>
           )}
-
-      {/* Tab 2: Monthly Calendar Grid */}
-      {activeTab === 'calendar' && (
-        <section className={styles.panelCard}>
-          <div className={styles.calHeader}>
-            <div className={styles.calNavGroup}>
-              <button type="button" onClick={handlePrevMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan sebelumnya">
-                Sebelumnya
-              </button>
-              <button type="button" onClick={handleCurrentMonth} className={`${styles.btn} ${styles.btnSm}`} title="Kembali ke bulan saat ini">
-                Bulan Ini
-              </button>
-              <button type="button" onClick={handleNextMonth} className={`${styles.btn} ${styles.btnSm}`} title="Bulan selanjutnya">
-                Selanjutnya
-              </button>
-              <span className={styles.calMonthTitle}>
-                {calendarDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
-              </span>
-            </div>
-            <span className={styles.panelHeadMeta}>
-              T: Terjadwal | P: Published aktual | F: Failed (Total {calendarMonthData.reduce((acc, d) => acc + (d.isCurrentMonth ? d.jobs.length : 0), 0)} item bulan ini)
-            </span>
-          </div>
-
-          <div className={styles.calWeekdays}>
-            {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((dName) => (
-              <div key={dName} className={styles.calWeekday}>{dName}</div>
-            ))}
-          </div>
-
-          <div className={styles.calGrid}>
-            {calendarMonthData.map((day, idx) => {
-              const cntT = day.jobs.filter(j => ['scheduled', 'processing', 'creating_container', 'uploading_media', 'waiting_media', 'publishing', 'verifying', 'retry_wait'].includes(j.status)).length;
-              const cntP = day.jobs.filter(j => j.status === 'published').length;
-              const cntF = day.jobs.filter(j => j.status === 'failed' || j.status === 'needs_review').length;
-
-              return (
-                <div
-                  key={`${day.dateStr}_${idx}`}
-                  className={`${styles.calCell} ${!day.isCurrentMonth && !day.isToday ? styles.calCellMuted : ''} ${day.isToday ? styles.calCellToday : ''}`}
-                >
-                  <div className={styles.calCellTop}>
-                    <button
-                      type="button"
-                      className={styles.calDayBtn}
-                      onClick={() => handleJumpToDate(day.dateStr)}
-                      title={`Buka daftar jadwal ${day.dateStr}`}
-                    >
-                      <span>{day.dateNum}</span>
-                      {day.isToday && <span className={styles.todayTag}>HARI INI</span>}
-                    </button>
-
-                    <button
-                      type="button"
-                      className={styles.calAddBtn}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenScheduleForDate(day.dateStr);
-                      }}
-                      aria-label={`Jadwalkan konten pada ${day.dateStr}`}
-                      title={`Jadwalkan konten pada ${day.dateStr}`}
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  <div className={styles.calCounts}>
-                    {cntT > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniT}`}>T:{cntT}</span>}
-                    {cntP > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniP}`}>P:{cntP}</span>}
-                    {cntF > 0 && <span className={`${styles.calMiniPill} ${styles.calMiniF}`}>F:{cntF}</span>}
-                  </div>
-
-                  {day.jobs.slice(0, 2).map((j) => (
-                    <div key={j.id} className={styles.calPreviewItem} title={`${j.product_name || j.content_title || j.content_id}`}>
-                      {j.product_name || j.content_title || j.content_id}
-                    </div>
-                  ))}
-
-                  {day.jobs.length > 0 && (
-                    <button
-                      type="button"
-                      className={styles.calOpenBtn}
-                      onClick={() => handleJumpToDate(day.dateStr)}
-                    >
-                      Lihat {day.jobs.length} item
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Modal: Daily Content Schedule Detail (Semantic CSS Option B) */}
       {showDayDetailModal && selectedDayData && (
