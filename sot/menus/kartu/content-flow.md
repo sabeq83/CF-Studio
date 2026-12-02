@@ -1,6 +1,6 @@
 # Kartu Menu: CF Library / CF Scheduling / CF Publishing
 
-Terakhir dicek: 1 Desember 2026 · Versi aplikasi: v2.74.1
+Terakhir dicek: 2 Desember 2026 · Versi aplikasi: v2.77.1 (branch `fitur/cf-scheduling-filter-ui`)
 Alamat: `/content-flow` (`CF Library`), `/content-flow?view=publishing` (`CF Scheduling`), `/content-flow?view=analytics` (`CF Publishing`) · Kelompok: PUBLISHING · Kunci izin menu: `content_flow`
 
 ## Fungsi
@@ -18,7 +18,7 @@ Pusat staging dan penjadwalan konten jadi. Semua video dan artikel yang selesai 
 - Perintah MCP: `cf_list_content_flow`, `cf_sync_content_flow`, `cf_list_publishing_accounts`, `cf_create_publishing_job`, `cf_publish_storyboard`, `cf_retry_publishing_job`, `cf_cancel_publishing_job`, `cf_list_publishing_jobs`.
 
 ## Lokasi (untuk agent)
-- Halaman: `app/content-flow/page.js`, `app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/ContentFlowAnalytics.module.css`, `app/content-flow/PublishingScheduler.js`
+- Halaman: `app/content-flow/page.js`, `app/content-flow/ContentFlowAnalytics.js`, `app/content-flow/ContentFlowAnalytics.module.css`, `app/content-flow/PublishingScheduler.js`, `app/content-flow/PublishingScheduler.module.css`
 - API: `app/api/v2/contentflow-studio/` (assets, batches, calendar, slots), `app/api/content-flow/reporting/route.js`
 - Logika inti: `lib/contentflow-repository.js`, `lib/contentflow-ingest.js`, `lib/contentflow-studio-adapters.js`, `lib/contentflow-reporting.js`, `lib/publishing-worker.js`
 
@@ -31,7 +31,7 @@ Pusat staging dan penjadwalan konten jadi. Semua video dan artikel yang selesai 
 6. Media staging Google Drive/R2 untuk Repliz memakai deduplikasi 1 file per video lintas platform (`mediaKey` di `appProperties`) dan dibersihkan otomatis berbasis status (`published`/`draft_created`: 2 jam, `cancelled`: 1 jam, `failed`/`needs_review`: 3 hari, `scheduled` tidak dihapus; dijaga *ref-counting* lintas platform).
 7. **Publishing Stats (`/content-flow?view=analytics`):** mendukung filter `today` & `yesterday` (WIB), custom kalender, sinkron tab brand atas + dropdown + URL `&view=analytics`, menggabungkan event terdeduplikasi dari `publishing_jobs` (`status='published'`) + fallback `content_flow_items` untuk 6 platform (`tiktok`, `facebook`, `instagram`, `youtube`, `threads`, `linkedin`) tanpa membuang item tanpa `nextcloud_url`, serta menyediakan matriks publish harian (`Tanggal WIB × Platform`) dan modal detail post. `syncContentFlowSummary` mencocokkan `(video_id = $4 OR id = $4)`.
 8. Penjadwalan ke `platform = 'tiktok'` (`schedulePublishingJobs` dan `createPublishingJobs`) melewati sanitizer akhir untuk menghapus ajakan ke `"bio"` dan URL eksternal dari `caption_snapshot` tanpa menghapus kata berawalan `bio-` seperti `"biologis"`, dan mencatat audit sanitasi di `provider_state_json`.
-9. **Card Metrik CF Scheduling (`/content-flow?view=publishing`):** `metricsQuery` di `lib/publishing-repository.js` mengikuti filter aktif (`brand`, `platform`, `accountId`, `search`) tanpa terpotong oleh tab `view` atau filter `status`, menghitung `Published Hari Ini` dalam zona WIB (`Asia/Jakarta`), mencocokkan brand lintas OPC & non-OPC via token alfanumerik (`COALESCE(c.brand_profile_id, pc.brand_profile_id)`), dan tersinkron dua arah antara tab brand atas dengan dropdown `PublishingScheduler`.
+9. **UI & Filter CF Scheduling (`/content-flow?view=publishing`):** bar filter 1 baris dengan dropdown `Waktu (WIB)` (`Hari Ini` default, `Besok`, `Kemarin`, `Semua Hari`, `Pilih Tanggal (Kalender)` + `<input type="date">`), `Brand`, `Platform`, `Status`, dan `Cari` (`title_snapshot`, `nama_produk`, `content_id`, akun). Strip 4 angka ringkasan (`Terjadwal`, `Published`, `Failed`, `Menunggu Retry`) terikat ke seluruh filter aktif dan dapat diklik untuk menyaring daftar; `Published` dihitung menurut tanggal aktual terbit (`published_at` WIB) sedangkan `Terjadwal`/`Failed`/`Menunggu Retry` menurut `scheduled_at` WIB. Tabel menampilkan kolom `Waktu (WIB)`, `Brand & Produk`, `Konten & Platform`, `Status` (beserta cuplikan `last_error_message`), dan `Aksi`. Tab `Kalender Bulanan` memuat 1 bulan penuh (limit 500) berbasis WIB dengan ringkasan `T/P/F` per hari. (`metricsQuery` di `lib/publishing-repository.js` tetap kompatibel penuh dengan filter brand, platform, accountId, search).
 
 ## Belum ada / batasan
 - Kalender belum menampilkan konten dari platform lain yang posting manual (hanya yang lewat sistem ini).
