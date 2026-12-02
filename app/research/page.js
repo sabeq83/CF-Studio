@@ -9,6 +9,7 @@ import {
   sendExtensionMessage,
   validateCopyDraftClient
 } from '../../lib/research-client-helpers';
+import { buildResearchReportRows } from '../../lib/research-report-csv';
 
 const EXT_ID_STORAGE_KEY = 'cf_research_v2_extension_id';
 
@@ -102,6 +103,8 @@ export default function ProductResearchPage() {
   const [startingStudio, setStartingStudio] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [busyItemId, setBusyItemId] = useState('');
+  const [reportScope, setReportScope] = useState('valid');
+  const [downloadingCsv, setDownloadingCsv] = useState(false);
 
   // Regenerate Studio modal
   const [regenModalItem, setRegenModalItem] = useState(null);
@@ -609,6 +612,55 @@ export default function ProductResearchPage() {
     () => includedItems.filter(it => it.studio_mode === 'use_original').length,
     [includedItems]
   );
+  const validReportCount = useMemo(
+    () => buildResearchReportRows(items, { scope: 'valid' }).length,
+    [items]
+  );
+  const publishedReportCount = useMemo(
+    () => buildResearchReportRows(items, { scope: 'published' }).length,
+    [items]
+  );
+  const showReportScopeSelector = activeBatch?.status === 'published' || publishedReportCount > 0;
+  const effectiveReportScope = showReportScopeSelector ? reportScope : 'valid';
+  const activeReportCount = effectiveReportScope === 'published' ? publishedReportCount : validReportCount;
+  const canDownloadReport = Boolean(activeBatch && activeBatch.id === activeBatchId && validReportCount > 0 && activeReportCount > 0);
+
+  useEffect(() => {
+    if (!activeBatch) return;
+    setReportScope(activeBatch.status === 'published' ? 'published' : 'valid');
+  }, [activeBatch?.id, activeBatch?.status]);
+
+  const handleDownloadReportCsv = async () => {
+    if (!activeBatchId || !canDownloadReport || downloadingCsv) return;
+    setDownloadingCsv(true);
+    try {
+      const url = `/api/research/batches/${encodeURIComponent(activeBatchId)}/report.csv?scope=${encodeURIComponent(effectiveReportScope)}`;
+      const res = await fetch(url, { credentials: 'same-origin' });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || `Gagal mengunduh laporan CSV (${res.status}).`);
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const nameMatch = disposition.match(/filename="([^"]+)"/i);
+      const filename = nameMatch ? nameMatch[1] : `laporan-riset-${activeBatchId}.csv`;
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      notify(
+        `Laporan CSV (${effectiveReportScope === 'published' ? 'Hanya yang dipublish' : 'Semua hasil valid'}) berhasil diunduh.`
+      );
+    } catch (err) {
+      notify(err.message || 'Gagal mengunduh laporan CSV.');
+    } finally {
+      setDownloadingCsv(false);
+    }
+  };
 
   const jobCounts = useMemo(() => {
     const results = Array.isArray(extJob?.results) ? extJob.results : [];
@@ -1193,6 +1245,49 @@ export default function ProductResearchPage() {
                 <div className={styles.statePanel}>
                   <h3>Belum ada batch riset</h3>
                   <p>Unggah CSV pada panel Buat Batch Riset lalu klik Mulai Scrape untuk memulai batch pertama Anda.</p>
+                </div>
+              )}
+
+              {!pageError && activeBatch && activeBatch.id === activeBatchId && (
+                <div className={styles.batchHeaderToolbar}>
+                  <div className={styles.batchHeaderMeta}>
+                    <div className={styles.batchHeaderTitleRow}>
+                      <span className={styles.batchHeaderTitle}>{activeBatch.name || activeBatch.id}</span>
+                      <span className={`${styles.badge} ${statusBadgeMeta(activeBatch.status).cls}`}>
+                        {statusBadgeMeta(activeBatch.status).label}
+                      </span>
+                    </div>
+                    <div className={styles.batchHeaderSub}>
+                      {validReportCount} produk valid
+                      {publishedReportCount > 0 ? ` · ${publishedReportCount} masuk katalog` : ''}
+                      {activeBatch.brand_name ? ` · Brand: ${activeBatch.brand_name}` : ''}
+                    </div>
+                  </div>
+                  <div className={styles.reportToolbarControls}>
+                    {showReportScopeSelector && (
+                      <div className={styles.reportScopeField}>
+                        <label htmlFor="reportScopeSelect" className={styles.reportScopeLabel}>Cakupan CSV</label>
+                        <select
+                          id="reportScopeSelect"
+                          className={styles.reportScopeSelect}
+                          value={reportScope}
+                          disabled={downloadingCsv}
+                          onChange={(e) => setReportScope(e.target.value)}
+                        >
+                          <option value="published">Hanya yang dipublish ({publishedReportCount})</option>
+                          <option value="valid">Semua hasil valid ({validReportCount})</option>
+                        </select>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.btn}
+                      disabled={!canDownloadReport || downloadingCsv}
+                      onClick={handleDownloadReportCsv}
+                    >
+                      {downloadingCsv ? 'Mengunduh CSV...' : 'Unduh Laporan CSV'}
+                    </button>
+                  </div>
                 </div>
               )}
 

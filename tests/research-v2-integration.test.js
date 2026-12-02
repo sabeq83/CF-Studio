@@ -17,6 +17,8 @@ import {
 } from '../lib/research-batch-service.js';
 import { pollResearchStudioBatch } from '../lib/research-studio-service.js';
 import { POST as ingestRoutePost, OPTIONS as ingestRouteOptions } from '../app/api/research/batches/[id]/items/route.js';
+import { GET as reportCsvRouteGet } from '../app/api/research/batches/[id]/report.csv/route.js';
+import { activeSessionsCache } from '../lib/auth.js';
 
 const ONE_PIXEL_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW1EAAAAASUVORK5CYII=';
@@ -377,4 +379,238 @@ test('Alur Full Automatic: scrape-complete otomatis antre G-Labs untuk item vali
 
   assert.equal(studioCalls, 1, 'Duplicate item must be skipped in full_auto');
   assert.equal(done.batch.status, 'ready_for_review');
+});
+
+test('GET /api/research/batches/:id/report.csv: auth session, isolasi tenant, scope valid vs published, kanonisasi Shopee, deduplikasi & proteksi formula', async () => {
+  const { batch } = await createResearchBatch({
+    tenantId: TEST_TENANT,
+    brandId: createdBrandIds[0],
+    inputMode: 'urls',
+    executionMode: 'manual_review'
+  });
+  createdBatchIds.push(batch.id);
+
+  // Seed items covering:
+  // 1) Shopee -i.<shop>.<item> without affiliate_link (published)
+  // 2) Duplicate same Shopee product with /product/<shop>/<item> AND affiliate_link (not published) -> dedup in valid picks affiliate_link
+  // 3) Formula injection payload in copy_draft.nama_final
+  // 4) Failed item -> excluded
+  // 5) Skipped Pre-Studio item (studio_mode = 'skip') -> excluded
+  const itemsToInsert = [
+    {
+      id: `ri_rep_1_${crypto.randomUUID().slice(0, 6)}`,
+      item_key: '1:https://shopee.co.id/Air-Fryer-i.555.777',
+      query_id: 1,
+      rank: 1,
+      source_url: 'https://shopee.co.id/Air-Fryer-i.555.777?sp_atk=abc',
+      canonical_url: 'https://shopee.co.id/Air-Fryer-i.555.777',
+      marketplace: 'shopee',
+      raw_product: { name: 'Air Fryer Mentah', shop_id: '555', item_id: '777' },
+      copy_draft: { nama_final: '=HYPERLINK("https://evil.example","Air Fryer")' },
+      affiliate_link: null,
+      studio_mode: 'clean',
+      included: true,
+      status: 'complete',
+      published_product_id: 'pe_rep_pub_1'
+    },
+    {
+      id: `ri_rep_2_${crypto.randomUUID().slice(0, 6)}`,
+      item_key: '2:https://shopee.co.id/product/555/777',
+      query_id: 2,
+      rank: 1,
+      source_url: 'https://shopee.co.id/product/555/777',
+      canonical_url: 'https://shopee.co.id/product/555/777',
+      marketplace: 'shopee',
+      raw_product: { name: 'Air Fryer Duplikat', shop_id: '555', item_id: '777' },
+      copy_draft: { nama_final: '=HYPERLINK("https://evil.example","Air Fryer")' },
+      affiliate_link: 'https://s.shopee.co.id/AFF_555_777',
+      studio_mode: 'clean',
+      included: true,
+      status: 'complete',
+      published_product_id: null
+    },
+    {
+      id: `ri_rep_3_${crypto.randomUUID().slice(0, 6)}`,
+      item_key: '3:https://tokopedia.com/toko/produk-valid',
+      query_id: 3,
+      rank: 1,
+      source_url: 'https://tokopedia.com/toko/produk-valid?extParam=ivf',
+      canonical_url: 'https://tokopedia.com/toko/produk-valid?extParam=ivf',
+      marketplace: 'tokopedia',
+      raw_product: { name: 'Teko Kopi 600ml' },
+      copy_draft: null,
+      affiliate_link: null,
+      studio_mode: 'use_original',
+      included: true,
+      status: 'partial',
+      published_product_id: null
+    },
+    {
+      id: `ri_rep_4_${crypto.randomUUID().slice(0, 6)}`,
+      item_key: '4:https://shopee.co.id/product/888/999',
+      query_id: 4,
+      rank: 1,
+      source_url: 'https://shopee.co.id/product/888/999',
+      marketplace: 'shopee',
+      raw_product: { name: 'Item Gagal' },
+      studio_mode: 'clean',
+      included: true,
+      status: 'failed',
+      published_product_id: null
+    },
+    {
+      id: `ri_rep_5_${crypto.randomUUID().slice(0, 6)}`,
+      item_key: '5:https://shopee.co.id/product/888/1000',
+      query_id: 5,
+      rank: 1,
+      source_url: 'https://shopee.co.id/product/888/1000',
+      marketplace: 'shopee',
+      raw_product: { name: 'Item Skip Pre-Studio' },
+      studio_mode: 'skip',
+      included: true,
+      status: 'complete',
+      published_product_id: null
+    }
+  ];
+
+  for (const row of itemsToInsert) {
+    await pgQuery(
+      `INSERT INTO research_items (
+        id, batch_id, tenant_id, item_key, query_id, rank, source_url, canonical_url,
+        marketplace, raw_product, copy_draft, affiliate_link, studio_mode, included, status, published_product_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14, $15, $16)`,
+      [
+        row.id,
+        batch.id,
+        TEST_TENANT,
+        row.item_key,
+        row.query_id,
+        row.rank,
+        row.source_url,
+        row.canonical_url || null,
+        row.marketplace,
+        JSON.stringify(row.raw_product),
+        row.copy_draft ? JSON.stringify(row.copy_draft) : null,
+        row.affiliate_link,
+        row.studio_mode,
+        row.included,
+        row.status,
+        row.published_product_id
+      ]
+    );
+  }
+
+  const cookieName = process.env.SESSION_COOKIE_NAME || 'makna_session';
+  const validTok = `tok_valid_${crypto.randomBytes(8).toString('hex')}`;
+  const otherTenantTok = `tok_other_${crypto.randomBytes(8).toString('hex')}`;
+  const noPermTok = `tok_noperm_${crypto.randomBytes(8).toString('hex')}`;
+
+  activeSessionsCache[validTok] = {
+    id: 'usr_test_valid',
+    username: 'tester_valid',
+    role: 'admin',
+    tenantId: TEST_TENANT,
+    tenant_id: TEST_TENANT,
+    menuPermissions: ['product_research'],
+    tenantDisabledMenus: []
+  };
+  activeSessionsCache[otherTenantTok] = {
+    id: 'usr_test_other',
+    username: 'tester_other',
+    role: 'admin',
+    tenantId: `${TEST_TENANT}_other`,
+    tenant_id: `${TEST_TENANT}_other`,
+    menuPermissions: ['product_research'],
+    tenantDisabledMenus: []
+  };
+  activeSessionsCache[noPermTok] = {
+    id: 'usr_test_noperm',
+    username: 'tester_noperm',
+    role: 'user',
+    tenantId: TEST_TENANT,
+    tenant_id: TEST_TENANT,
+    menuPermissions: ['dashboard'],
+    tenantDisabledMenus: []
+  };
+
+  try {
+    // 1. Unauthenticated -> 401
+    const unauthRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv`),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(unauthRes.status, 401);
+
+    // 2. Missing menu permission -> 403
+    const noPermRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv`, {
+        headers: { cookie: `${cookieName}=${noPermTok}` }
+      }),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(noPermRes.status, 403);
+
+    // 3. Cross-tenant session -> 404
+    const crossTenantRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv`, {
+        headers: { cookie: `${cookieName}=${otherTenantTok}` }
+      }),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(crossTenantRes.status, 404);
+
+    // 4. Valid session, default scope (batch not published yet -> valid)
+    const validRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv?scope=valid`, {
+        headers: { cookie: `${cookieName}=${validTok}` }
+      }),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(validRes.status, 200);
+    assert.equal(validRes.headers.get('content-type'), 'text/csv; charset=utf-8');
+    assert.equal(
+      validRes.headers.get('content-disposition'),
+      `attachment; filename="laporan-riset-${batch.id}.csv"`
+    );
+    const validBuf = Buffer.from(await validRes.arrayBuffer());
+    assert.deepEqual([...validBuf.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'Response wire bytes must start with UTF-8 BOM');
+    const validCsv = validBuf.toString('utf8');
+    assert.ok(validCsv.startsWith('\uFEFF"nama_produk","url_marketplace","url_affiliate"\r\n'));
+    const validLines = validCsv.slice(1).split('\r\n');
+    // Header + 2 deduplicated valid rows (ri_rep_1 & ri_rep_2 collapse to 1, ri_rep_3 kept, ri_rep_4 & ri_rep_5 excluded)
+    assert.equal(validLines.length, 3);
+    assert.ok(validLines[1].includes('"\'=HYPERLINK(""https://evil.example"",""Air Fryer"")"'));
+    assert.ok(validLines[1].includes('"https://shopee.co.id/product/555/777"'));
+    assert.ok(validLines[1].includes('"https://s.shopee.co.id/AFF_555_777"'));
+    assert.equal(validLines[2], '"Teko Kopi 600ml","https://www.tokopedia.com/toko/produk-valid",""');
+
+    // 5. scope=published -> only items with published_product_id (1 row)
+    const pubRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv?scope=published`, {
+        headers: { cookie: `${cookieName}=${validTok}` }
+      }),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(pubRes.status, 200);
+    const pubCsv = Buffer.from(await pubRes.arrayBuffer()).toString('utf8');
+    const pubLines = pubCsv.slice(1).split('\r\n');
+    assert.equal(pubLines.length, 2);
+    assert.ok(pubLines[1].includes('"https://shopee.co.id/product/555/777"'));
+
+    // 6. When batch status is published and scope is omitted, default scope is published
+    await pgQuery(`UPDATE research_batches SET status = 'published' WHERE id = $1`, [batch.id]);
+    const defaultPubRes = await reportCsvRouteGet(
+      new Request(`http://localhost:3005/api/research/batches/${batch.id}/report.csv`, {
+        headers: { cookie: `${cookieName}=${validTok}` }
+      }),
+      { params: Promise.resolve({ id: batch.id }) }
+    );
+    assert.equal(defaultPubRes.status, 200);
+    const defaultPubLines = Buffer.from(await defaultPubRes.arrayBuffer()).toString('utf8').slice(1).split('\r\n');
+    assert.equal(defaultPubLines.length, 2);
+  } finally {
+    delete activeSessionsCache[validTok];
+    delete activeSessionsCache[otherTenantTok];
+    delete activeSessionsCache[noPermTok];
+  }
 });
