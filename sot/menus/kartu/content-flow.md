@@ -1,6 +1,6 @@
 # Kartu Menu: CF Library / CF Scheduling / CF Publishing
 
-Terakhir dicek: 2 Desember 2026 · Versi aplikasi: v2.77.1 (branch `fitur/cf-scheduling-filter-ui`)
+Terakhir dicek: 3 Desember 2026 · Versi aplikasi: v2.78.0
 Alamat: `/content-flow` (`CF Library`), `/content-flow?view=publishing` (`CF Scheduling`), `/content-flow?view=analytics` (`CF Publishing`) · Kelompok: PUBLISHING · Kunci izin menu: `content_flow`
 
 ## Fungsi
