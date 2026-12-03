@@ -3,7 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
-import { isTerminalStartFrameAttempt, isTransientStartFrameError } from '../lib/start-frame-worker.js';
+import {
+  isNonRetryableStartFrameError,
+  isTerminalStartFrameAttempt,
+  isTransientStartFrameError
+} from '../lib/start-frame-worker.js';
 import { carryForwardCompletedAssets, claimIsolatedStartFrameAsset } from '../lib/pillar-start-frame-service.js';
 import { pgQuery, closePgPool } from '../lib/db-pg.js';
 import { tenantContext } from '../lib/tenant-context.js';
@@ -35,6 +39,14 @@ test('error sementara (deadlock/timeout jalur) mendapat batas percobaan lebih lo
   assert.equal(isTerminalStartFrameAttempt(5, provider), true);
   assert.equal(isTerminalStartFrameAttempt(5, deadlock), false);
   assert.equal(isTerminalStartFrameAttempt(8, deadlock), true);
+
+  const policyRefused = new Error("PUBLIC_ERROR_UNSAFE_GENERATION (flag=[3, None, [['type.googleapis.com/google.rpc.ErrorInfo', ['PUBLIC_ERROR_UNSAFE_GENERATION']]]])");
+  const policyText = new Error('Content violates policy - cannot generate');
+  assert.equal(isNonRetryableStartFrameError(policyRefused), true);
+  assert.equal(isNonRetryableStartFrameError(policyText), true);
+  assert.equal(isNonRetryableStartFrameError(provider), false);
+  assert.equal(isTerminalStartFrameAttempt(1, policyRefused), true);
+  assert.equal(isTerminalStartFrameAttempt(1, policyText), true);
 });
 
 test('klaim untuk menunggu jalur / polling tidak menaikkan attempt_count; klaim percobaan baru menaikkan', async () => {

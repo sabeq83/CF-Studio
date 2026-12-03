@@ -108,3 +108,16 @@ test('sanitizeImagePrompt strips multi-word --no clauses without leaking negativ
   assert.doesNotMatch(cleaned, /--ar/i, '--ar syntax must be stripped');
   assert.match(cleaned, /Fudgy brownies/i, 'Positive prompt content must remain intact');
 });
+
+test('sanitizeImagePrompt normalizes accessory-negation phrasing and preserves positive phrases around strictly', async () => {
+  const { sanitizeImagePrompt } = await import('../lib/webhook-client.js');
+
+  const rawPrompt = '[CAMERA FRAMING: Strict chest-down POV close-up cropped strictly below shoulders and collarbones] (Anchor: focusing strictly on forearms and hands of Indonesian woman baker, no rings, no bracelets, no watch) (Environment: seamless flat matte warm-grey quartz countertop, strictly zero marble veining)';
+  const cleaned = sanitizeImagePrompt(rawPrompt);
+
+  assert.doesNotMatch(cleaned, /no rings,\s*no bracelets,\s*no watch/i, 'Trigger phrase must be normalized');
+  assert.match(cleaned, /zero rings\/watch\/bracelets/i, 'Safe jewelry-free phrase must be used');
+  assert.match(cleaned, /cropped below shoulders and collarbones/i, 'Positive framing words after strictly must not be eaten');
+  assert.match(cleaned, /focusing on forearms and hands/i, 'Positive anchor words after strictly must not be eaten');
+  assert.match(cleaned, /zero marble veining/i, 'Negation zero marble veining must remain intact');
+});
