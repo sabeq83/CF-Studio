@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.78.1 — Hotfix Start Frame Unsafe Generation & Fail-Fast Policy (03/12/2026)
+- Normalisasi frasa no rings, no bracelets, no watch ke zero rings/watch/bracelets di sanitizeImagePrompt agar tidak memicu PUBLIC_ERROR_UNSAFE_GENERATION di G-Labs
+- Perbaiki regex strictly di lib/webhook-client.js agar tidak memotong frasa positif dan negasi zero marble veining
+- Terapkan fail-fast pada error kebijakan konten G-Labs di lib/start-frame-worker.js dan sinkronkan start_frame_status
+- Perbarui kartu menu pillar-campaigns.md serta tambah unit test
+
 ## V2.78.0 — Redesign CF Scheduling dan Arsip/Hapus Akun Publishing (03/12/2026)
 - Perbarui UI /content-flow?view=publishing bergaya CF Publishing dengan filter dropdown Waktu (WIB), 4 KPI status (Published berdasarkan tanggal terbit aktual), 6 kartu platform, Ringkasan per Brand, dan Ringkasan per Produk
 - Tambah agregasi PostgreSQL (platforms, brands, products) dan filter tanggal WIB pada listPublishingJobs serta kalender bulanan WIB
