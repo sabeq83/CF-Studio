@@ -9,6 +9,7 @@ import { GEMINI_VOICES, MINIMAX_VOICES, MINIMAX_ENGLISH_VOICES } from '@/lib/voi
 import { resolveBridgePlan, readBridgeInputs } from '@/lib/bridging/bridge-plan';
 import { getMultiplierWaitingBadge } from '@/lib/vo-status-ui';
 import { extractSceneVoText } from '@/lib/tts-text-sanitizer';
+import { GOOGLE_VOICE_PERSONAS, applyVeoAudioDirectionToPrompt, buildVeoSpeakerDescriptor } from '@/lib/veo-native-audio';
 import {
   getMultiplierAudioEngineMode,
   getMultiplierResumeInfo,
@@ -966,6 +967,29 @@ function CampaignDetailPageContent() {
                 const isExpanded = expandedTaskId === task.id;
                 const activeTab = activeTabs[task.id] || 'storyboard';
                 const storyboard = editedStoryboards[task.id] || [];
+                const effectiveTaskAudio = normalizeAudioConfig(editedAudioConfigs[task.id] || audioConfig);
+                const effectiveTaskVso = editedDnas[task.id] || safeJsonParse(task.vso_config_json, {});
+                const effectiveAudioMode = effectiveTaskAudio.audio_engine_mode || effectiveTaskVso.audio_engine_mode || 'minimax_tts';
+                const effectiveGooglePersona = effectiveTaskAudio.google_voice_persona || effectiveTaskVso.google_voice_persona || 'Kore';
+                const compileTaskMotionPrompt = (clipObj) => {
+                  const raw = clipObj?.i2v_prompt || '';
+                  if (!raw || (effectiveAudioMode !== 'native_veo' && effectiveAudioMode !== 'no_vo')) return raw;
+                  const isFacelessTask = (effectiveTaskVso.characterConcept || effectiveTaskVso.character_concept || 'faceless') === 'faceless'
+                    && effectiveTaskVso.guardrails_face_visibility !== 'allowed';
+                  return applyVeoAudioDirectionToPrompt({
+                    basePrompt: raw,
+                    audioEngineMode: effectiveAudioMode,
+                    noVoAudioBed: effectiveTaskAudio.no_vo_audio_bed || effectiveTaskVso.no_vo_audio_bed || 'native_sfx_ambience',
+                    narrationText: clipObj?.narration || extractSceneVoText(clipObj, { preferEdited: true }),
+                    sfxCue: clipObj?.ambient_sfx_cue || '',
+                    persona: effectiveGooglePersona,
+                    language: effectiveTaskAudio.target_language || effectiveTaskAudio.targetLanguage || 'id-ID',
+                    isFaceless: isFacelessTask,
+                    withSfx: effectiveTaskAudio.enable_native_sfx !== false,
+                    withAmbience: effectiveTaskAudio.enable_native_ambience !== false,
+                    antiMusic: effectiveTaskAudio.anti_music_guardrail !== false
+                  });
+                };
                 const rowNumber = (task.row_index !== null && task.row_index !== undefined) ? Number(task.row_index) + 1 : idx + 1;
                 const displayTitle = task.yt_title || editedYtTitles[task.id] || bridgingConfig.angleTitle || bridgingConfig.editorialTopic || snap.product_name || `Video Angle #${rowNumber}`;
 
@@ -1583,7 +1607,7 @@ function CampaignDetailPageContent() {
                                             color: copySuccess[`bulk_i2v_${task.id}`] ? 'var(--status-success)' : undefined
                                           }}
                                           onClick={() => {
-                                            const bulkI2v = storyboard.map((c, i) => `--- Klip ${i + 1} I2V Motion ---\n${c.i2v_prompt || ''}`).join('\n\n');
+                                            const bulkI2v = storyboard.map((c, i) => `--- Klip ${i + 1} I2V Motion ---\n${compileTaskMotionPrompt(c)}`).join('\n\n');
                                             handleCopy(bulkI2v, `bulk_i2v_${task.id}`, 'Semua Prompt I2V');
                                           }}
                                         >
@@ -1795,9 +1819,19 @@ function CampaignDetailPageContent() {
                                             </div>
 
                                             {/* Prompt I2V (Motion Prompt) */}
+                                            {(() => {
+                                              const compiledI2v = compileTaskMotionPrompt(clip);
+                                              return (
                                             <div>
-                                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>🎬 Prompt I2V (Motion Prompt)</label>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8, flexWrap: 'wrap' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                  <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>🎬 Prompt I2V (Motion Prompt)</label>
+                                                  {effectiveAudioMode === 'native_veo' && (
+                                                    <span style={{ fontSize: '0.66rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, background: 'var(--status-info-soft)', color: 'var(--status-info)', border: '1px solid var(--status-info)' }}>
+                                                      Native Veo · {effectiveGooglePersona}
+                                                    </span>
+                                                  )}
+                                                </div>
                                                 <button
                                                   type="button"
                                                   className="btn btn-secondary"
@@ -1809,22 +1843,24 @@ function CampaignDetailPageContent() {
                                                     borderColor: copySuccess[`i2v_${task.id}_${cidx}`] ? 'var(--status-success)' : 'var(--border-strong)',
                                                     color: copySuccess[`i2v_${task.id}_${cidx}`] ? 'var(--status-success)' : 'var(--text-secondary)'
                                                   }}
-                                                  onClick={() => handleCopy(clip.i2v_prompt || '', `i2v_${task.id}_${cidx}`, `Prompt I2V Klip #${cidx + 1}`)}
+                                                  onClick={() => handleCopy(compiledI2v, `i2v_${task.id}_${cidx}`, `Prompt I2V Klip #${cidx + 1}`)}
                                                 >
                                                   {copySuccess[`i2v_${task.id}_${cidx}`] ? 'Tersalin ✓' : '📋 Salin Prompt I2V'}
                                                 </button>
                                               </div>
                                               <textarea
-                                                value={clip.i2v_prompt || ''}
+                                                value={compiledI2v}
                                                 onChange={(e) => {
                                                   const updated = [...storyboard];
                                                   updated[cidx].i2v_prompt = e.target.value;
                                                   setEditedStoryboards(prev => ({ ...prev, [task.id]: updated }));
                                                 }}
-                                                rows={2}
-                                                style={{ width: '100%', padding: 10, fontSize: '0.8rem', background: 'var(--surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
+                                                rows={effectiveAudioMode === 'native_veo' ? 6 : 2}
+                                                style={{ width: '100%', padding: 10, fontSize: '0.8rem', fontFamily: 'monospace', background: 'var(--surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 6 }}
                                               />
                                             </div>
+                                              );
+                                            })()}
                                           </div>
                                           )}
                                         </div>
@@ -1926,12 +1962,101 @@ function CampaignDetailPageContent() {
                                               </div>
                                             </div>
 
-                                            {/* TTS Settings */}
+                                            {/* Audio & TTS Settings */}
                                             <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
                                               <label style={{ fontWeight: 700, color: 'var(--action-primary)', display: 'block', fontSize: '0.82rem' }}>
-                                                🔊 TTS Audio Engine Settings
+                                                🔊 Mode Audio &amp; Pengaturan Suara
                                               </label>
-                                              
+
+                                              <div className="form-group" style={{ marginBottom: 0 }}>
+                                                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Mode Audio / VO</label>
+                                                <select
+                                                  className="form-input"
+                                                  value={cfg.audio_engine_mode || 'minimax_tts'}
+                                                  onChange={e => setCfgValue('audio_engine_mode', e.target.value)}
+                                                >
+                                                  <option value="minimax_tts">Generate TTS (Audio Voiceover Eksternal)</option>
+                                                  <option value="native_veo">Native Veo 3.1 Audio (Tanpa TTS Eksternal)</option>
+                                                  <option value="no_vo">Tanpa VO (ASMR / Visual / Teks Layar)</option>
+                                                </select>
+                                              </div>
+
+                                              {cfg.audio_engine_mode === 'native_veo' && (
+                                                <div style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: 6, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--status-info)' }}>Gaya Vokal Veo 3.1 (Native Audio)</span>
+                                                    <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Dikompilasi ke deskripsi akustik bahasa alami di Prompt I2V</span>
+                                                  </div>
+                                                  <div className="form-group" style={{ marginBottom: 0 }}>
+                                                    <label style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Referensi Karakter Vokal</label>
+                                                    <select
+                                                      className="form-input"
+                                                      value={cfg.google_voice_persona || 'Kore'}
+                                                      onChange={e => setCfgValue('google_voice_persona', e.target.value)}
+                                                    >
+                                                      {GOOGLE_VOICE_PERSONAS.map(vp => (
+                                                        <option key={vp.id} value={vp.id}>
+                                                          {vp.id}{vp.alias && vp.alias !== vp.id ? ` / ${vp.alias}` : ''} ({vp.gender === 'female' ? 'Wanita' : 'Pria'}, {vp.biologicalAge} thn - {vp.style})
+                                                        </option>
+                                                      ))}
+                                                    </select>
+                                                  </div>
+                                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', background: 'var(--surface)', padding: '8px 10px', borderRadius: 4, border: '1px solid var(--border-subtle)' }}>
+                                                    <strong>Prompt Akustik ke Google Flow:</strong>{' '}
+                                                    <code>{buildVeoSpeakerDescriptor({ persona: cfg.google_voice_persona || 'Kore', language: cfg.target_language || cfg.targetLanguage || 'id-ID', isFaceless: (effectiveTaskVso.characterConcept || effectiveTaskVso.character_concept || 'faceless') === 'faceless' && effectiveTaskVso.guardrails_face_visibility !== 'allowed' })}</code>
+                                                  </div>
+                                                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                                                      <input
+                                                        type="checkbox"
+                                                        checked={cfg.enable_native_sfx !== false}
+                                                        onChange={e => setCfgValue('enable_native_sfx', e.target.checked)}
+                                                      />
+                                                      <span>Sertakan Foley SFX fisik</span>
+                                                    </label>
+                                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                                                      <input
+                                                        type="checkbox"
+                                                        checked={cfg.enable_native_ambience !== false}
+                                                        onChange={e => setCfgValue('enable_native_ambience', e.target.checked)}
+                                                      />
+                                                      <span>Sertakan Ambience ruangan</span>
+                                                    </label>
+                                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                                                      <input
+                                                        type="checkbox"
+                                                        checked={cfg.anti_music_guardrail !== false}
+                                                        onChange={e => setCfgValue('anti_music_guardrail', e.target.checked)}
+                                                      />
+                                                      <span>Guardrail anti-musik latar</span>
+                                                    </label>
+                                                  </div>
+                                                </div>
+                                              )}
+
+                                              {cfg.audio_engine_mode === 'no_vo' && (
+                                                <div style={{ background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)', borderRadius: 6, padding: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                                                  <div>
+                                                    <label style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Bed Audio Non-VO</label>
+                                                    <select className="form-input" value={cfg.no_vo_audio_bed || 'native_sfx_ambience'} onChange={e => setCfgValue('no_vo_audio_bed', e.target.value)}>
+                                                      <option value="native_sfx_ambience">SFX &amp; Ambience Ruangan Alami</option>
+                                                      <option value="bgm_only">Musik BGM Saja</option>
+                                                      <option value="native_sfx_plus_bgm">SFX Ruangan + BGM</option>
+                                                      <option value="silent">Senyap Total</option>
+                                                    </select>
+                                                  </div>
+                                                  <div>
+                                                    <label style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Teks Layar Cerita</label>
+                                                    <select className="form-input" value={cfg.on_screen_text_mode || 'short_caption_overlay'} onChange={e => setCfgValue('on_screen_text_mode', e.target.value)}>
+                                                      <option value="short_caption_overlay">Aktif - Teks Singkat 3-6 Kata</option>
+                                                      <option value="off">Nonaktif - Visual Murni</option>
+                                                    </select>
+                                                  </div>
+                                                </div>
+                                              )}
+
+                                              {(cfg.audio_engine_mode || 'minimax_tts') === 'minimax_tts' && (
+                                                <>
                                               <div className="form-group" style={{ marginBottom: 0 }}>
                                                 <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Voice Provider</label>
                                                 <select
@@ -2007,6 +2132,8 @@ function CampaignDetailPageContent() {
                                                   style={{ width: '100%' }}
                                                 />
                                               </div>
+                                                </>
+                                              )}
                                             </div>
 
                                             {/* FFmpeg Video Studio Settings */}

@@ -3,7 +3,9 @@ import { dbRun, getMultiplierTaskById } from '@/lib/db';
 import { withTenantContext } from '@/lib/auth';
 import { normalizeAudioConfig } from '@/lib/multiplier-audio-config';
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
-import { normalizeStoryboardVoFields } from '@/lib/tts-text-sanitizer';
+import { normalizeStoryboardVoFields, extractSceneVoText } from '@/lib/tts-text-sanitizer';
+import { applyVeoAudioDirectionToPrompt } from '@/lib/veo-native-audio';
+import { isWarmHomeCampaignConfig } from '@/lib/recipe-visual-styles';
 
 export const POST = withTenantContext(async (req, { params }) => {
   try {
@@ -18,15 +20,6 @@ export const POST = withTenantContext(async (req, { params }) => {
     }
 
     const normalizedStoryboard = normalizeStoryboardVoFields(Array.isArray(storyboard) ? storyboard : [], { preferEdited: true });
-
-    // Map storyboard to prompts structure
-    const prompts = normalizedStoryboard.map((s, idx) => ({
-      clip: s.scene || (idx + 1),
-      t2i_prompt: s.t2i_prompt || '',
-      i2v_prompt: s.i2v_prompt || '',
-      t2v_prompt: s.t2v_prompt || s.i2v_prompt || '',
-      prompt: s.i2v_prompt || ''
-    }));
 
     const existingAudio = (() => {
       try {
@@ -44,6 +37,43 @@ export const POST = withTenantContext(async (req, { params }) => {
     if (!normalizedAudio.tts_skipped_reason && existingAudio.tts_skipped_reason) {
       normalizedAudio.tts_skipped_reason = existingAudio.tts_skipped_reason;
     }
+
+    const vsoObj = vsoConfig || {};
+    const isFaceless = (vsoObj.characterConcept || vsoObj.character_concept || 'faceless') === 'faceless'
+      && vsoObj.guardrails_face_visibility !== 'allowed';
+    const isWarmHome = isWarmHomeCampaignConfig(vsoObj, bridgingConfig || {}, normalizedAudio);
+    const withAmbience = (normalizedAudio.audio_engine_mode === 'no_vo' && isWarmHome)
+      ? false
+      : normalizedAudio.enable_native_ambience;
+
+    // Map storyboard to prompts structure (sinkron dengan audio_engine_mode & google_voice_persona aktif)
+    const prompts = normalizedStoryboard.map((s, idx) => {
+      const promptOpts = {
+        audioEngineMode: normalizedAudio.audio_engine_mode,
+        noVoAudioBed: normalizedAudio.no_vo_audio_bed,
+        narrationText: extractSceneVoText(s, { preferEdited: true }),
+        sfxCue: s.ambient_sfx_cue || '',
+        persona: normalizedAudio.google_voice_persona || vsoObj.google_voice_persona || 'Kore',
+        language: normalizedAudio.target_language || normalizedAudio.targetLanguage || 'id-ID',
+        isFaceless,
+        withSfx: normalizedAudio.enable_native_sfx,
+        withAmbience,
+        antiMusic: normalizedAudio.anti_music_guardrail
+      };
+      const syncedI2v = s.i2v_prompt
+        ? applyVeoAudioDirectionToPrompt({ ...promptOpts, basePrompt: s.i2v_prompt })
+        : '';
+      const syncedT2v = (s.t2v_prompt || s.i2v_prompt)
+        ? applyVeoAudioDirectionToPrompt({ ...promptOpts, basePrompt: s.t2v_prompt || s.i2v_prompt })
+        : '';
+      return {
+        clip: s.scene || (idx + 1),
+        t2i_prompt: s.t2i_prompt || '',
+        i2v_prompt: syncedI2v,
+        t2v_prompt: syncedT2v,
+        prompt: syncedI2v
+      };
+    });
     const targetClipsCount = normalizedStoryboard.length > 0 ? normalizedStoryboard.length : null;
     const bridgeNorm = normalizeBridgePayload(bridgingConfig || {}, vsoConfig || {}, {
       targetClips: targetClipsCount,

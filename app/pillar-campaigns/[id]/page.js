@@ -11,6 +11,7 @@ import { FINISHING_TEMPLATE_REGISTRY, getFinishingTemplateMeta, getEffectiveFini
 import FinishingTemplatePreview from '../../components/FinishingTemplatePreview';
 import { isPillarItemBlocked, getPillarItemBlockInfo, getPillarItemStatusInfo } from '@/lib/vo-status-ui';
 import { stripInternalVisualPromptTags } from '@/lib/scene-brief';
+import { GOOGLE_VOICE_PERSONAS, applyVeoAudioDirectionToPrompt, buildVeoSpeakerDescriptor } from '@/lib/veo-native-audio';
 import { formatWibDateTime } from '@/lib/date-wib';
 
 const writeToClipboard = (text) => {
@@ -1349,17 +1350,50 @@ export default function PillarCampaignDetailPage() {
           const isBridge = campaign?.visual_mode === 'hybrid_lock' && pillarPromptBridgePlan.isProductClip(cNum);
 
           let displayPrompts = [];
+          const activeAudioMode = workflowSettings[item.id]?.audio_engine_mode || campaign?.audio_engine_mode || 'minimax_tts';
+          const activePersona = workflowSettings[item.id]?.google_voice_persona || campaign?.google_voice_persona || 'Kore';
+          const activeNoVoBed = workflowSettings[item.id]?.no_vo_audio_bed || campaign?.no_vo_audio_bed || 'native_sfx_ambience';
+          const activeWithSfx = workflowSettings[item.id]?.enable_native_sfx !== undefined ? Boolean(workflowSettings[item.id].enable_native_sfx) : (campaign?.enable_native_sfx !== undefined && campaign?.enable_native_sfx !== null ? Number(campaign.enable_native_sfx) !== 0 : true);
+          const isWarmHome = parsed?.recipe_visual_style === 'warm_home_close_sequential' || parsed?.video_dna?.visual_style === 'warm_home_authentic';
+          const activeWithAmbience = (activeAudioMode === 'no_vo' && isWarmHome)
+            ? false
+            : (workflowSettings[item.id]?.enable_native_ambience !== undefined ? Boolean(workflowSettings[item.id].enable_native_ambience) : (campaign?.enable_native_ambience !== undefined && campaign?.enable_native_ambience !== null ? Number(campaign.enable_native_ambience) !== 0 : true));
+          const activeAntiMusic = workflowSettings[item.id]?.anti_music_guardrail !== undefined ? Boolean(workflowSettings[item.id].anti_music_guardrail) : (campaign?.anti_music_guardrail !== undefined && campaign?.anti_music_guardrail !== null ? Number(campaign.anti_music_guardrail) !== 0 : true);
+          const voMatch = (parsed.voiceover || []).find(v => Number(v?.scene) === cNum) || (parsed.voiceover || [])[cNum - 1] || {};
+          const sbMatch = (parsed.storyboard || []).find(s => Number(s?.scene) === cNum) || (parsed.storyboard || [])[cNum - 1] || {};
+          const clipNarration = voMatch.narration || sbMatch.voice_over || '';
+          const clipSfxCue = sbMatch.ambient_sfx_cue || voMatch.ambient_sfx_cue || '';
+          const compileDisplayMotion = (rawPrompt) => {
+            if (!rawPrompt) return '';
+            if (activeAudioMode === 'native_veo' || activeAudioMode === 'no_vo') {
+              return applyVeoAudioDirectionToPrompt({
+                basePrompt: rawPrompt,
+                audioEngineMode: activeAudioMode,
+                noVoAudioBed: activeNoVoBed,
+                narrationText: clipNarration,
+                sfxCue: clipSfxCue,
+                persona: activePersona,
+                language: campaign?.target_language || 'id-ID',
+                isFaceless: String(campaign?.face_visibility || 'Faceless').toLowerCase() !== 'on-camera',
+                withSfx: activeWithSfx,
+                withAmbience: activeWithAmbience,
+                antiMusic: activeAntiMusic
+              });
+            }
+            return rawPrompt;
+          };
+
           if (isHybrid) {
             const promptT2i = t2i.find(p => Number(p.clip) === cNum)?.prompt || '';
-            const promptI2v = i2v.find(p => Number(p.clip) === cNum)?.prompt || '';
+            const promptI2v = compileDisplayMotion(i2v.find(p => Number(p.clip) === cNum)?.prompt || '');
             displayPrompts = [
               { type: 'T2I (Start Frame)', text: promptT2i, key: `t2i-${item.id}-${cNum}` },
-              { type: 'I2V (Motion Prompt)', text: promptI2v, key: `i2v-${item.id}-${cNum}` }
+              { type: activeAudioMode === 'native_veo' ? `I2V (Motion Prompt · Native Veo: ${activePersona})` : 'I2V (Motion Prompt)', text: promptI2v, key: `i2v-${item.id}-${cNum}` }
             ];
           } else {
-            const promptT2v = t2v.find(p => Number(p.clip) === cNum)?.prompt || '';
+            const promptT2v = compileDisplayMotion(t2v.find(p => Number(p.clip) === cNum)?.prompt || '');
             displayPrompts = [
-              { type: 'T2V Prompt', text: promptT2v, key: `t2v-${item.id}-${cNum}` }
+              { type: activeAudioMode === 'native_veo' ? `T2V Prompt · Native Veo: ${activePersona}` : 'T2V Prompt', text: promptT2v, key: `t2v-${item.id}-${cNum}` }
             ];
           }
 
@@ -1661,6 +1695,10 @@ export default function PillarCampaignDetailPage() {
             audio_engine_mode: campaign.audio_engine_mode || (campaign.enable_tts === 0 ? 'native_veo' : 'minimax_tts'),
             no_vo_audio_bed: campaign.no_vo_audio_bed || 'native_sfx_ambience',
             on_screen_text_mode: campaign.on_screen_text_mode || 'short_caption_overlay',
+            google_voice_persona: campaign.google_voice_persona || 'Kore',
+            enable_native_sfx: campaign.enable_native_sfx !== undefined && campaign.enable_native_sfx !== null ? Number(campaign.enable_native_sfx) !== 0 : true,
+            enable_native_ambience: campaign.enable_native_ambience !== undefined && campaign.enable_native_ambience !== null ? Number(campaign.enable_native_ambience) !== 0 : true,
+            anti_music_guardrail: campaign.anti_music_guardrail !== undefined && campaign.anti_music_guardrail !== null ? Number(campaign.anti_music_guardrail) !== 0 : true,
             enable_tts: campaign.enable_tts !== 0 && campaign.audio_engine_mode !== 'no_vo' && campaign.audio_engine_mode !== 'native_veo',
             enable_glabs: campaign.enable_glabs !== 0,
             enable_ffmpeg: campaign.enable_ffmpeg !== 0,
@@ -1902,6 +1940,10 @@ export default function PillarCampaignDetailPage() {
             audio_engine_mode: settings.audio_engine_mode || 'minimax_tts',
             no_vo_audio_bed: settings.no_vo_audio_bed || 'native_sfx_ambience',
             on_screen_text_mode: settings.on_screen_text_mode || 'short_caption_overlay',
+            google_voice_persona: settings.google_voice_persona || 'Kore',
+            enable_native_sfx: settings.enable_native_sfx !== undefined ? Boolean(settings.enable_native_sfx) : true,
+            enable_native_ambience: settings.enable_native_ambience !== undefined ? Boolean(settings.enable_native_ambience) : true,
+            anti_music_guardrail: settings.anti_music_guardrail !== undefined ? Boolean(settings.anti_music_guardrail) : true,
             enable_tts: settings.audio_engine_mode === 'minimax_tts' && settings.enable_tts,
             enable_glabs: settings.enable_glabs,
             enable_ffmpeg: settings.enable_ffmpeg,
@@ -1966,6 +2008,10 @@ export default function PillarCampaignDetailPage() {
             audio_engine_mode: settings.audio_engine_mode || 'minimax_tts',
             no_vo_audio_bed: settings.no_vo_audio_bed || 'native_sfx_ambience',
             on_screen_text_mode: settings.on_screen_text_mode || 'short_caption_overlay',
+            google_voice_persona: settings.google_voice_persona || 'Kore',
+            enable_native_sfx: settings.enable_native_sfx !== undefined ? Boolean(settings.enable_native_sfx) : true,
+            enable_native_ambience: settings.enable_native_ambience !== undefined ? Boolean(settings.enable_native_ambience) : true,
+            anti_music_guardrail: settings.anti_music_guardrail !== undefined ? Boolean(settings.anti_music_guardrail) : true,
             enable_tts: settings.audio_engine_mode === 'minimax_tts' && settings.enable_tts,
             enable_glabs: settings.enable_glabs,
             enable_ffmpeg: settings.enable_ffmpeg,
@@ -2909,14 +2955,38 @@ export default function PillarCampaignDetailPage() {
                     )}
 
                     {/* Prompt T2V */}
-                    {campaign?.visual_mode !== 'hybrid_lock' && p.t2v_prompt !== undefined && (
+                    {campaign?.visual_mode !== 'hybrid_lock' && p.t2v_prompt !== undefined && (() => {
+                      const activeMode = settings.audio_engine_mode || campaign?.audio_engine_mode || 'minimax_tts';
+                      const activePersona = settings.google_voice_persona || campaign?.google_voice_persona || 'Kore';
+                      const displayT2v = (activeMode === 'native_veo' || activeMode === 'no_vo') && p.t2v_prompt
+                        ? applyVeoAudioDirectionToPrompt({
+                            basePrompt: p.t2v_prompt,
+                            audioEngineMode: activeMode,
+                            noVoAudioBed: settings.no_vo_audio_bed || campaign?.no_vo_audio_bed || 'native_sfx_ambience',
+                            narrationText: p.new_vo || '',
+                            persona: activePersona,
+                            language: campaign?.target_language || 'id-ID',
+                            isFaceless: String(campaign?.face_visibility || 'Faceless').toLowerCase() !== 'on-camera',
+                            withSfx: settings.enable_native_sfx !== undefined ? Boolean(settings.enable_native_sfx) : true,
+                            withAmbience: settings.enable_native_ambience !== undefined ? Boolean(settings.enable_native_ambience) : true,
+                            antiMusic: settings.anti_music_guardrail !== undefined ? Boolean(settings.anti_music_guardrail) : true
+                          })
+                        : (p.t2v_prompt || '');
+                      return (
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, margin: 0 }}>Prompt T2V (Text-to-Video)</label>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, margin: 0 }}>Prompt T2V (Text-to-Video)</label>
+                            {activeMode === 'native_veo' && (
+                              <span style={{ fontSize: '0.64rem', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', background: 'var(--status-info-soft)', color: 'var(--status-info)', border: '1px solid var(--status-info)' }}>
+                                Native Veo · {activePersona}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={(e) => {
-                              writeToClipboard(p.t2v_prompt || '');
+                              writeToClipboard(displayT2v);
                               const originalText = e.currentTarget.innerText;
                               e.currentTarget.innerText = '✅ Disalin!';
                               setTimeout((btn) => { if (btn) btn.innerText = originalText; }, 1500, e.currentTarget);
@@ -2928,22 +2998,48 @@ export default function PillarCampaignDetailPage() {
                         </div>
                         <textarea
                           disabled={isReadOnly}
-                          style={{ width: '100%', minHeight: '45px', background: 'var(--overlay-subtle)', border: '1px solid var(--surface-interactive)', borderRadius: '4px', padding: '8px', color: 'var(--text-primary)', fontSize: '0.74rem', fontFamily: 'monospace', resize: 'vertical', lineHeight: 1.4 }}
-                          value={p.t2v_prompt || ''}
+                          style={{ width: '100%', minHeight: activeMode === 'native_veo' ? '120px' : '45px', background: 'var(--overlay-subtle)', border: '1px solid var(--surface-interactive)', borderRadius: '4px', padding: '8px', color: 'var(--text-primary)', fontSize: '0.74rem', fontFamily: 'monospace', resize: 'vertical', lineHeight: 1.4 }}
+                          value={displayT2v}
                           onChange={(e) => updatePlanField(idx, 't2v_prompt', e.target.value)}
                         />
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Prompt I2V */}
-                    {campaign?.visual_mode === 'hybrid_lock' && p.i2v_prompt !== undefined && (
+                    {campaign?.visual_mode === 'hybrid_lock' && p.i2v_prompt !== undefined && (() => {
+                      const activeMode = settings.audio_engine_mode || campaign?.audio_engine_mode || 'minimax_tts';
+                      const activePersona = settings.google_voice_persona || campaign?.google_voice_persona || 'Kore';
+                      const rawI2v = p.i2v_prompt || '';
+                      const displayI2v = (!isJsonError(rawI2v) && (activeMode === 'native_veo' || activeMode === 'no_vo') && rawI2v)
+                        ? applyVeoAudioDirectionToPrompt({
+                            basePrompt: rawI2v,
+                            audioEngineMode: activeMode,
+                            noVoAudioBed: settings.no_vo_audio_bed || campaign?.no_vo_audio_bed || 'native_sfx_ambience',
+                            narrationText: p.new_vo || '',
+                            persona: activePersona,
+                            language: campaign?.target_language || 'id-ID',
+                            isFaceless: String(campaign?.face_visibility || 'Faceless').toLowerCase() !== 'on-camera',
+                            withSfx: settings.enable_native_sfx !== undefined ? Boolean(settings.enable_native_sfx) : true,
+                            withAmbience: settings.enable_native_ambience !== undefined ? Boolean(settings.enable_native_ambience) : true,
+                            antiMusic: settings.anti_music_guardrail !== undefined ? Boolean(settings.anti_music_guardrail) : true
+                          })
+                        : getFormattedPrompt(rawI2v);
+                      return (
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                          <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, margin: 0 }}>Prompt I2V (Motion Prompt)</label>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, margin: 0 }}>Prompt I2V (Motion Prompt)</label>
+                            {activeMode === 'native_veo' && (
+                              <span style={{ fontSize: '0.64rem', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', background: 'var(--status-info-soft)', color: 'var(--status-info)', border: '1px solid var(--status-info)' }}>
+                                Native Veo · {activePersona}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={(e) => {
-                              writeToClipboard(p.i2v_prompt || '');
+                              writeToClipboard(displayI2v);
                               const originalText = e.currentTarget.innerText;
                               e.currentTarget.innerText = '✅ Disalin!';
                               setTimeout((btn) => { if (btn) btn.innerText = originalText; }, 1500, e.currentTarget);
@@ -2955,17 +3051,18 @@ export default function PillarCampaignDetailPage() {
                         </div>
                         <textarea
                           disabled={isReadOnly}
-                          style={{ width: '100%', minHeight: '120px', background: 'var(--overlay-subtle)', border: '1px solid var(--surface-interactive)', borderRadius: '4px', padding: '8px', color: 'var(--text-primary)', fontSize: '0.74rem', fontFamily: 'monospace', resize: 'vertical', lineHeight: 1.4 }}
-                          value={getFormattedPrompt(p.i2v_prompt || '')}
+                          style={{ width: '100%', minHeight: activeMode === 'native_veo' ? '155px' : '120px', background: 'var(--overlay-subtle)', border: '1px solid var(--surface-interactive)', borderRadius: '4px', padding: '8px', color: 'var(--text-primary)', fontSize: '0.74rem', fontFamily: 'monospace', resize: 'vertical', lineHeight: 1.4 }}
+                          value={displayI2v}
                           onChange={(e) => updatePlanField(idx, 'i2v_prompt', e.target.value)}
                         />
                         {isJsonError(p.i2v_prompt) && (
-                          <div style={{ fontSize: '0.68rem', color: '#ff7675', marginTop: '4px', fontWeight: 600 }}>
+                          <div style={{ fontSize: '0.68rem', color: 'var(--status-danger)', marginTop: '4px', fontWeight: 600 }}>
                             ⚠️ Format JSON tidak valid. Periksa kembali tanda baca (koma, tanda kutip, kurung).
                           </div>
                         )}
                       </div>
-                    )}
+                      );
+                    })()}
                     </div>
                   )}
                 </div>
@@ -3249,6 +3346,62 @@ export default function PillarCampaignDetailPage() {
                       <option value="no_vo">🔇 Tanpa VO (ASMR / Visual / Teks Layar)</option>
                     </select>
                   </div>
+                  {settings.audio_engine_mode === 'native_veo' && (
+                    <div style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--status-info)' }}>Gaya Vokal Veo 3.1 (Native Audio)</span>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Dikompilasi ke deskripsi akustik bahasa alami di Prompt I2V/T2V</span>
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-secondary)', marginBottom: '4px', fontWeight: 600 }}>Referensi Karakter Vokal</label>
+                        <select
+                          disabled={isReadOnly}
+                          value={settings.google_voice_persona || 'Kore'}
+                          onChange={(e) => updateSettingField('google_voice_persona', e.target.value)}
+                          style={{ width: '100%', padding: '6px 8px', background: 'var(--input-bg)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', borderRadius: '4px', fontSize: '0.76rem' }}
+                        >
+                          {GOOGLE_VOICE_PERSONAS.map(vp => (
+                            <option key={vp.id} value={vp.id}>
+                              {vp.id}{vp.alias && vp.alias !== vp.id ? ` / ${vp.alias}` : ''} ({vp.gender === 'female' ? 'Wanita' : 'Pria'}, {vp.biologicalAge} thn - {vp.style})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', background: 'var(--surface)', padding: '8px 10px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
+                        <strong>Prompt Akustik ke Google Flow:</strong>{' '}
+                        <code>{buildVeoSpeakerDescriptor({ persona: settings.google_voice_persona || 'Kore', language: campaign?.target_language || 'id-ID', isFaceless: String(campaign?.face_visibility || 'Faceless').toLowerCase() !== 'on-camera' })}</code>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            disabled={isReadOnly}
+                            checked={settings.enable_native_sfx !== false}
+                            onChange={(e) => updateSettingField('enable_native_sfx', e.target.checked)}
+                          />
+                          <span>Sertakan Foley SFX fisik</span>
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            disabled={isReadOnly}
+                            checked={settings.enable_native_ambience !== false}
+                            onChange={(e) => updateSettingField('enable_native_ambience', e.target.checked)}
+                          />
+                          <span>Sertakan Ambience ruangan</span>
+                        </label>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.74rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            disabled={isReadOnly}
+                            checked={settings.anti_music_guardrail !== false}
+                            onChange={(e) => updateSettingField('anti_music_guardrail', e.target.checked)}
+                          />
+                          <span>Guardrail anti-musik latar</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
                   {settings.audio_engine_mode === 'no_vo' && (
                     <div style={{ background: 'var(--status-warning-soft)', border: '1px solid var(--status-warning)', borderRadius: '6px', padding: '10px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                       <div>

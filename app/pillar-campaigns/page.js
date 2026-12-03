@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
 import { MINIMAX_ENGLISH_VOICES } from '@/lib/voice-constants';
+import { GOOGLE_VOICE_PERSONAS, buildVeoSpeakerDescriptor } from '@/lib/veo-native-audio';
 import { formatWibDateTime, formatWibTime } from '@/lib/date-wib';
 
 const GEMINI_VOICES = [
@@ -154,6 +155,10 @@ export default function OrganicPillarPage() {
   const [audioEngineMode, setAudioEngineMode] = useState('minimax_tts');
   const [noVoAudioBed, setNoVoAudioBed] = useState('native_sfx_ambience');
   const [onScreenTextMode, setOnScreenTextMode] = useState('short_caption_overlay');
+  const [googleVoicePersona, setGoogleVoicePersona] = useState('Kore');
+  const [enableNativeSfx, setEnableNativeSfx] = useState(true);
+  const [enableNativeAmbience, setEnableNativeAmbience] = useState(true);
+  const [antiMusicGuardrail, setAntiMusicGuardrail] = useState(true);
   const [enableTts, setEnableTts] = useState(false);
   const [voiceProvider, setVoiceProvider] = useState('minimax');
   const [voicePersona, setVoicePersona] = useState('Indonesian_SweetGirl');
@@ -291,6 +296,10 @@ export default function OrganicPillarPage() {
       setAudioEngineMode(nextAudioMode);
       setNoVoAudioBed(wf.no_vo_audio_bed || bs.no_vo_audio_bed || 'native_sfx_ambience');
       setOnScreenTextMode(wf.on_screen_text_mode || bs.on_screen_text_mode || 'short_caption_overlay');
+      setGoogleVoicePersona(wf.google_voice_persona || bs.google_voice_persona || 'Kore');
+      setEnableNativeSfx(wf.enable_native_sfx !== undefined ? Boolean(wf.enable_native_sfx) : (bs.enable_native_sfx !== undefined ? Boolean(bs.enable_native_sfx) : true));
+      setEnableNativeAmbience(wf.enable_native_ambience !== undefined ? Boolean(wf.enable_native_ambience) : (bs.enable_native_ambience !== undefined ? Boolean(bs.enable_native_ambience) : true));
+      setAntiMusicGuardrail(wf.anti_music_guardrail !== undefined ? Boolean(wf.anti_music_guardrail) : (bs.anti_music_guardrail !== undefined ? Boolean(bs.anti_music_guardrail) : true));
       if (wf.approval_mode === 'none') {
         setExecutionMode('full_autopilot');
       } else {
@@ -377,6 +386,10 @@ export default function OrganicPillarPage() {
         audio_engine_mode: audioEngineMode,
         no_vo_audio_bed: noVoAudioBed,
         on_screen_text_mode: onScreenTextMode,
+        google_voice_persona: googleVoicePersona,
+        enable_native_sfx: Boolean(enableNativeSfx),
+        enable_native_ambience: Boolean(enableNativeAmbience),
+        anti_music_guardrail: Boolean(antiMusicGuardrail),
         enable_tts: audioEngineMode === 'minimax_tts' && Boolean(enableTts),
         enable_glabs: Boolean(enableGlabs),
         enable_ffmpeg: Boolean(enableFfmpeg),
@@ -864,6 +877,10 @@ export default function OrganicPillarPage() {
           audio_engine_mode: audioEngineMode,
           no_vo_audio_bed: noVoAudioBed,
           on_screen_text_mode: onScreenTextMode,
+          google_voice_persona: googleVoicePersona,
+          enable_native_sfx: enableNativeSfx ? 1 : 0,
+          enable_native_ambience: enableNativeAmbience ? 1 : 0,
+          anti_music_guardrail: antiMusicGuardrail ? 1 : 0,
           enable_tts: audioEngineMode === 'minimax_tts' && enableTts,
           enable_glabs: enableGlabs,
           enable_ffmpeg: enableFfmpeg,
@@ -1014,6 +1031,10 @@ export default function OrganicPillarPage() {
       formData.append('audio_engine_mode', audioEngineMode);
       formData.append('no_vo_audio_bed', noVoAudioBed);
       formData.append('on_screen_text_mode', onScreenTextMode);
+      formData.append('google_voice_persona', googleVoicePersona);
+      formData.append('enable_native_sfx', enableNativeSfx ? '1' : '0');
+      formData.append('enable_native_ambience', enableNativeAmbience ? '1' : '0');
+      formData.append('anti_music_guardrail', antiMusicGuardrail ? '1' : '0');
       formData.append('enable_tts', audioEngineMode === 'minimax_tts' && enableTts ? '1' : '0');
       formData.append('enable_glabs', enableGlabs ? '1' : '0');
       formData.append('enable_ffmpeg', enableFfmpeg ? '1' : '0');
@@ -2311,6 +2332,47 @@ export default function OrganicPillarPage() {
 
                         </div>
                       </div>
+
+                      {audioEngineMode === 'native_veo' && (
+                        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                            <label className="form-label" style={{ fontWeight: 600, color: 'var(--status-info)', margin: 0 }}>
+                              Gaya Vokal Veo 3.1 (Native Audio)
+                            </label>
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              Dikompilasi ke deskripsi akustik bahasa alami di Prompt I2V/T2V
+                            </span>
+                          </div>
+                          <div>
+                            <label className="form-label" style={{ fontSize: '0.78rem' }}>Referensi Karakter Vokal</label>
+                            <select className="form-input" value={googleVoicePersona} onChange={e => setGoogleVoicePersona(e.target.value)}>
+                              {GOOGLE_VOICE_PERSONAS.map(p => (
+                                <option key={p.id} value={p.id}>
+                                  {p.id}{p.alias && p.alias !== p.id ? ` / ${p.alias}` : ''} ({p.gender === 'female' ? 'Wanita' : 'Pria'}, {p.biologicalAge} thn - {p.style})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div style={{ background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: 6, padding: '8px 12px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                            <strong>Prompt Akustik ke Google Flow:</strong>{' '}
+                            <code>{buildVeoSpeakerDescriptor({ persona: googleVoicePersona, language: targetLanguage, isFaceless: faceVisibility !== 'On-Camera' })}</code>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                              <input type="checkbox" checked={enableNativeSfx} onChange={e => setEnableNativeSfx(e.target.checked)} />
+                              <span>Sertakan Foley SFX fisik</span>
+                            </label>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                              <input type="checkbox" checked={enableNativeAmbience} onChange={e => setEnableNativeAmbience(e.target.checked)} />
+                              <span>Sertakan Ambience ruangan</span>
+                            </label>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                              <input type="checkbox" checked={antiMusicGuardrail} onChange={e => setAntiMusicGuardrail(e.target.checked)} />
+                              <span>Guardrail anti-musik latar</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
 
                       {audioEngineMode === 'no_vo' && (
                         <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

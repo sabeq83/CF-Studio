@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup Perbaikan UI Native Veo I2V &amp; Google Voice Persona — CF Studio</title>
+  <style>
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-subtle: rgba(0, 0, 0, 0.24);
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --overlay-subtle: rgba(30, 41, 59, 0.05);
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5a6a80;
+      --border-subtle: #d8e0ea;
+      --border-strong: #9fb0c5;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 10px 28px rgba(31, 45, 61, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+
+    button, select, input, textarea {
+      font-family: inherit;
+      color: var(--text-primary);
+    }
+
+    button, select, input[type='checkbox'] {
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .topbar h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .topbar p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      max-width: 68ch;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .btn-sm {
+      min-height: 32px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-copied {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+
+    .tab-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .tab-btn[aria-selected='true'] {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+    }
+
+    .badge-info {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+
+    .badge-success {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .badge-warning {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .field label,
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .control {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+    }
+
+    textarea.control {
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    textarea.control-mono {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      min-height: 185px;
+    }
+
+    .subpanel {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .persona-desc {
+      padding: 9px 11px;
+      border-radius: var(--radius-xs);
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .checks-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      min-height: 28px;
+    }
+
+    .check-item input[type='checkbox'] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--action-primary);
+    }
+
+    .notice {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .notice-info {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--text-primary);
+    }
+
+    .clip-selector {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .clip-pill {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .clip-pill[aria-pressed='true'] {
+      background: var(--surface-interactive);
+      border-color: var(--action-primary);
+      color: var(--text-primary);
+    }
+
+    .meta-line {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 600px) {
+      .shell {
+        padding: 14px 12px 32px;
+      }
+      .topbar, .panel {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Perbaikan Panel Native Veo 3.1 &amp; Sinkronisasi Dialog + Persona di Prompt I2V</h1>
+        <p>Simulasi interaksi untuk kampanye OPC (<code>opc_261203_14jo8l</code>), Multiplier Lab (<code>mul_261203_hnmkfd</code>), dan form Buat OPC Baru dengan preset <code>nutribake_recipe_dapur_hangat_gtts</code>.</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="themeToggle" aria-label="Ganti tema terang atau gelap">
+          Ganti ke Light Mode
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Pilih permukaan UI">
+      <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="opc_detail">
+        OPC Detail (opc_261203_14jo8l)
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="multiplier_detail">
+        Multiplier Lab (mul_261203_hnmkfd)
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="opc_create">
+        Buat OPC Baru (Form Settings)
+      </button>
+    </nav>
+
+    <main id="appRoot"></main>
+  </div>
+
+  <script>
+    const GOOGLE_PERSONAS = [
+      { id: 'Kore', alias: 'Kore', gender: 'Wanita', age: '28', style: 'Tenang & Lembut', acoustic: 'warm, calm, articulate timbre, mid pitch, relaxed gentle conversational cadence', accent: 'natural Indonesian accent', desc: 'Warm, calm, articulate, and gentle voice with natural conversational cadence' },
+      { id: 'Aoede', alias: 'Farah', gender: 'Wanita', age: '20', style: 'Ramah & Ceria', acoustic: 'bright, cheerful timbre, high pitch, light quick energetic delivery', accent: 'mainstream Jakarta Indonesian accent', desc: 'Ramah, ceria, mainstream (Lifestyle, Review)' },
+      { id: 'Leda', alias: 'Salma', gender: 'Wanita', age: '35', style: 'Lembut & Keibuan', acoustic: 'warm, round timbre, mid-low pitch, relaxed unhurried maternal cadence', accent: 'polite gentle Indonesian accent', desc: 'Lembut, sopan, keibuan (Parenting, Dapur Hangat, Heartwarming)' },
+      { id: 'Despina', alias: 'Zara', gender: 'Wanita', age: '22', style: 'Energik & Lugas', acoustic: 'crisp, bright-airy timbre, high-mid pitch, brisk punchy delivery', accent: 'urban Jakarta Indonesian accent', desc: 'Energik, lugas, cepat (Promo, Racun TikTok)' },
+      { id: 'Callirrhoe', alias: 'Rania', gender: 'Wanita', age: '30', style: 'Profesional & Jelas', acoustic: 'clear, precise timbre, mid pitch, controlled steady anchor cadence', accent: 'broadcast-standard formal Indonesian accent', desc: 'Profesional, jelas, news anchor (Edukatif, Ilmiah)' },
+      { id: 'Autonoe', alias: 'Noura', gender: 'Wanita', age: '28', style: 'Hangat & Storyteller', acoustic: 'resonant, flowing timbre, mid pitch, expressive storytelling pauses', accent: 'warm narrative Indonesian accent', desc: 'Inspiratif, hangat, storyteller (Dokumenter, Soft-Selling)' },
+      { id: 'Erinome', alias: 'Lina', gender: 'Wanita', age: '24', style: 'Halus & ASMR-adjacent', acoustic: 'soft, delicate airy timbre, mid pitch, intimate close-mic gentle pacing', accent: 'soft-spoken Indonesian accent', desc: 'Halus, menenangkan, ASMR-adjacent (Skincare, Spa)' },
+      { id: 'Laomedeia', alias: 'Malika', gender: 'Wanita', age: '32', style: 'Tegas & Dominan', acoustic: 'firm, crisp, assertive timbre, low-mid pitch, punchy authoritative cadence', accent: 'assertive standard Indonesian accent', desc: 'Tegas, berani, dominan (Motivasi, Peringatan)' },
+      { id: 'Achernar', alias: 'Safira', gender: 'Wanita', age: '29', style: 'Anggun & Elegan', acoustic: 'velvet-smooth timbre, mid-low pitch, slow composed refined delivery', accent: 'sophisticated Indonesian accent', desc: 'Anggun, elegan, luxury (Fashion, Hotel)' },
+      { id: 'Charon', alias: 'Bilal', gender: 'Pria', age: '45', style: 'Deep & Berwibawa', acoustic: 'deep gravelly chest-resonant timbre, low pitch, deliberate dramatic pacing', accent: 'dramatic standard Indonesian accent', desc: 'Deep, naratif, berat (Trailer, Otomotif)' },
+      { id: 'Puck', alias: 'Zayn', gender: 'Pria', age: '19', style: 'Muda & Gen Z', acoustic: 'bright youthful timbre, high pitch, fast spontaneous conversational pace', accent: 'casual Jakarta youth Indonesian accent', desc: 'Muda, bersemangat, Gen Z (Game, Gadget)' },
+      { id: 'Fenrir', alias: 'Umar', gender: 'Pria', age: '50', style: 'Maskulin & Berwibawa', acoustic: 'full resonant commanding timbre, low pitch, steady weighted cadence', accent: 'formal authoritative Indonesian accent', desc: 'Berat, maskulin, berwibawa (Investasi, Kesehatan)' },
+      { id: 'Orus', alias: 'Faris', gender: 'Pria', age: '27', style: 'Santai & Kasual', acoustic: 'relaxed slightly raspy timbre, mid-low pitch, laid-back conversational flow', accent: 'casual coffee-shop Indonesian accent', desc: 'Santai, sejuk, teman nongkrong (Podcast, Vlog)' },
+      { id: 'Algenib', alias: 'Samir', gender: 'Pria', age: '30', style: 'High Energy Sales', acoustic: 'projected high-energy timbre, high-mid pitch, fast upbeat promotional delivery', accent: 'commercial Indonesian sales accent', desc: 'Ceria, high energy, sales (Promo Elektronik)' },
+      { id: 'Iapetus', alias: 'Idris', gender: 'Pria', age: '40', style: 'Serius & Edukatif', acoustic: 'dry crystal-clear timbre, mid pitch, measured academic pacing', accent: 'educated formal Indonesian accent', desc: 'Serius, edukatif, dosen (Tutorial, Keuangan)' }
+    ];
+
+    const CAMPAIGN_DATA = {
+      opc_detail: {
+        title: 'Baked Oat Apel Kayu Manis',
+        id: 'opc_261203_14jo8l',
+        preset: 'nutribake_recipe_dapur_hangat_gtts',
+        clips: [
+          {
+            clip: 1,
+            vo: 'Lagi cari dessert sehat, hangat, tapi tetap lumer di mulut? Coba resep baked oat apel kayu manis ini!',
+            sfx: 'Warm dessert surface spoon press and soft steam sizzle',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame Reference: CLIP_1_START_FRAME.png), (Consistency: MAX). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip). [LAYER 3: SFX] [SFX: Warm dessert surface spoon press and soft steam sizzle].'
+          },
+          {
+            clip: 2,
+            vo: 'Siapkan rolled oat berkualitas tinggi.',
+            sfx: 'Dry oat grains rustling and pouring into metal bowl',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame Reference: CLIP_2_START_FRAME.png), (Consistency: MAX). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip). [LAYER 3: SFX] [SFX: Dry oat grains rustling and pouring into metal bowl].'
+          },
+          {
+            clip: 8,
+            vo: 'Simpan resep ini, produk ori ada di keranjang!',
+            sfx: 'Gentle ceramic bowl placement and cheerful kitchen chime',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame Reference: CLIP_8_START_FRAME.png), (Consistency: MAX). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip). [LAYER 3: SFX] [SFX: Gentle ceramic bowl placement and cheerful kitchen chime].'
+          }
+        ]
+      },
+      multiplier_detail: {
+        title: 'Bikin Brownies Tanpa Oven Mahal & Mixer Ribet',
+        id: 'mul_261203_hnmkfd',
+        preset: 'nutribake_recipe_dapur_hangat_gtts',
+        clips: [
+          {
+            clip: 1,
+            vo: 'Bikin brownies ekonomis pakai satu telur tanpa dioven, hasilnya gembul banget!',
+            sfx: 'soft plate clink and gentle crumb rustle',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame: scene_1_start.png), (Consistency: MAX). (Geometric Truth: strictly no product shown). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip) [LAYER 3: SFX] SFX: soft plate clink and gentle crumb rustle.'
+          },
+          {
+            clip: 2,
+            vo: 'Biar cepat dan anti pegel, aku pakai Alltou Hand Mixer Listrik.',
+            sfx: 'electric motor humming and quiet batter whisking sound',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame: scene_2_start.png), (Consistency: MAX). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip) [LAYER 3: SFX] SFX: electric motor humming and quiet batter whisking sound.'
+          },
+          {
+            clip: 8,
+            vo: 'Hasilnya super lembut dan moist. Simpan resep ini, produk ori ada di keranjang!',
+            sfx: 'soft crumb tear and gentle cheerful kitchen chime',
+            baseI2v: '(VERTICAL 9:16) --ar 9:16 --no landscape [LAYER 1: INPUT & TRUTH LOCK] (Start Frame: scene_8_start.png), (Consistency: MAX). [LAYER 2: MICRO-PACING & ACTION] 0.0s-4.0s: (locked-off stable close camera, brisk single continuous action starting from the exact end state of the previous clip) [LAYER 3: SFX] SFX: soft crumb tear and gentle cheerful kitchen chime.'
+          }
+        ]
+      }
+    };
+
+    const state = {
+      activeTab: 'opc_detail',
+      selectedClipIndex: 0,
+      audioEngineMode: 'native_veo',
+      googleVoicePersona: 'Kore',
+      enableNativeSfx: true,
+      enableNativeAmbience: true,
+      antiMusicGuardrail: true,
+      noVoAudioBed: 'native_sfx_ambience',
+      onScreenTextMode: 'short_caption_overlay',
+      voiceProvider: 'minimax',
+      voicePersona: 'Indonesian_professional_anchor_vv2',
+      ffmpegSyncOption: 'smart_sync',
+      copiedKey: null
+    };
+
+    function buildVeoSpeakerDescriptor(personaObj) {
+      const genderWord = personaObj.gender === 'Wanita' ? 'woman' : 'man';
+      return `Off-screen voiceover narrator (${personaObj.age}-year-old ${genderWord}, ${personaObj.acoustic}, speaking Indonesian with a ${personaObj.accent})`;
+    }
+
+    function applyVeoAudioDirection(basePrompt, clip) {
+      const cleanBase = String(basePrompt || '').replace(/\s*Audio direction:[\s\S]*$/i, '').trim();
+      if (state.audioEngineMode === 'native_veo') {
+        const text = String(clip.vo || '').replace(/["\n\r]/g, ' ').trim();
+        if (!text) return cleanBase;
+        const p = GOOGLE_PERSONAS.find(item => item.id === state.googleVoicePersona) || GOOGLE_PERSONAS[0];
+        const speakerDesc = buildVeoSpeakerDescriptor(p);
+        const lines = [`[DIALOGUE / VOICEOVER] ${speakerDesc} says: "${text}"`];
+        if (state.enableNativeSfx) {
+          lines.push('[SFX] Sound event: crisp natural physical interaction, product foley, and tactile sound effects corresponding to visible movements; intensity natural; centered.');
+        }
+        if (state.enableNativeAmbience) {
+          lines.push('[AMBIENCE] Ambience: quiet bright indoor kitchen room tone with subtle organic atmosphere.');
+        }
+        if (state.antiMusicGuardrail) {
+          lines.push('No background music, no singing, or instrumental melody. Speech must remain clear, clean, and sync naturally with on-screen action.');
+        }
+        return `${cleanBase}\n\nAudio direction:\n${lines.join('\n')}`;
+      }
+      if (state.audioEngineMode === 'no_vo' && ['native_sfx_ambience', 'native_sfx_plus_bgm'].includes(state.noVoAudioBed)) {
+        const cue = String(clip.sfx || '').trim();
+        const lines = [
+          `AUDIO DIRECTION: Pure natural room ambience and tactile object foley only${cue ? ` (${cue})` : ''}. STRICTLY ZERO spoken words, ZERO voiceover, ZERO narration, ZERO human speech${state.antiMusicGuardrail ? ', ZERO background music' : ''}.`
+        ];
+        if (state.enableNativeSfx && cue) {
+          lines.push(`[SFX] Crisp physical object foley sound matching visible movement: ${cue}.`);
+        }
+        if (state.enableNativeAmbience) {
+          lines.push('[AMBIENCE] Quiet bright natural residential interior room tone without human speech.');
+        }
+        return `${cleanBase}\n\nAudio direction:\n${lines.join('\n')}`;
+      }
+      return cleanBase;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAudioConfigPanel() {
+      const personaObj = GOOGLE_PERSONAS.find(p => p.id === state.googleVoicePersona) || GOOGLE_PERSONAS[0];
+
+      let subPanelHtml = '';
+      if (state.audioEngineMode === 'native_veo') {
+        subPanelHtml = `
+          <div class="subpanel">
+            <div class="field-row">
+              <span class="badge badge-info">Native Veo 3.1 Audio Aktif</span>
+              <span class="meta-line">Google Flow memakai deskripsi vokal (bukan ID TTS)</span>
+            </div>
+            <div class="field">
+              <label for="googlePersonaSelect">Gaya Vokal Veo (Referensi Karakter)</label>
+              <select id="googlePersonaSelect" class="control">
+                ${GOOGLE_PERSONAS.map(p => `
+                  <option value="${p.id}" ${p.id === state.googleVoicePersona ? 'selected' : ''}>
+                    ${p.id}${p.alias && p.alias !== p.id ? ` / ${p.alias}` : ''} (${p.gender}, ${p.age} thn - ${p.style})
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+            <div class="persona-desc">
+              <strong>Prompt Akustik ke Google Flow:</strong> <code>${escapeHtml(buildVeoSpeakerDescriptor(personaObj))}</code><br />
+              <span class="meta-line">Catatan: Nama seperti <code>Kore</code> hanya ID resmi Gemini TTS API (<code>prebuiltVoiceConfig.voiceName</code>). Google Flow/Veo tidak membaca ID suara; untuk suara identik 100% antar klip gunakan Mode TTS Eksternal &rarr; Google Gemini TTS.</span>
+            </div>
+            <div class="checks-grid">
+              <label class="check-item">
+                <input type="checkbox" id="chkSfx" ${state.enableNativeSfx ? 'checked' : ''} />
+                <span>Sertakan Foley SFX fisik tersinkron</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chkAmbience" ${state.enableNativeAmbience ? 'checked' : ''} />
+                <span>Sertakan Ambience ruangan alami</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chkAntiMusic" ${state.antiMusicGuardrail ? 'checked' : ''} />
+                <span>Guardrail anti-musik latar acak</span>
+              </label>
+            </div>
+          </div>
+        `;
+      } else if (state.audioEngineMode === 'no_vo') {
+        subPanelHtml = `
+          <div class="subpanel">
+            <div class="field">
+              <label for="noVoBedSelect">Bed Audio Non-VO</label>
+              <select id="noVoBedSelect" class="control">
+                <option value="native_sfx_ambience" ${state.noVoAudioBed === 'native_sfx_ambience' ? 'selected' : ''}>SFX &amp; Ambience Ruangan Alami</option>
+                <option value="bgm_only" ${state.noVoAudioBed === 'bgm_only' ? 'selected' : ''}>Musik BGM Saja</option>
+                <option value="native_sfx_plus_bgm" ${state.noVoAudioBed === 'native_sfx_plus_bgm' ? 'selected' : ''}>SFX Ruangan + BGM</option>
+                <option value="silent" ${state.noVoAudioBed === 'silent' ? 'selected' : ''}>Senyap Total</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ostModeSelect">Teks Layar Cerita</label>
+              <select id="ostModeSelect" class="control">
+                <option value="short_caption_overlay" ${state.onScreenTextMode === 'short_caption_overlay' ? 'selected' : ''}>Aktif - Teks Singkat 3-6 Kata</option>
+                <option value="off" ${state.onScreenTextMode === 'off' ? 'selected' : ''}>Nonaktif - Visual Murni</option>
+              </select>
+            </div>
+          </div>
+        `;
+      } else {
+        subPanelHtml = `
+          <div class="subpanel">
+            <div class="field">
+              <label for="voiceProvSelect">Voice Provider (TTS Eksternal)</label>
+              <select id="voiceProvSelect" class="control">
+                <option value="minimax" ${state.voiceProvider === 'minimax' ? 'selected' : ''}>MiniMax Speech (vv2 Engine)</option>
+                <option value="gemini" ${state.voiceProvider === 'gemini' ? 'selected' : ''}>Google Gemini TTS</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="extPersonaSelect">Voice Persona</label>
+              <input id="extPersonaSelect" class="control" value="${escapeHtml(state.voicePersona)}" readonly />
+            </div>
+          </div>
+        `;
+      }
+
+      const syncBanner = state.audioEngineMode === 'native_veo' && state.ffmpegSyncOption === 'smart_sync'
+        ? `<div class="notice notice-info"><strong>Guard FFmpeg Smart Sync:</strong> Karena audio sudah tertanam di klip video Veo (<code>audio_path = null</code>), worker otomatis memakai mode <code>shortest</code> dan melewati probe file audio eksternal agar tidak error <code>No input specified</code>.</div>`
+        : '';
+
+      return `
+        <section class="panel" aria-label="Pengaturan Audio dan Persona">
+          <div class="panel-header">
+            <h2 class="panel-title">Workflow &amp; Audio Engine Settings</h2>
+            <span class="badge">${state.activeTab === 'multiplier_detail' ? 'Multiplier Lab' : 'OPC Pipeline'}</span>
+          </div>
+
+          <div class="field">
+            <label for="audioModeSelect">Mode Audio / VO</label>
+            <select id="audioModeSelect" class="control">
+              <option value="minimax_tts" ${state.audioEngineMode === 'minimax_tts' ? 'selected' : ''}>Generate TTS (Audio Voiceover Eksternal)</option>
+              <option value="native_veo" ${state.audioEngineMode === 'native_veo' ? 'selected' : ''}>Native Veo 3.1 Audio (Tanpa TTS Eksternal)</option>
+              <option value="no_vo" ${state.audioEngineMode === 'no_vo' ? 'selected' : ''}>Tanpa VO (ASMR / Visual / Teks Layar)</option>
+            </select>
+          </div>
+
+          ${subPanelHtml}
+
+          <div class="field">
+            <label for="syncOptionSelect">FFmpeg Sync Option</label>
+            <select id="syncOptionSelect" class="control">
+              <option value="smart_sync" ${state.ffmpegSyncOption === 'smart_sync' ? 'selected' : ''}>smart_sync (Default Preset)</option>
+              <option value="shortest" ${state.ffmpegSyncOption === 'shortest' ? 'selected' : ''}>shortest</option>
+            </select>
+          </div>
+
+          ${syncBanner}
+        </section>
+      `;
+    }
+
+    function renderClipPreviewPanel() {
+      const dsKey = state.activeTab === 'multiplier_detail' ? 'multiplier_detail' : 'opc_detail';
+      const ds = CAMPAIGN_DATA[dsKey];
+      const clip = ds.clips[state.selectedClipIndex] || ds.clips[0];
+      const compiledI2v = applyVeoAudioDirection(clip.baseI2v, clip);
+      const isNative = state.audioEngineMode === 'native_veo';
+
+      return `
+        <section class="panel" aria-label="Editor dan Preview Prompt I2V">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">${escapeHtml(ds.title)}</h2>
+              <div class="meta-line">ID: <code>${ds.id}</code> &middot; Preset: <code>${ds.preset}</code></div>
+            </div>
+            <span class="badge ${isNative ? 'badge-success' : ''}">
+              ${isNative ? `Native Veo &middot; Persona: ${escapeHtml(state.googleVoicePersona)}` : `Mode: ${escapeHtml(state.audioEngineMode)}`}
+            </span>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Pilih Klip Sampel</span>
+            <div class="clip-selector">
+              ${ds.clips.map((c, idx) => `
+                <button
+                  type="button"
+                  class="clip-pill"
+                  data-clip-idx="${idx}"
+                  aria-pressed="${idx === state.selectedClipIndex ? 'true' : 'false'}"
+                >
+                  Klip #${c.clip}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="voTextarea">Naskah Voiceover (VO) Klip #${clip.clip}</label>
+              <span class="meta-line">Edit teks untuk melihat sinkronisasi otomatis ke I2V</span>
+            </div>
+            <textarea id="voTextarea" class="control" ${state.audioEngineMode === 'no_vo' ? 'disabled' : ''}>${escapeHtml(clip.vo)}</textarea>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="i2vTextarea">Prompt I2V (Motion Prompt + Audio Direction)</label>
+              <button
+                type="button"
+                id="copyI2vBtn"
+                class="btn btn-sm ${state.copiedKey === 'i2v' ? 'btn-copied' : ''}"
+              >
+                ${state.copiedKey === 'i2v' ? 'Tersalin' : 'Salin Prompt I2V'}
+              </button>
+            </div>
+            <textarea id="i2vTextarea" class="control control-mono" readonly>${escapeHtml(compiledI2v)}</textarea>
+            <div class="meta-line">
+              Menampilkan gabungan prompt visual I2V dan blok <code>Audio direction</code> yang sama persis dengan payload G-Labs Veo 3.1.
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderCreateOpcView() {
+      const personaObj = GOOGLE_PERSONAS.find(p => p.id === state.googleVoicePersona) || GOOGLE_PERSONAS[0];
+      return `
+        <div class="grid-layout">
+          ${renderAudioConfigPanel()}
+          <section class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Ringkasan Payload Buat OPC Baru (<code>POST /api/v2/pillar-campaigns</code>)</h2>
+              <span class="badge badge-success">Kolom Persisten Baru</span>
+            </div>
+            <div class="notice">
+              Sebelum perbaikan, form Buat OPC Baru dan tabel <code>pillar_campaigns</code> hanya menyimpan <code>audio_engine_mode</code>, sehingga pilihan persona selain <code>Kore</code> hilang saat masuk scheduler.
+            </div>
+            <div class="field">
+              <label for="payloadPreview">Field Audio yang Dikirim &amp; Disimpan ke DB</label>
+              <textarea id="payloadPreview" class="control control-mono" readonly>${escapeHtml(JSON.stringify({
+                audio_engine_mode: state.audioEngineMode,
+                enable_tts: state.audioEngineMode === 'minimax_tts' ? 1 : 0,
+                google_voice_persona: state.googleVoicePersona,
+                google_voice_tone: personaObj.style,
+                enable_native_sfx: state.enableNativeSfx ? 1 : 0,
+                enable_native_ambience: state.enableNativeAmbience ? 1 : 0,
+                anti_music_guardrail: state.antiMusicGuardrail ? 1 : 0,
+                no_vo_audio_bed: state.noVoAudioBed,
+                on_screen_text_mode: state.onScreenTextMode,
+                ffmpeg_sync_option: state.ffmpegSyncOption
+              }, null, 2))}</textarea>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('appRoot');
+      if (state.activeTab === 'opc_create') {
+        root.innerHTML = renderCreateOpcView();
+      } else {
+        root.innerHTML = `
+          <div class="grid-layout">
+            ${renderAudioConfigPanel()}
+            ${renderClipPreviewPanel()}
+          </div>
+        `;
+      }
+      bindEvents();
+    }
+
+    function bindEvents() {
+      const audioModeSelect = document.getElementById('audioModeSelect');
+      if (audioModeSelect) {
+        audioModeSelect.addEventListener('change', (e) => {
+          state.audioEngineMode = e.target.value;
+          render();
+        });
+      }
+
+      const googlePersonaSelect = document.getElementById('googlePersonaSelect');
+      if (googlePersonaSelect) {
+        googlePersonaSelect.addEventListener('change', (e) => {
+          state.googleVoicePersona = e.target.value;
+          render();
+        });
+      }
+
+      const chkSfx = document.getElementById('chkSfx');
+      if (chkSfx) {
+        chkSfx.addEventListener('change', (e) => {
+          state.enableNativeSfx = e.target.checked;
+          render();
+        });
+      }
+
+      const chkAmbience = document.getElementById('chkAmbience');
+      if (chkAmbience) {
+        chkAmbience.addEventListener('change', (e) => {
+          state.enableNativeAmbience = e.target.checked;
+          render();
+        });
+      }
+
+      const chkAntiMusic = document.getElementById('chkAntiMusic');
+      if (chkAntiMusic) {
+        chkAntiMusic.addEventListener('change', (e) => {
+          state.antiMusicGuardrail = e.target.checked;
+          render();
+        });
+      }
+
+      const noVoBedSelect = document.getElementById('noVoBedSelect');
+      if (noVoBedSelect) {
+        noVoBedSelect.addEventListener('change', (e) => {
+          state.noVoAudioBed = e.target.value;
+          render();
+        });
+      }
+
+      const ostModeSelect = document.getElementById('ostModeSelect');
+      if (ostModeSelect) {
+        ostModeSelect.addEventListener('change', (e) => {
+          state.onScreenTextMode = e.target.value;
+          render();
+        });
+      }
+
+      const syncOptionSelect = document.getElementById('syncOptionSelect');
+      if (syncOptionSelect) {
+        syncOptionSelect.addEventListener('change', (e) => {
+          state.ffmpegSyncOption = e.target.value;
+          render();
+        });
+      }
+
+      const voiceProvSelect = document.getElementById('voiceProvSelect');
+      if (voiceProvSelect) {
+        voiceProvSelect.addEventListener('change', (e) => {
+          state.voiceProvider = e.target.value;
+          state.voicePersona = e.target.value === 'gemini' ? 'Kore' : 'Indonesian_professional_anchor_vv2';
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-clip-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedClipIndex = Number(btn.getAttribute('data-clip-idx'));
+          render();
+        });
+      });
+
+      const voTextarea = document.getElementById('voTextarea');
+      if (voTextarea) {
+        voTextarea.addEventListener('input', (e) => {
+          const dsKey = state.activeTab === 'multiplier_detail' ? 'multiplier_detail' : 'opc_detail';
+          const clip = CAMPAIGN_DATA[dsKey].clips[state.selectedClipIndex];
+          clip.vo = e.target.value;
+          const i2vTextarea = document.getElementById('i2vTextarea');
+          if (i2vTextarea) {
+            i2vTextarea.value = applyVeoAudioDirection(clip.baseI2v, clip);
+          }
+        });
+      }
+
+      const copyI2vBtn = document.getElementById('copyI2vBtn');
+      if (copyI2vBtn) {
+        copyI2vBtn.addEventListener('click', async () => {
+          const i2vTextarea = document.getElementById('i2vTextarea');
+          if (i2vTextarea && navigator.clipboard) {
+            try { await navigator.clipboard.writeText(i2vTextarea.value); } catch (_) {}
+          }
+          state.copiedKey = 'i2v';
+          render();
+          setTimeout(() => {
+            state.copiedKey = null;
+            render();
+          }, 1400);
+        });
+      }
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(tabBtn => {
+      tabBtn.addEventListener('click', () => {
+        state.activeTab = tabBtn.getAttribute('data-tab');
+        state.selectedClipIndex = 0;
+        document.querySelectorAll('[data-tab]').forEach(b => {
+          b.setAttribute('aria-selected', b === tabBtn ? 'true' : 'false');
+        });
+        render();
+      });
+    });
+
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      themeToggle.textContent = next === 'dark' ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode';
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -87,3 +87,99 @@ test('4. Autonomous Engine Preset Resolution for Mode 2', async () => {
   assert.ok('enable_native_ambience' in resolved, 'Resolved object must have enable_native_ambience');
   assert.ok('anti_music_guardrail' in resolved, 'Resolved object must have anti_music_guardrail');
 });
+
+test('5. Veo Acoustic DNA Descriptors avoid literal persona names & blocked I2V words', async () => {
+  const { compileVeoNativeAudioPrompt, buildVeoSpeakerDescriptor } = await import('../lib/veo-native-audio.js');
+
+  for (const [persona, expectedRole] of [
+    ['Leda', 'Off-screen voiceover narrator'],
+    ['Erinome', 'Off-screen voiceover narrator'],
+    ['Charon', 'On-camera speaker']
+  ]) {
+    const isFaceless = expectedRole.startsWith('Off-screen');
+    const descriptor = buildVeoSpeakerDescriptor({ persona, language: 'id-ID', isFaceless });
+    assert.ok(descriptor.includes(expectedRole), `${persona} descriptor must include role ${expectedRole}`);
+    assert.ok(!descriptor.includes(`${persona} speaks`), `${persona} descriptor must not emit literal "${persona} speaks"`);
+
+    const compiled = compileVeoNativeAudioPrompt({
+      basePrompt: 'Warm kitchen table scene with golden crusted bread.',
+      narrationText: 'Coba tekstur renyah di luar dan lembut di dalam.',
+      persona,
+      language: 'id-ID',
+      isFaceless,
+      withSfx: true,
+      withAmbience: true,
+      antiMusic: true
+    });
+    assert.ok(!compiled.includes(`${persona} speaks`), `${persona} compiled prompt must not include "${persona} speaks"`);
+    assert.ok(!/\b(heavy breathing|sigh|gasp)\b/i.test(compiled), `${persona} compiled prompt must avoid blocked I2V words`);
+    if (persona === 'Charon') {
+      assert.ok(compiled.includes('Indonesian masculine voice'), 'Charon must use masculine voice phrasing');
+    } else {
+      assert.ok(compiled.includes('Indonesian feminine voice'), `${persona} must use feminine voice phrasing`);
+    }
+  }
+
+  const englishCompiled = compileVeoNativeAudioPrompt({
+    basePrompt: 'Sunlit kitchen counter close-up.',
+    narrationText: 'Fresh from the oven every morning.',
+    persona: 'Kore',
+    language: 'en-US',
+    isFaceless: true
+  });
+  assert.ok(englishCompiled.includes('English feminine voice'), 'en-US must emit English feminine voice');
+  assert.ok(!englishCompiled.includes('Kore speaks'), 'English compiled prompt must not include "Kore speaks"');
+});
+
+test('6. applyVeoAudioDirectionToPrompt is idempotent and handles mode switching', async () => {
+  const { applyVeoAudioDirectionToPrompt } = await import('../lib/veo-native-audio.js');
+  const basePrompt = 'Hand slicing warm sourdough loaf on wooden board, 45-degree angle.';
+  const narrationText = 'Hangatnya roti buatan rumah bikin pagi lebih tenang.';
+
+  const first = applyVeoAudioDirectionToPrompt({
+    basePrompt,
+    audioEngineMode: 'native_veo',
+    narrationText,
+    persona: 'Leda',
+    language: 'id-ID',
+    isFaceless: true,
+    withSfx: true,
+    withAmbience: true,
+    antiMusic: true
+  });
+  const second = applyVeoAudioDirectionToPrompt({
+    basePrompt: first,
+    audioEngineMode: 'native_veo',
+    narrationText,
+    persona: 'Leda',
+    language: 'id-ID',
+    isFaceless: true,
+    withSfx: true,
+    withAmbience: true,
+    antiMusic: true
+  });
+  assert.equal(second, first, 'Repeated native_veo compilation must be idempotent');
+  assert.equal(second.match(/Audio direction:/g)?.length || 0, 1, 'Must contain exactly one Audio direction block');
+  assert.ok(second.includes(narrationText), 'Must preserve narration dialogue');
+
+  const switchedToTts = applyVeoAudioDirectionToPrompt({
+    basePrompt: second,
+    audioEngineMode: 'minimax_tts',
+    narrationText,
+    persona: 'Leda'
+  });
+  assert.equal(switchedToTts, basePrompt, 'Switching to minimax_tts must strip Audio direction block');
+
+  const switchedToNoVo = applyVeoAudioDirectionToPrompt({
+    basePrompt: second,
+    audioEngineMode: 'no_vo',
+    noVoAudioBed: 'native_sfx_ambience',
+    sfxCue: 'Crisp crust crackle',
+    withSfx: true,
+    withAmbience: true,
+    antiMusic: true
+  });
+  assert.ok(switchedToNoVo.includes('Audio direction:'), 'no_vo with native_sfx_ambience must include Audio direction');
+  assert.ok(!switchedToNoVo.includes('[SPEECH / DIALOGUE]'), 'no_vo must not contain [SPEECH / DIALOGUE]');
+  assert.ok(switchedToNoVo.includes('[SFX]'), 'no_vo must contain [SFX]');
+});
