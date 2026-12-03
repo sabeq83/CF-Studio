@@ -110,3 +110,61 @@ test('inspectDownloadedVideoFrameHealth rejects solid-black outputs and accepts 
   assert.equal(pollBlack.isBlackVideo, true);
   assert.equal(pollBlack.markGlabsFailed, true);
 });
+
+test('shouldFinalizeWorkflowCompleted holds failed items until auto-retry budget is exhausted', async () => {
+  const { shouldFinalizeWorkflowCompleted } = await import('../lib/campaign-scheduler.js');
+  const campaign = { enable_social_post: '0', post_facebook_draft: '0', post_youtube_draft: '0', post_tiktok_draft: '0' };
+
+  assert.equal(
+    shouldFinalizeWorkflowCompleted({
+      workflow_status: 'production_processing',
+      generation_status: 'completed',
+      tts_status: 'skipped',
+      visual_status: 'failed',
+      ffmpeg_status: 'pending',
+      retry_count: 0
+    }, campaign, { isPillar: true }),
+    false,
+    'Retryable failed OPC item must stay in production_processing'
+  );
+
+  assert.equal(
+    shouldFinalizeWorkflowCompleted({
+      workflow_status: 'production_processing',
+      generation_status: 'completed',
+      tts_status: 'skipped',
+      visual_status: 'failed',
+      ffmpeg_status: 'pending',
+      retry_count: 3
+    }, campaign, { isPillar: true }),
+    true,
+    'Exhausted failed OPC item (retry_count >= 3) can finalize'
+  );
+
+  assert.equal(
+    shouldFinalizeWorkflowCompleted({
+      workflow_status: 'production_processing',
+      generation_status: 'completed',
+      tts_status: 'skipped',
+      visual_status: 'completed',
+      ffmpeg_status: 'completed',
+      retry_count: 1
+    }, campaign, { isPillar: true }),
+    true,
+    'Succeeded OPC item after auto-retry finalizes to completed'
+  );
+
+  assert.equal(
+    shouldFinalizeWorkflowCompleted({
+      workflow_status: 'production_processing',
+      scrape_status: 'downloaded',
+      analyze_status: 'analyzed',
+      tts_status: 'completed',
+      visual_status: 'failed',
+      ffmpeg_status: 'pending',
+      retry_count: 1
+    }, campaign, { isPillar: false }),
+    false,
+    'Retryable failed RE item must stay in production_processing'
+  );
+});
