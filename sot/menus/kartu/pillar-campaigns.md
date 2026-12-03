@@ -1,6 +1,6 @@
 # Kartu Menu: Pillar Campaign
 
-Terakhir dicek: 1 Desember 2026 · Versi aplikasi: v2.75.0
+Terakhir dicek: 3 Desember 2026 · Versi aplikasi: v2.78.1
 Alamat: `/pillar-campaigns` · Kelompok: WORKFLOW · Kunci izin menu: `pillar_campaign`
 
 ## Fungsi
@@ -26,7 +26,7 @@ Mesin kampanye konten strategis berbasis pilar editorial. Mengambil baris dari C
 1. Pillar Campaign bersifat editorial — klaim produk eksplisit tidak sesuai di sini; gunakan RE Campaign untuk iklan produk.
 2. Ingest dari Content Planner via endpoint `ingest-planner`; baris yang sudah diingest tidak bisa dikirim ulang tanpa reset.
 3. Dokumen `sot/menus/STRATEGIC_PILLAR_CAMPAIGN.md` berisi panduan strategi (bukan panduan teknis).
-4. **Gambar awal (start frame) sejak v2.54.1**: klip yang gagal saat pra-render (timeout jalur G-Labs, deadlock) otomatis diantrekan ulang ke durable worker, jadi item tidak lagi diam di `partial`. Menunggu jalur/polling G-Labs tidak dihitung sebagai percobaan (batas 5; error sementara 8).
+4. **Gambar awal (start frame) sejak v2.54.1 & fail-fast policy (v2.78.1)**: klip yang gagal saat pra-render (timeout jalur G-Labs, deadlock) otomatis diantrekan ulang ke durable worker, jadi item tidak lagi diam di `partial`. Menunggu jalur/polling G-Labs tidak dihitung sebagai percobaan (batas 5; error sementara 8). Penolakan kebijakan konten (`PUBLIC_ERROR_UNSAFE_GENERATION` / `START_FRAME_POLICY_REFUSED`) langsung gagal cepat (`attempt=1`) tanpa mengulang 5× dan menyinkronkan `start_frame_status` ke `failed`/`partial`; `sanitizeImagePrompt` di `lib/webhook-client.js` menormalisasi frasa pemicu `no rings, no bracelets, no watch` → `zero rings/watch/bracelets` serta menjaga frasa positif setelah `strictly`.
 5. **Regenerasi**: ulang satu klip (`items/[itemId]/regenerate-t2i`) kini membawa klip lain yang sudah jadi ke revisi baru (hitungan tidak turun). `items/[itemId]/regenerate-start-frames` menerima `{"only_missing": true}` untuk membuat ulang hanya klip kosong; tanpa opsi itu tetap membuat ulang semua klip.
 6. **Pantauan mesin**: `GET /api/v2/pillar-campaigns/scheduler-control` menampilkan `start_frame_worker` (last_tick, last_claim_at, stuck_recoveries) dan langkah penjadwal terlama. Pekerja start frame pulih sendiri bila satu putaran menggantung > 10 menit. Kirim produksi banyak video sekaligus tetap sebaiknya diberi jeda 10–15 menit (CFA sudah bertahap).
 7. **Mode Tanpa VO (`no_vo`) & Guard Polling G-Labs (`lib/glabs-poll-guard.js`)**: Form & API Pillar mendukung `audio_engine_mode`, `no_vo_audio_bed`, dan `on_screen_text_mode`. Scheduler mencegah loop polling zombie pada item `workflow_status = 'completed'` (`shouldSkipZombiePillarPoll`), membatasi unduhan clip G-Labs dengan timeout 15 detik, dan menghentikan retry error jaringan sementara setelah batas percobaan (`GLABS_MAX_POLL_NETWORK_RETRIES = 6`).
