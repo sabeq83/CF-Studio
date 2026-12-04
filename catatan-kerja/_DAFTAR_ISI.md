@@ -214,6 +214,7 @@ Terakhir diperbarui: 4 Desember 2026
 | File | Ringkasan |
 |---|---|
 | [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
+| [label_ai_content_repliz_arsip_20261204.md](rencana/label_ai_content_repliz_arsip_20261204.md) | Arsip Implementation Plan: Pelabelan AI Content (`isAiGenerated`) Repliz untuk Facebook Reel, YouTube, & Pengingat Instagram (`fitur/label-ai-content-repliz`, 4 Des 2026) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
 | [cf_scheduling_dan_arsip_akun_arsip_20261203.md](rencana/cf_scheduling_dan_arsip_akun_arsip_20261203.md) | Arsip Implementation Plan: Perbaikan UI & Filter CF Scheduling gaya CF Publishing serta Arsip/Hapus Akun Sosial Media (`fitur/cf-scheduling-filter-ui`, dirilis v2.78.0, 3 Des 2026) |
 | [multiplier_dapur_hangat_arsip_20261202.md](rencana/multiplier_dapur_hangat_arsip_20261202.md) | Arsip Implementation Plan: Gaya Dapur Hangat untuk Multiplier (`multiplier_campaign`, `multiplier_warm_home_asmr_omni4`, dan kompatibilitas VO + ASMR, dirilis v2.77.0, 2 Des 2026) |
