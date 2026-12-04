@@ -111,6 +111,18 @@ export const PATCH = withTenantContext(async (request, { params }, user) => {
     if (body.on_screen_text_mode !== undefined) {
       updates.on_screen_text_mode = body.on_screen_text_mode;
     }
+    if (body.google_voice_persona !== undefined) {
+      updates.google_voice_persona = body.google_voice_persona || 'Kore';
+    }
+    if (body.enable_native_sfx !== undefined) {
+      updates.enable_native_sfx = body.enable_native_sfx ? 1 : 0;
+    }
+    if (body.enable_native_ambience !== undefined) {
+      updates.enable_native_ambience = body.enable_native_ambience ? 1 : 0;
+    }
+    if (body.anti_music_guardrail !== undefined) {
+      updates.anti_music_guardrail = body.anti_music_guardrail ? 1 : 0;
+    }
     if (body.enable_tts !== undefined && updates.enable_tts === undefined) {
       updates.enable_tts = body.enable_tts ? 1 : 0;
     }
