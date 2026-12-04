@@ -1,5 +1,9 @@
 import assert from 'assert';
 import { formatEnrichedCaption, getBrandShopeeProducts } from '../lib/shopee-affiliate-injector.js';
+import {
+  resolveAffiliateLinkPlaceholder,
+  applyAffiliateLinkToSocialPackage
+} from '../lib/smart-affiliate-package-builder.js';
 
 async function runTests() {
   console.log('🧪 Starting Test: Smart Shopee Affiliate Injector (Brand-Profile Scoped)...\n');
@@ -50,6 +54,33 @@ async function runTests() {
   assert(enriched3.includes('🛒 ' + cta1), 'Must append CTA');
   assert(enriched3.includes(product1.affiliate_link), 'Must append link');
   console.log('✅ Test 3 Passed!\n');
+
+  // Test 3B: formatEnrichedCaption and resolveAffiliateLinkPlaceholder substitute {{AFFILIATE_LINK}} in place without duplicate CTA
+  console.log('Test 3B: {{AFFILIATE_LINK}} placeholder resolution and fallback stripping');
+  const captionWithPlaceholder = `Sarapan praktis 3 menit. Dapatkan produk aslinya di sini: {{AFFILIATE_LINK}} #nutribake`;
+  const enrichedPlaceholder = formatEnrichedCaption({
+    originalCaption: captionWithPlaceholder,
+    matchedProduct: product1,
+    ctaPhrase: cta1
+  });
+  assert(!enrichedPlaceholder.includes('{{AFFILIATE_LINK}}'), 'Must substitute placeholder');
+  assert(enrichedPlaceholder.includes(product1.affiliate_link), 'Must include resolved affiliate link');
+  assert(!enrichedPlaceholder.includes('🛒'), 'Must not duplicate CTA block when replacing in-place placeholder');
+
+  const strippedPlaceholder = resolveAffiliateLinkPlaceholder(captionWithPlaceholder, null);
+  assert(!strippedPlaceholder.includes('{{AFFILIATE_LINK}}'), 'Must strip placeholder when link missing');
+  assert(strippedPlaceholder.includes('#nutribake'), 'Must preserve hashtags when stripping placeholder');
+
+  const pkg = applyAffiliateLinkToSocialPackage({
+    title: 'Sarapan Sehat',
+    caption: 'Edukatif {{AFFILIATE_LINK}}',
+    caption_facebook: 'Beli di sini: {{AFFILIATE_LINK}} #nutribake',
+    platform_captions: { facebook: 'Cek: {{AFFILIATE_LINK}}' }
+  }, 'https://s.shopee.co.id/9AM72T1vJz');
+  assert.strictEqual(pkg.caption_facebook, 'Beli di sini: https://s.shopee.co.id/9AM72T1vJz #nutribake');
+  assert.strictEqual(pkg.platform_captions.facebook, 'Cek: https://s.shopee.co.id/9AM72T1vJz');
+  assert(!pkg.caption.includes('{{AFFILIATE_LINK}}'));
+  console.log('✅ Test 3B Passed!\n');
 
   // Test 4: getBrandShopeeProducts queries only for the specific brand profile
   console.log('Test 4: getBrandShopeeProducts returns empty if brandProfileId is empty or invalid');
