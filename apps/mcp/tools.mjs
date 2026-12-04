@@ -448,7 +448,7 @@ async function dispatchPublishingWithLookup(request, args) {
     return { success: false, error: 'account_ids (atau account_id) wajib diisi minimal 1 akun Repliz/Meta.' };
   }
 
-  const mediaType = args.media_type || 'video';
+  const mediaType = args.media_type || 'reels';
   if (['image', 'video', 'reels'].includes(mediaType) && !mediaUrl) {
     return {
       success: false,
@@ -461,6 +461,7 @@ async function dispatchPublishingWithLookup(request, args) {
       content_id: contentId,
       account_ids: accountIds,
       media_type: mediaType,
+      is_ai_generated: args.is_ai_generated !== false,
       ...(mediaUrl ? { media_url: mediaUrl } : {}),
       publish_mode: args.publish_mode || 'live',
       scheduled_at: args.scheduled_at || args.scheduled_time || new Date(Date.now() + 5 * 60 * 1000).toISOString(),
@@ -2250,7 +2251,8 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       item_id: z.union([z.number().int(), z.string()]).optional(),
       account_ids: z.array(z.string().trim().min(1)).optional(),
       account_id: z.string().trim().min(1).max(128).optional(),
-      media_type: z.enum(['video', 'reels', 'image', 'text_only']).default('video'),
+      media_type: z.enum(['video', 'reels', 'image', 'text_only']).default('reels'),
+      is_ai_generated: z.boolean().default(true),
       media_url: z.string().max(2000).optional(),
       scheduled_at: z.string().optional(),
       scheduled_time: z.string().optional(),
@@ -2277,7 +2279,8 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       campaign_id: z.string().trim().min(1).max(128),
       item_id: z.union([z.number().int(), z.string()]).optional(),
       account_ids: z.array(z.string().trim().min(1)).min(1),
-      media_type: z.enum(['video', 'reels', 'image']).default('video'),
+      media_type: z.enum(['video', 'reels', 'image']).default('reels'),
+      is_ai_generated: z.boolean().default(true),
       media_url: z.string().max(2000).optional(),
       scheduled_at: z.string().optional(),
       timezone: z.string().default('Asia/Jakarta'),

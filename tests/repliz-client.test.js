@@ -220,7 +220,7 @@ test('Classifier: classifyReplizFailure accurately classifies audit failures', (
   assert.equal(mediaClassified.action, 'replace_media');
 });
 
-test('Validation Contract: validateScheduleRequest defaults is_ai_generated to true for TikTok', async () => {
+test('Validation Contract: validateScheduleRequest defaults is_ai_generated to true globally and respects explicit false', async () => {
   const { validateScheduleRequest } = await import('../lib/publishing-contract.js');
 
   // TikTok default is_ai_generated
@@ -233,7 +233,7 @@ test('Validation Contract: validateScheduleRequest defaults is_ai_generated to t
   });
   assert.equal(tiktokReq.is_ai_generated, true);
 
-  // Facebook default is_ai_generated
+  // Facebook & omitted platform default is_ai_generated to true
   const fbReq = validateScheduleRequest({
     content_id: 'VID-002',
     account_ids: ['acc_fb_1'],
@@ -241,9 +241,17 @@ test('Validation Contract: validateScheduleRequest defaults is_ai_generated to t
     media_url: 'https://example.com/video.mp4',
     scheduled_at: new Date(Date.now() + 3600000).toISOString()
   });
-  assert.equal(fbReq.is_ai_generated, false);
+  assert.equal(fbReq.is_ai_generated, true);
 
-  // Explicit false override on TikTok
+  const genericReq = validateScheduleRequest({
+    content_id: 'VID-002B',
+    account_ids: ['acc_yt_1', 'acc_fb_1'],
+    media_url: 'https://example.com/video.mp4',
+    scheduled_at: new Date(Date.now() + 3600000).toISOString()
+  });
+  assert.equal(genericReq.is_ai_generated, true);
+
+  // Explicit false override
   const explicitReq = validateScheduleRequest({
     content_id: 'VID-003',
     account_ids: ['acc_tt_1'],
@@ -253,5 +261,52 @@ test('Validation Contract: validateScheduleRequest defaults is_ai_generated to t
     is_ai_generated: false
   });
   assert.equal(explicitReq.is_ai_generated, false);
+});
+
+test('Publishing Worker: Repliz post type & isAiGenerated payload mapping for Facebook Reel, YouTube, Instagram, and opt-out', async () => {
+  const { getReplizPostType, buildReplizSchedulePayload } = await import('../lib/publishing-worker.js');
+
+  assert.equal(getReplizPostType('facebook', 'reels'), 'reel');
+  assert.equal(getReplizPostType('facebook', 'video'), 'video');
+  assert.equal(getReplizPostType('youtube', 'reels'), 'video');
+  assert.equal(getReplizPostType('instagram', 'reels'), 'video');
+  assert.equal(getReplizPostType('tiktok', 'reels'), 'video');
+  assert.equal(getReplizPostType('facebook', 'image'), 'image');
+
+  const fbReelPayload = buildReplizSchedulePayload({
+    provider_account_id: 'acc_fb_1',
+    platform: 'facebook',
+    media_type: 'reels',
+    scheduled_at: '2026-12-04T10:00:00.000Z',
+    caption_snapshot: 'Resep sehat',
+    publish_mode: 'live',
+    is_ai_generated: true
+  }, 'https://drive.google.com/uc?id=1', '');
+  assert.equal(fbReelPayload.type, 'reel');
+  assert.equal(fbReelPayload.additionalInfo.isAiGenerated, true);
+
+  const ytPayload = buildReplizSchedulePayload({
+    provider_account_id: 'acc_yt_1',
+    platform: 'youtube',
+    media_type: 'reels',
+    scheduled_at: '2026-12-04T10:00:00.000Z',
+    caption_snapshot: 'Deskripsi YT',
+    publish_mode: 'live',
+    is_ai_generated: null
+  }, 'https://drive.google.com/uc?id=2', 'Judul Shorts');
+  assert.equal(ytPayload.type, 'video');
+  assert.equal(ytPayload.title, 'Judul Shorts');
+  assert.equal(ytPayload.additionalInfo.isAiGenerated, true);
+
+  const optOutPayload = buildReplizSchedulePayload({
+    provider_account_id: 'acc_fb_1',
+    platform: 'facebook',
+    media_type: 'reels',
+    scheduled_at: '2026-12-04T10:00:00.000Z',
+    caption_snapshot: 'Rekaman asli',
+    publish_mode: 'live',
+    is_ai_generated: false
+  }, 'https://drive.google.com/uc?id=3', '');
+  assert.equal(optOutPayload.additionalInfo.isAiGenerated, false);
 });
 

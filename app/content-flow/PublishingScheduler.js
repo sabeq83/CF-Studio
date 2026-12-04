@@ -3710,24 +3710,111 @@ export default function PublishingScheduler({
               )}
 
               {/* Option: AI Generated Content (AIGC) - Repliz */}
-              {(scheduleForm.activeTabProvider || 'meta') === 'repliz' && (
-                <div style={{
-                  marginBottom: 12, padding: '10px 12px', background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid var(--surface-interactive)', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 10
-                }}>
-                  <input
-                    type="checkbox"
-                    id="is_ai_generated"
-                    checked={!!scheduleForm.is_ai_generated}
-                    onChange={(e) => setScheduleForm(prev => ({ ...prev, is_ai_generated: e.target.checked }))}
-                    style={{ cursor: 'pointer', width: 15, height: 15 }}
-                  />
-                  <label htmlFor="is_ai_generated" style={{ fontSize: 11, color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer', display: 'flex', flexDirection: 'column' }}>
-                    <span>Label AI-Generated Content (AIGC)</span>
-                    <span style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 400, marginTop: 2 }}>Wajib dicentang jika mempublikasikan konten hasil buatan AI ke TikTok.</span>
-                  </label>
-                </div>
-              )}
+              {(scheduleForm.activeTabProvider || 'meta') === 'repliz' && (() => {
+                const selectedReplizAccounts = accounts.filter(a => scheduleForm.account_ids.includes(a.id));
+                const selectedPlatforms = Array.from(new Set(selectedReplizAccounts.map(a => String(a.platform || '').toLowerCase()).filter(Boolean)));
+                const mediaType = scheduleForm.media_type || 'reels';
+                const manualTargets = [];
+                const platformStatuses = selectedPlatforms.map((plat) => {
+                  const postType = mediaType === 'image'
+                    ? 'image'
+                    : (plat === 'facebook' ? (mediaType === 'reels' ? 'reel' : 'video') : 'video');
+                  if (!scheduleForm.is_ai_generated) {
+                    return { plat, postType, mode: 'off', label: 'Non-AI (false)' };
+                  }
+                  if (plat === 'instagram') {
+                    manualTargets.push('Instagram');
+                    return { plat, postType, mode: 'manual', label: 'Manual "AI info"' };
+                  }
+                  if (plat === 'facebook' && postType !== 'reel') {
+                    manualTargets.push(`Facebook (${mediaType === 'image' ? 'Image' : 'Video non-Reel'})`);
+                    return { plat, postType, mode: 'manual', label: 'Manual "AI info"' };
+                  }
+                  return { plat, postType, mode: 'auto', label: plat === 'facebook' ? 'Otomatis (FB Reel)' : 'Otomatis via Repliz' };
+                });
+
+                return (
+                  <div style={{
+                    marginBottom: 12,
+                    padding: '12px 14px',
+                    background: 'var(--surface-raised)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 8
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                      <input
+                        type="checkbox"
+                        id="is_ai_generated"
+                        checked={!!scheduleForm.is_ai_generated}
+                        onChange={(e) => setScheduleForm(prev => ({ ...prev, is_ai_generated: e.target.checked }))}
+                        style={{ cursor: 'pointer', width: 16, height: 16, marginTop: 2, flexShrink: 0 }}
+                      />
+                      <label htmlFor="is_ai_generated" style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <span>Label AI-Generated Content (AIGC)</span>
+                        <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontWeight: 400, lineHeight: 1.45 }}>
+                          Aktif bawaan untuk konten CF Studio. Repliz meneruskan <code>isAiGenerated: true</code> untuk TikTok Video, YouTube Video/Shorts, Facebook Reel, Threads, dan Pinterest.
+                        </span>
+                      </label>
+                    </div>
+
+                    {platformStatuses.length > 0 && (
+                      <div style={{
+                        marginTop: 10,
+                        paddingTop: 10,
+                        borderTop: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6
+                      }}>
+                        {platformStatuses.map(({ plat, postType, mode, label }) => (
+                          <div key={plat} style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '5px 8px',
+                            borderRadius: 6,
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border-subtle)',
+                            fontSize: 11
+                          }}>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                              {plat.toUpperCase()} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(type: {postType})</span>
+                            </span>
+                            <span style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: 5,
+                              background: mode === 'auto' ? 'var(--status-success-soft)' : (mode === 'manual' ? 'var(--status-warning-soft)' : 'var(--surface-interactive)'),
+                              color: mode === 'auto' ? 'var(--status-success)' : (mode === 'manual' ? 'var(--status-warning)' : 'var(--text-muted)'),
+                              border: `1px solid ${mode === 'auto' ? 'var(--status-success)' : (mode === 'manual' ? 'var(--status-warning)' : 'var(--border-strong)')}`
+                            }}>
+                              {label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {scheduleForm.is_ai_generated && manualTargets.length > 0 && (
+                      <div role="alert" style={{
+                        marginTop: 10,
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        background: 'var(--status-warning-soft)',
+                        border: '1px solid var(--status-warning)',
+                        fontSize: 11,
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.45
+                      }}>
+                        <strong style={{ color: 'var(--status-warning)' }}>Perlu Penandaan Manual:</strong>{' '}
+                        Repliz API belum mendukung <code>isAiGenerated</code> untuk {manualTargets.join(', ')}. Setelah tayang, notifikasi Telegram akan mengingatkan Anda untuk mengaktifkan label <strong>"AI info"</strong> secara manual di aplikasi jika konten fotorealistis.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* 6. Waktu Tayang & Strategi Penjadwalan */}
               {isBulkMode ? (
