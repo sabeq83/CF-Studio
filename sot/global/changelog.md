@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.79.0 — Label AI Content Repliz (FB Reel & YouTube) dan Sinkronisasi Persona Native Veo (04/12/2026)
+- Default media_type reels untuk Facebook Reel serta is_ai_generated true lintas backend, Auto Pipeline, dan MCP
+- Pengingat label AI manual pada UI PublishingScheduler dan notifikasi Telegram untuk Instagram serta Facebook non-Reel
+- Sinkronisasi dialog dan persona TTS native_veo ke I2V prompt, perbaikan FFmpeg smart_sync No input specified, dan penjagaan workflow_status OPC/RE
+
 ## V2.78.1 — Hotfix Start Frame Unsafe Generation & Fail-Fast Policy (03/12/2026)
 - Normalisasi frasa no rings, no bracelets, no watch ke zero rings/watch/bracelets di sanitizeImagePrompt agar tidak memicu PUBLIC_ERROR_UNSAFE_GENERATION di G-Labs
 - Perbaiki regex strictly di lib/webhook-client.js agar tidak memotong frasa positif dan negasi zero marble veining
