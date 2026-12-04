@@ -561,6 +561,8 @@ test('viral deconstruction, review, publishing, and observability tools (Pilar 4
   });
   assert.equal(calls[6].path, '/api/v2/publishing/jobs');
   assert.equal(calls[6].opts.body.caption, 'Resep Viral');
+  assert.equal(calls[6].opts.body.media_type, 'reels');
+  assert.equal(calls[6].opts.body.is_ai_generated, true);
 
   // Pilar 6: List publishing jobs
   await client.callTool({
@@ -1241,4 +1243,39 @@ test('cf_retry_pipeline_job is registered as non-readOnly and delegates queue/pi
   assert.equal(res.structuredContent.forced, true);
   assert.equal(calls[0].path, '/api/v2/recipes/autonomous-pipeline/queue');
   assert.deepEqual(calls[0].opts.body, { action: 'retry', job_id: uuid, force: true });
+});
+
+test('cf_create_publishing_job and cf_publish_storyboard pass explicit media_type and is_ai_generated opt-out', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    if (path.startsWith('/api/v2/pillar-campaigns/')) {
+      return {
+        success: true,
+        campaign: { id: 'cst_99', campaign_name: 'Story Camp' },
+        items: [{ id: 99, ffmpeg_output_path: 'https://example.com/story.mp4' }]
+      };
+    }
+    if (path.startsWith('/api/content-flow')) {
+      return {
+        success: true,
+        items: [{ id: 'opc_99', source_item_id: 99, url_asset: 'https://example.com/story.mp4' }]
+      };
+    }
+    return { success: true, data: [{ id: 'pub_1' }] };
+  });
+
+  await client.callTool({
+    name: 'cf_publish_storyboard',
+    arguments: {
+      campaign_id: 'cst_99',
+      account_ids: ['acc_fb_1'],
+      media_type: 'video',
+      is_ai_generated: false
+    }
+  });
+  const pubCall = calls.find(c => c.path === '/api/v2/publishing/jobs');
+  assert.ok(pubCall);
+  assert.equal(pubCall.opts.body.media_type, 'video');
+  assert.equal(pubCall.opts.body.is_ai_generated, false);
 });

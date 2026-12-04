@@ -1,6 +1,6 @@
 # Kartu Menu: Auto Pipeline
 
-Terakhir dicek: 1 Desember 2026 · Versi aplikasi: v2.76.0 (branch `main`)
+Terakhir dicek: 4 Desember 2026 · Versi aplikasi: v2.78.1+ (branch `fitur/label-ai-content-repliz`)
 Alamat: `/auto-pipeline` · Kelompok: WORKFLOW · Kunci izin menu: `auto_pipeline`
 
 ## Fungsi
@@ -53,6 +53,7 @@ Pabrik konten otomatis. Dari satu masukan (produk, topik, resep, atau blueprint)
 12. Pipeline `recipe_labs` mendukung mode **Poster Infografis Resep (`output_style: 'recipe_infographic'`)** dengan pilihan sumber resep (`ai_generated` vs `recipe_library` dari `curated_recipes` / auto-rotasi jadwal), **9 variasi template layout HTML-to-Image + mode `auto_rotate`** dengan kuota foto adaptif, watermark nama brand, produk opsional dari katalog, paket caption adaptif FB/IG, serta pengiriman `media_type: 'image'` ke Repliz. Saat `recipe_labs` dipilih di tab Pipeline maupun Modal Jadwal, seluruh pengaturan khusus video otomatis disembunyikan agar UI ringkas.
 13. Auto-publish TikTok tidak lagi mengonversi tautan Shopee ke `"Link di Bio"`; caption TikTok melewati `sanitizeAndFormatTikTokCaption` (`lib/tiktok-caption-sanitizer.js`), menghormati `tiktok_cta_mode` (`none` | `organic_engagement` | `yellow_basket`) pada `pipeline_config_json` / Brand Profile serta `default_cta_tiktok`, sambil tetap mengirim tautan Shopee ke Facebook saat `post_link_affiliate: true`.
 14. **Video Resep `warm_home_close_sequential` & Audio ASMR `no_vo` (v2.76.0):** `recipe_campaign` mendukung mode tanpa voice-over (`no_vo` + `native_sfx_ambience`), gaya *Dapur Hangat — Dekat & Runut* (bidikan A–E ekstrem dekat, unit blender lengkap beserta dudukan mesin & tutup, perataan volume foley per klip tanpa dengung `loudnorm`, dan deteksi frame hitam G-Labs otomatis dengan 2× retry klip), serta tetap menjaga `motion_text_style` dan `motion_text_position` bawaan preset (mis. `minimal_white` posisi `top` pada `recipe_warm_home_asmr_omni4`).
+15. **Pelabelan AI Content ke Facebook Reel:** `lib/auto-pipeline-scheduler-runner.js` kini mengirim video output Auto Pipeline sebagai `media_type: 'reels'` (selain `recipe_labs` gambar statis yang memakai `'image'`) dengan `is_ai_generated: true`, sehingga `getReplizPostType` mengirim `type: 'reel'` ke Facebook agar flag `isAiGenerated: true` aktif di Facebook Reel dan YouTube Video.
 
 ## Belum ada / batasan
 - Jumlah dan isi jadwal aktif berubah-ubah; jangan mengutip daftar jadwal dari dokumen, cek langsung lewat `cf_list_schedules`.

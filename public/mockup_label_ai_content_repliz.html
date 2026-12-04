@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI Label AI Content (Repliz) - CF Scheduling</title>
+  <style>
+    /* Semantic Design Tokens aligned with app/theme.css */
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --link: #67e8f9;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --shadow-modal: 0 26px 80px rgba(0, 0, 0, 0.52);
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #5a687d;
+      --border-subtle: #d8e0ea;
+      --border-strong: #aebccd;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --link: #075ea8;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 12px 34px rgba(31, 45, 61, 0.09);
+      --shadow-modal: 0 26px 80px rgba(31, 45, 61, 0.22);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    select,
+    label[for] {
+      font-family: inherit;
+    }
+
+    button,
+    select,
+    input[type='checkbox'],
+    label[for] {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .page-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar-title-group h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.6vw, 1.65rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .topbar-title-group p {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      max-width: 70ch;
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .panel-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .panel-body {
+      padding: 20px;
+    }
+
+    .field-block {
+      margin-bottom: 18px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip-btn {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .chip-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .chip-btn[aria-pressed='true'] {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+
+    .media-type-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 560px) {
+      .media-type-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .media-option {
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .media-option:hover {
+      background: var(--surface-hover);
+    }
+
+    .media-option[aria-pressed='true'] {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+    }
+
+    .media-option-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .media-option-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .account-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .account-row {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .account-row:hover {
+      background: var(--surface-raised);
+    }
+
+    .account-row.is-selected {
+      background: var(--status-info-soft);
+      border-color: var(--border-strong);
+    }
+
+    .account-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .account-left input[type='checkbox'] {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      accent-color: var(--action-primary);
+    }
+
+    .account-name {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .account-handle {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .platform-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .aigc-box {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .aigc-toggle-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .aigc-toggle-row input[type='checkbox'] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: var(--action-primary);
+    }
+
+    .aigc-title {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .aigc-desc {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .support-matrix {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .support-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .status-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .status-auto {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .status-manual {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+
+    .status-off {
+      background: var(--surface-interactive);
+      border-color: var(--border-strong);
+      color: var(--text-muted);
+    }
+
+    .alert-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--status-warning);
+      background: var(--status-warning-soft);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+    }
+
+    .alert-banner-title {
+      font-weight: 800;
+      color: var(--status-warning);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alert-banner.is-info {
+      border-color: var(--status-info);
+      background: var(--status-info-soft);
+    }
+
+    .alert-banner.is-info .alert-banner-title {
+      color: var(--status-info);
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-raised);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .tab-btn[aria-selected='true'] {
+      background: var(--surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .code-block {
+      margin: 0;
+      padding: 14px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .telegram-card {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .telegram-card-head {
+      font-size: 0.86rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .telegram-card-body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+
+    .empty-state {
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px dashed var(--border-strong);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .footer-actions {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .feedback-msg {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--status-success);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <h1>Pelabelan AI Content (Repliz API) di CF Scheduling</h1>
+        <p>Simulasi kontrol AIGC pada modal penjadwalan, pemetaan tipe pos Facebook Reel vs Video, serta pengingat manual Telegram untuk Instagram dan Facebook non-Reel.</p>
+      </div>
+      <div class="topbar-controls">
+        <button type="button" class="btn" id="themeToggleBtn" aria-pressed="false">
+          Ganti ke Light Mode
+        </button>
+      </div>
+    </header>
+
+    <main class="workbench-grid">
+      <!-- Left: Scheduling Form Simulation -->
+      <section class="panel" aria-labelledby="schedulerHeading">
+        <div class="panel-header">
+          <div>
+            <h2 id="schedulerHeading">Modal Penjadwalan Konten (Simulasi CF Scheduling)</h2>
+            <div class="panel-subtitle">Uji kombinasi sumber pipeline, tipe media, dan akun tujuan.</div>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div class="field-block">
+            <span class="field-label">Skenario Cepat</span>
+            <div class="preset-row" role="group" aria-label="Pilih skenario cepat">
+              <button type="button" class="chip-btn" data-preset="autopipeline_video" aria-pressed="true">Auto Pipeline (Video Pendek)</button>
+              <button type="button" class="chip-btn" data-preset="recipe_poster" aria-pressed="false">Recipe Labs (Poster Gambar)</button>
+              <button type="button" class="chip-btn" data-preset="youtube_long" aria-pressed="false">Video Panjang 16:9</button>
+              <button type="button" class="chip-btn" data-preset="human_non_ai" aria-pressed="false">Rekaman Asli (Non-AI)</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Tipe Media Output</span>
+            <div class="media-type-grid" role="group" aria-label="Pilih tipe media">
+              <button type="button" class="media-option" data-media="reels" aria-pressed="true">
+                <span class="media-option-title">Reel Vertikal (9:16)</span>
+                <span class="media-option-sub">FB jadi type: reel, YT/TT/IG jadi video</span>
+              </button>
+              <button type="button" class="media-option" data-media="video" aria-pressed="false">
+                <span class="media-option-title">Video Feed / Panjang</span>
+                <span class="media-option-sub">FB tetap type: video (tanpa flag AI)</span>
+              </button>
+              <button type="button" class="media-option" data-media="image" aria-pressed="false">
+                <span class="media-option-title">Gambar / Poster</span>
+                <span class="media-option-sub">Semua platform dikirim type: image</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Akun Repliz Tujuan</span>
+            <div class="account-list" id="accountList">
+              <label class="account-row is-selected" for="acc_fb">
+                <span class="account-left">
+                  <input type="checkbox" id="acc_fb" value="facebook" checked />
+                  <span>
+                    <span class="account-name">NutriBake Official</span><br />
+                    <span class="account-handle">Page Facebook</span>
+                  </span>
+                </span>
+                <span class="platform-tag">FACEBOOK</span>
+              </label>
+              <label class="account-row is-selected" for="acc_ig">
+                <span class="account-left">
+                  <input type="checkbox" id="acc_ig" value="instagram" checked />
+                  <span>
+                    <span class="account-name">@nutribake_id</span><br />
+                    <span class="account-handle">Instagram Business</span>
+                  </span>
+                </span>
+                <span class="platform-tag">INSTAGRAM</span>
+              </label>
+              <label class="account-row is-selected" for="acc_yt">
+                <span class="account-left">
+                  <input type="checkbox" id="acc_yt" value="youtube" checked />
+                  <span>
+                    <span class="account-name">NutriBake Channel</span><br />
+                    <span class="account-handle">YouTube Shorts</span>
+                  </span>
+                </span>
+                <span class="platform-tag">YOUTUBE</span>
+              </label>
+              <label class="account-row" for="acc_tt">
+                <span class="account-left">
+                  <input type="checkbox" id="acc_tt" value="tiktok" />
+                  <span>
+                    <span class="account-name">@nutribake.id</span><br />
+                    <span class="account-handle">TikTok Shop</span>
+                  </span>
+                </span>
+                <span class="platform-tag">TIKTOK</span>
+              </label>
+              <label class="account-row" for="acc_th">
+                <span class="account-left">
+                  <input type="checkbox" id="acc_th" value="threads" />
+                  <span>
+                    <span class="account-name">@nutribake_id</span><br />
+                    <span class="account-handle">Threads</span>
+                  </span>
+                </span>
+                <span class="platform-tag">THREADS</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <div class="aigc-box">
+              <div class="aigc-toggle-row">
+                <input type="checkbox" id="isAiCheckbox" checked />
+                <div>
+                  <label class="aigc-title" for="isAiCheckbox">Label AI-Generated Content (AIGC)</label>
+                  <span class="aigc-desc">
+                    Aktif bawaan untuk produksi CF Studio. Repliz menerapkan flag <code>isAiGenerated: true</code> pada TikTok Video, YouTube Video/Shorts, Facebook Reel, Threads, dan Pinterest.
+                  </span>
+                </div>
+              </div>
+
+              <div class="support-matrix" id="supportMatrix" aria-live="polite"></div>
+
+              <div id="warningContainer" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="footer-actions">
+            <span class="feedback-msg" id="submitFeedback" role="status" aria-live="polite"></span>
+            <button type="button" class="btn btn-primary" id="simulateSubmitBtn">
+              Simulasikan Jadwal Tayang
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Payload & Telegram Preview -->
+      <section class="panel" aria-labelledby="inspectorHeading">
+        <div class="panel-header">
+          <div>
+            <h2 id="inspectorHeading">Inspeksi Output Sistem</h2>
+            <div class="panel-subtitle">Payload POST /public/schedule dan pesan Telegram brand.</div>
+          </div>
+          <div class="tabs-bar" role="tablist" aria-label="Pilih tampilan inspeksi">
+            <button type="button" class="tab-btn" role="tab" id="tabPayload" aria-selected="true" aria-controls="panelPayload">Payload Repliz</button>
+            <button type="button" class="tab-btn" role="tab" id="tabTelegram" aria-selected="false" aria-controls="panelTelegram">Notif Telegram</button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div id="panelPayload" role="tabpanel" aria-labelledby="tabPayload">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+              <span class="panel-subtitle">Data yang dikirim <code>publishing-worker.js</code> ke Repliz</span>
+              <button type="button" class="btn" id="copyPayloadBtn" style="min-height: 36px; padding: 0 12px; font-size: 0.78rem;">
+                Salin JSON
+              </button>
+            </div>
+            <pre class="code-block" id="payloadPreview"></pre>
+          </div>
+
+          <div id="panelTelegram" role="tabpanel" aria-labelledby="tabTelegram" hidden>
+            <div class="telegram-card">
+              <div class="telegram-card-head">1. Notifikasi Terjadwal (maybeEmitReplizReadyDigest)</div>
+              <pre class="telegram-card-body" id="tgReadyPreview"></pre>
+            </div>
+            <div class="telegram-card" style="margin-bottom: 0;">
+              <div class="telegram-card-head">2. Notifikasi Sudah Tayang (maybeEmitPublishedDigest)</div>
+              <pre class="telegram-card-body" id="tgPublishedPreview"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        mediaType: 'reels',
+        isAiGenerated: true,
+        selectedPlatforms: ['facebook', 'instagram', 'youtube'],
+        activeTab: 'payload',
+        theme: 'dark'
+      };
+
+      const PLATFORM_META = {
+        facebook: { label: 'Facebook', accountName: 'NutriBake Official', accountId: 'acc_fb_01', permalink: 'https://www.facebook.com/reel/123456789' },
+        instagram: { label: 'Instagram', accountName: '@nutribake_id', accountId: 'acc_ig_01', permalink: 'https://www.instagram.com/reel/C8xSample/' },
+        youtube: { label: 'YouTube', accountName: 'NutriBake Channel', accountId: 'acc_yt_01', permalink: 'https://www.youtube.com/watch?v=abc123XYZ' },
+        tiktok: { label: 'TikTok', accountName: '@nutribake.id', accountId: 'acc_tt_01', permalink: 'https://www.tiktok.com/@nutribake.id/video/739001' },
+        threads: { label: 'Threads', accountName: '@nutribake_id', accountId: 'acc_th_01', permalink: 'https://www.threads.net/@nutribake_id/post/D12345' }
+      };
+
+      function getReplizPostType(platform, mediaType) {
+        if (mediaType === 'image') return 'image';
+        if (['tiktok', 'youtube', 'threads', 'instagram'].includes(platform)) return 'video';
+        if (platform === 'facebook') return mediaType === 'reels' ? 'reel' : 'video';
+        return 'video';
+      }
+
+      function evaluateAiSupport(platform, mediaType, isAi) {
+        const postType = getReplizPostType(platform, mediaType);
+        if (!isAi) {
+          return {
+            postType,
+            supported: false,
+            mode: 'off',
+            badgeText: 'Non-AI (false)',
+            detail: 'isAiGenerated: false'
+          };
+        }
+        if (platform === 'facebook') {
+          if (postType === 'reel') {
+            return {
+              postType,
+              supported: true,
+              mode: 'auto',
+              badgeText: 'Otomatis (FB Reel)',
+              detail: 'type: "reel" + isAiGenerated: true'
+            };
+          }
+          return {
+            postType,
+            supported: false,
+            mode: 'manual',
+            badgeText: 'Manual "AI info"',
+            detail: 'Repliz hanya melabeli AI untuk Facebook type: "reel"'
+          };
+        }
+        if (platform === 'instagram') {
+          return {
+            postType,
+            supported: false,
+            mode: 'manual',
+            badgeText: 'Manual "AI info"',
+            detail: 'Instagram belum didukung isAiGenerated di Repliz API'
+          };
+        }
+        return {
+          postType,
+          supported: true,
+          mode: 'auto',
+          badgeText: 'Otomatis via Repliz',
+          detail: 'type: "' + postType + '" + isAiGenerated: true'
+        };
+      }
+
+      function render() {
+        // Sync media buttons
+        document.querySelectorAll('.media-option').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.media === state.mediaType));
+        });
+
+        // Sync account checkboxes and row states
+        document.querySelectorAll('#accountList input[type="checkbox"]').forEach((cb) => {
+          const checked = state.selectedPlatforms.includes(cb.value);
+          cb.checked = checked;
+          cb.closest('.account-row').classList.toggle('is-selected', checked);
+        });
+
+        const aiCb = document.getElementById('isAiCheckbox');
+        aiCb.checked = state.isAiGenerated;
+
+        const matrixEl = document.getElementById('supportMatrix');
+        const warningEl = document.getElementById('warningContainer');
+
+        if (state.selectedPlatforms.length === 0) {
+          matrixEl.innerHTML = '<div class="empty-state">Pilih minimal satu akun Repliz tujuan untuk melihat status label AI.</div>';
+          warningEl.innerHTML = '';
+          document.getElementById('payloadPreview').textContent = '[]';
+          document.getElementById('tgReadyPreview').textContent = 'Belum ada akun terpilih.';
+          document.getElementById('tgPublishedPreview').textContent = 'Belum ada akun terpilih.';
+          return;
+        }
+
+        const manualTargets = [];
+        const matrixRows = state.selectedPlatforms.map((platform) => {
+          const info = evaluateAiSupport(platform, state.mediaType, state.isAiGenerated);
+          if (info.mode === 'manual') {
+            manualTargets.push(
+              platform === 'facebook'
+                ? 'Facebook (' + (state.mediaType === 'image' ? 'Image' : 'Video non-Reel') + ')'
+                : PLATFORM_META[platform].label
+            );
+          }
+          const pillClass = info.mode === 'auto' ? 'status-auto' : (info.mode === 'manual' ? 'status-manual' : 'status-off');
+          return (
+            '<div class="support-row">' +
+              '<div><strong>' + PLATFORM_META[platform].label + '</strong> <span style="color: var(--text-muted); font-size: 0.75rem;">(' + info.detail + ')</span></div>' +
+              '<span class="status-pill ' + pillClass + '">' + info.badgeText + '</span>' +
+            '</div>'
+          );
+        });
+        matrixEl.innerHTML = matrixRows.join('');
+
+        if (state.isAiGenerated && manualTargets.length > 0) {
+          warningEl.innerHTML =
+            '<div class="alert-banner" role="alert">' +
+              '<div class="alert-banner-title">Perlu Penandaan Manual di Aplikasi</div>' +
+              '<div>Repliz API belum mendukung <code>isAiGenerated</code> untuk <strong>' + manualTargets.join(', ') + '</strong>. Setelah tayang, sistem akan menyisipkan pengingat di notifikasi Telegram agar Anda mengaktifkan label <strong>"AI info"</strong> secara manual jika konten bersifat fotorealistis.</div>' +
+            '</div>';
+        } else if (!state.isAiGenerated) {
+          warningEl.innerHTML =
+            '<div class="alert-banner is-info" role="status">' +
+              '<div class="alert-banner-title">Mode Konten Non-AI (Opt-out)</div>' +
+              '<div>Semua platform dikirim dengan <code>isAiGenerated: false</code>. Gunakan mode ini hanya jika media merupakan rekaman kamera asli tanpa generasi AI.</div>' +
+            '</div>';
+        } else {
+          warningEl.innerHTML = '';
+        }
+
+        // Payload preview
+        const payloads = state.selectedPlatforms.map((platform) => {
+          const postType = getReplizPostType(platform, state.mediaType);
+          return {
+            platform: platform,
+            accountId: PLATFORM_META[platform].accountId,
+            type: postType,
+            title: platform === 'youtube' ? 'Rahasia Bolu Kukus Mekar Tanpa Pengembang' : '',
+            description: 'Resep praktis siap coba di rumah...',
+            additionalInfo: {
+              isAiGenerated: state.isAiGenerated,
+              isDraft: false
+            }
+          };
+        });
+        document.getElementById('payloadPreview').textContent = JSON.stringify(payloads, null, 2);
+
+        // Telegram preview
+        const channelList = state.selectedPlatforms
+          .map((p) => PLATFORM_META[p].label + ' (' + PLATFORM_META[p].accountName + ')')
+          .join(' | ');
+        const readyLines = [
+          '✅ [NutriBake] Video Siap & Terjadwal ke Repliz',
+          '• Konten: Bolu Kukus Mekar Tanpa Pengembang',
+          '• Tayang: Jumat, 04 Des 2026 17:00 WIB',
+          '• Channel: ' + channelList,
+          '• Link Afiliasi: Aktif'
+        ];
+        if (manualTargets.length > 0) {
+          readyLines.push('• Label AI Manual: ' + manualTargets.join(', ') + ' belum mendukung flag AI via Repliz; tandai "AI info" secara manual setelah tayang.');
+        }
+        document.getElementById('tgReadyPreview').textContent = readyLines.join('\n');
+
+        const pubLines = [
+          '🚀 [NutriBake] Konten Sudah Tayang',
+          '• Konten: Bolu Kukus Mekar Tanpa Pengembang',
+          '• Jadwal Asli: 17:00 WIB'
+        ];
+        state.selectedPlatforms.forEach((p) => {
+          pubLines.push('• ' + PLATFORM_META[p].label + ': Terbit (' + PLATFORM_META[p].permalink + ')');
+        });
+        if (manualTargets.length > 0) {
+          pubLines.push('• Pengingat Label AI: ' + manualTargets.join(', ') + ' belum mendukung flag AI via Repliz. Aktifkan "AI info" manual di aplikasi jika konten fotorealistis.');
+        }
+        document.getElementById('tgPublishedPreview').textContent = pubLines.join('\n');
+      }
+
+      // Event bindings
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.dataset.preset;
+          document.querySelectorAll('.chip-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          if (preset === 'autopipeline_video') {
+            state.mediaType = 'reels';
+            state.isAiGenerated = true;
+            state.selectedPlatforms = ['facebook', 'instagram', 'youtube', 'tiktok'];
+          } else if (preset === 'recipe_poster') {
+            state.mediaType = 'image';
+            state.isAiGenerated = true;
+            state.selectedPlatforms = ['facebook', 'instagram', 'threads'];
+          } else if (preset === 'youtube_long') {
+            state.mediaType = 'video';
+            state.isAiGenerated = true;
+            state.selectedPlatforms = ['youtube', 'facebook'];
+          } else if (preset === 'human_non_ai') {
+            state.mediaType = 'reels';
+            state.isAiGenerated = false;
+            state.selectedPlatforms = ['facebook', 'instagram', 'youtube'];
+          }
+          document.getElementById('submitFeedback').textContent = '';
+          render();
+        });
+      });
+
+      document.querySelectorAll('.media-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mediaType = btn.dataset.media;
+          document.getElementById('submitFeedback').textContent = '';
+          render();
+        });
+      });
+
+      document.querySelectorAll('#accountList input[type="checkbox"]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const checked = Array.from(document.querySelectorAll('#accountList input[type="checkbox"]:checked')).map((el) => el.value);
+          state.selectedPlatforms = checked;
+          if (checked.includes('tiktok') && !state.isAiGenerated) {
+            state.isAiGenerated = true;
+          }
+          document.getElementById('submitFeedback').textContent = '';
+          render();
+        });
+      });
+
+      document.getElementById('isAiCheckbox').addEventListener('change', (e) => {
+        state.isAiGenerated = e.target.checked;
+        document.getElementById('submitFeedback').textContent = '';
+        render();
+      });
+
+      function setTab(tabName) {
+        state.activeTab = tabName;
+        const isPayload = tabName === 'payload';
+        document.getElementById('tabPayload').setAttribute('aria-selected', String(isPayload));
+        document.getElementById('tabTelegram').setAttribute('aria-selected', String(!isPayload));
+        document.getElementById('panelPayload').hidden = !isPayload;
+        document.getElementById('panelTelegram').hidden = isPayload;
+      }
+
+      document.getElementById('tabPayload').addEventListener('click', () => setTab('payload'));
+      document.getElementById('tabTelegram').addEventListener('click', () => setTab('telegram'));
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', state.theme);
+        const btn = document.getElementById('themeToggleBtn');
+        btn.textContent = state.theme === 'dark' ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode';
+        btn.setAttribute('aria-pressed', String(state.theme === 'light'));
+      });
+
+      document.getElementById('copyPayloadBtn').addEventListener('click', async () => {
+        const text = document.getElementById('payloadPreview').textContent;
+        const btn = document.getElementById('copyPayloadBtn');
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Tersalin';
+          setTimeout(() => { btn.textContent = 'Salin JSON'; }, 1500);
+        } catch {
+          btn.textContent = 'Pilih manual';
+          setTimeout(() => { btn.textContent = 'Salin JSON'; }, 1500);
+        }
+      });
+
+      document.getElementById('simulateSubmitBtn').addEventListener('click', () => {
+        const fbEl = document.getElementById('submitFeedback');
+        if (state.selectedPlatforms.length === 0) {
+          fbEl.style.color = 'var(--status-danger)';
+          fbEl.textContent = 'Pilih minimal 1 akun sebelum menjadwalkan.';
+          return;
+        }
+        fbEl.style.color = 'var(--status-success)';
+        fbEl.textContent = 'Simulasi siap: ' + state.selectedPlatforms.length + ' akun dijadwalkan (isAiGenerated=' + state.isAiGenerated + ').';
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

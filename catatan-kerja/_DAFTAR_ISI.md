@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 3 Desember 2026
+Terakhir diperbarui: 4 Desember 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md](usulan/USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md) | Analisa `api.repliz.com/public-json` (`isAiGenerated` hanya untuk TikTok `video`, YouTube `video`, Facebook `reel`, Pinterest, Threads — belum untuk IG/FB non-reel), akar masalah FB warning di CF Studio (`media_type: 'video'` vs `'reels'`, fallback `false` di MCP/contract), & usulan perbaikan bertahap |
 | [USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md](usulan/USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md) | Analisa & usulan hotfix `opc_261203_relxk5` dan `opc_261203_x3sswp` di Staging (`PUBLIC_ERROR_UNSAFE_GENERATION` G-Labs `nano_banana_2` dipicu frasa `no rings, no bracelets, no watch` di VI `nutribake_modern_pastry_v5_uji` & `nutribake_everyday_multilatar_v2`, plus perbaikan regex `strictly` di `sanitizeImagePrompt` dan fail-fast worker) |
 | [USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md](usulan/USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md) | Usulan perbaikan UI `/content-flow?view=publishing` (`CF Scheduling`): bar filter Hari (WIB), Brand, Produk, & Pencarian, strip metrik terikat filter (`Terjadwal`, `Published`, `Failed`, `Menunggu Retry`), kolom tabel `Brand & Produk`, mode `Ringkas per Produk`, serta kalender bulanan berbasis WIB |
 | [USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md](usulan/USULAN_HOTFIX_METRICS_FILTER_BRAND_CONTENTFLOW_PUBLISHING.md) | Analisa & usulan hotfix `/content-flow?view=publishing`: 4 card metrik (**Terjadwal**, **Published Hari Ini**, **Menunggu Retry**, **Perlu Tindakan**) dan tab `Antrean (N)` tidak berubah saat berganti brand karena `metricsQuery` di `lib/publishing-repository.js` mengabaikan filter, pencocokan token brand/JOIN `brand_profile_id`, timezone WIB, serta sinkronisasi dua arah dropdown vs tab brand atas |
@@ -213,6 +214,7 @@ Terakhir diperbarui: 3 Desember 2026
 | File | Ringkasan |
 |---|---|
 | [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
+| [label_ai_content_repliz_arsip_20261204.md](rencana/label_ai_content_repliz_arsip_20261204.md) | Arsip Implementation Plan: Pelabelan AI Content (`isAiGenerated`) Repliz untuk Facebook Reel, YouTube, & Pengingat Instagram (`fitur/label-ai-content-repliz`, 4 Des 2026) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
 | [cf_scheduling_dan_arsip_akun_arsip_20261203.md](rencana/cf_scheduling_dan_arsip_akun_arsip_20261203.md) | Arsip Implementation Plan: Perbaikan UI & Filter CF Scheduling gaya CF Publishing serta Arsip/Hapus Akun Sosial Media (`fitur/cf-scheduling-filter-ui`, dirilis v2.78.0, 3 Des 2026) |
 | [multiplier_dapur_hangat_arsip_20261202.md](rencana/multiplier_dapur_hangat_arsip_20261202.md) | Arsip Implementation Plan: Gaya Dapur Hangat untuk Multiplier (`multiplier_campaign`, `multiplier_warm_home_asmr_omni4`, dan kompatibilitas VO + ASMR, dirilis v2.77.0, 2 Des 2026) |

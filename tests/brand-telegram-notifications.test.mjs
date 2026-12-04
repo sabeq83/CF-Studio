@@ -11,6 +11,8 @@ import {
   enqueueBrandNotification,
   maybeEmitReplizReadyDigest,
   maybeEmitPublishedDigest,
+  buildReplizReadyDigestPayload,
+  buildPublishedDigestPayload,
   saveBrandNotificationPreference
 } from '../lib/brand-notification-service.js';
 
@@ -351,4 +353,46 @@ test('6. Validasi saveBrandNotificationPreference dan update bot tenant dari mod
     if (prevSecret === undefined) delete process.env.CREDENTIALS_ENCRYPTION_KEY;
     else process.env.CREDENTIALS_ENCRYPTION_KEY = prevSecret;
   }
+});
+
+test('7. Pengingat label AI manual Opsi C muncul untuk Instagram & Facebook non-Reel via Repliz', () => {
+  const readyIgAndFbImage = buildReplizReadyDigestPayload({
+    brandName: 'NutriBake',
+    contentMeta: { campaign_title: 'Poster Resep Bolu' },
+    jobs: [
+      { provider: 'repliz', platform: 'instagram', media_type: 'image', is_ai_generated: true, account_display_name: '@nutribake_id', scheduled_at: '2026-12-04T10:00:00.000Z' },
+      { provider: 'repliz', platform: 'facebook', media_type: 'image', is_ai_generated: true, account_display_name: 'NutriBake FB', scheduled_at: '2026-12-04T10:00:00.000Z' }
+    ]
+  });
+  assert.match(readyIgAndFbImage.message, /Label AI Manual: Instagram, Facebook \(Image\)/);
+
+  const pubIg = buildPublishedDigestPayload({
+    brandName: 'NutriBake',
+    contentMeta: { campaign_title: 'Video Resep' },
+    jobs: [
+      { provider: 'repliz', platform: 'facebook', media_type: 'reels', is_ai_generated: true, status: 'published', external_permalink: 'https://fb.com/reel/1', scheduled_at: '2026-12-04T10:00:00.000Z' },
+      { provider: 'repliz', platform: 'instagram', media_type: 'reels', is_ai_generated: true, status: 'published', external_permalink: 'https://ig.com/reel/2', scheduled_at: '2026-12-04T10:00:00.000Z' }
+    ]
+  });
+  assert.match(pubIg.message, /Pengingat Label AI: Instagram belum mendukung flag AI via Repliz/);
+  assert.doesNotMatch(pubIg.message, /Facebook \(/);
+
+  const pubNoReminderForFbReelAndYt = buildPublishedDigestPayload({
+    brandName: 'NutriBake',
+    contentMeta: { campaign_title: 'Video Reel & YT' },
+    jobs: [
+      { provider: 'repliz', platform: 'facebook', media_type: 'reels', is_ai_generated: true, status: 'published', scheduled_at: '2026-12-04T10:00:00.000Z' },
+      { provider: 'repliz', platform: 'youtube', media_type: 'reels', is_ai_generated: true, status: 'published', scheduled_at: '2026-12-04T10:00:00.000Z' }
+    ]
+  });
+  assert.doesNotMatch(pubNoReminderForFbReelAndYt.message, /Pengingat Label AI/);
+
+  const pubNonAiOptOut = buildPublishedDigestPayload({
+    brandName: 'NutriBake',
+    contentMeta: { campaign_title: 'Rekaman Asli' },
+    jobs: [
+      { provider: 'repliz', platform: 'instagram', media_type: 'reels', is_ai_generated: false, status: 'published', scheduled_at: '2026-12-04T10:00:00.000Z' }
+    ]
+  });
+  assert.doesNotMatch(pubNonAiOptOut.message, /Pengingat Label AI/);
 });
