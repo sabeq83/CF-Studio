@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.80.0 — TTS Studio ElevenLabs dan Akses MCP CF Studio (08/12/2026)
+- Tambah penyedia ElevenLabs TTS Engine di /tts-studio beserta 14+14 voice persona ID/EN, pilihan model, Custom VoiceLab ID, Stability, Similarity Boost, serta semantic CSS tokens
+- Perkuat isolasi multi-tenant tts_studio_batches, perbaiki fallback query tenant_settings, bug Path A, ekstensi .mp3, serta simpan audio ke public/uploads/tts-studio/
+- Tambah endpoint /api/v2/tts-studio/* dan 5 tool MCP (cf_tts_list_voices, cf_tts_generate, cf_tts_list_batches, cf_tts_get_batch, cf_tts_regenerate_clip) serta update kartu menu dan unit test
+
 ## V2.79.0 — Label AI Content Repliz (FB Reel & YouTube) dan Sinkronisasi Persona Native Veo (04/12/2026)
 - Default media_type reels untuk Facebook Reel serta is_ai_generated true lintas backend, Auto Pipeline, dan MCP
 - Pengingat label AI manual pada UI PublishingScheduler dan notifikasi Telegram untuk Instagram serta Facebook non-Reel
