@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 4 Desember 2026
+Terakhir diperbarui: 8 Desember 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_ELEVENLABS_DAN_MCP_TTS_STUDIO.md](usulan/USULAN_ELEVENLABS_DAN_MCP_TTS_STUDIO.md) | Usulan penyempurnaan `/tts-studio`: integrasi ElevenLabs (`ELEVENLABS_ID_VOICES`/`EN_VOICES`, model, stability/similarity, fix `.mp3` & isolasi tenant) serta 5 tool MCP (`cf_tts_*`) & API `/api/v2/tts-studio/*` |
 | [USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md](usulan/USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md) | Analisa `api.repliz.com/public-json` (`isAiGenerated` hanya untuk TikTok `video`, YouTube `video`, Facebook `reel`, Pinterest, Threads — belum untuk IG/FB non-reel), akar masalah FB warning di CF Studio (`media_type: 'video'` vs `'reels'`, fallback `false` di MCP/contract), & usulan perbaikan bertahap |
 | [USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md](usulan/USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md) | Analisa & usulan hotfix `opc_261203_relxk5` dan `opc_261203_x3sswp` di Staging (`PUBLIC_ERROR_UNSAFE_GENERATION` G-Labs `nano_banana_2` dipicu frasa `no rings, no bracelets, no watch` di VI `nutribake_modern_pastry_v5_uji` & `nutribake_everyday_multilatar_v2`, plus perbaikan regex `strictly` di `sanitizeImagePrompt` dan fail-fast worker) |
 | [USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md](usulan/USULAN_PERBAIKAN_UI_CF_SCHEDULING_PUBLISHING.md) | Usulan perbaikan UI `/content-flow?view=publishing` (`CF Scheduling`): bar filter Hari (WIB), Brand, Produk, & Pencarian, strip metrik terikat filter (`Terjadwal`, `Published`, `Failed`, `Menunggu Retry`), kolom tabel `Brand & Produk`, mode `Ringkas per Produk`, serta kalender bulanan berbasis WIB |

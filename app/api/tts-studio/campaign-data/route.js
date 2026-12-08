@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
+import { withTenantContext } from '@/lib/auth';
 import { listReCampaigns, listReCampaignItems } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export const GET = withTenantContext(async () => {
   try {
-    // 1. Fetch and format Autopilot (RE Campaigns)
     const reCampaignsList = await listReCampaigns();
     const autopilotData = [];
 
@@ -17,7 +17,6 @@ export async function GET() {
         if (item.analyze_status === 'analyzed' && item.result_json) {
           try {
             const parsed = JSON.parse(item.result_json);
-            // Extract voiceover narrations
             const voiceover = parsed.voiceover || [];
             if (voiceover.length > 0) {
               analyzedItems.push({
@@ -47,9 +46,8 @@ export async function GET() {
         autopilot: autopilotData
       }
     });
-
   } catch (error) {
     console.error('Error fetching campaign data for TTS Studio:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
-}
+});

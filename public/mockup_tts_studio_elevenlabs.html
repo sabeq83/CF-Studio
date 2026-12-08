@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI — TTS Studio (ElevenLabs &amp; Voice Persona)</title>
+  <style>
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --action-primary-soft: rgba(45, 212, 191, 0.14);
+      --link: #67e8f9;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e6edf5;
+      --input-bg: #ffffff;
+      --text-primary: #152033;
+      --text-secondary: #40506a;
+      --text-muted: #55657a;
+      --border-subtle: #d8e0ea;
+      --border-strong: #9fb0c5;
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --action-primary-soft: rgba(8, 127, 115, 0.1);
+      --link: #075ea8;
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #177a43;
+      --status-success-soft: #e6f5ec;
+      --status-warning: #925c08;
+      --status-warning-soft: #fff3d7;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 12px 28px rgba(31, 45, 61, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+
+    a[href], button, select, input, textarea {
+      font-family: inherit;
+    }
+
+    button, select {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .mockup-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .topbar-sub {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .demo-select {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+    }
+
+    .theme-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background var(--transition), border-color var(--transition);
+    }
+
+    .theme-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    /* Main 2-column Studio layout */
+    .tts-studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .studio-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .section-card {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Tabs */
+    .segmented-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .tab-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+    }
+
+    .tab-btn[aria-selected='true'] {
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    /* Form Controls */
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .field-control {
+      width: 100%;
+      min-height: 44px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      transition: border-color var(--transition);
+    }
+
+    .field-textarea {
+      width: 100%;
+      min-height: 112px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .field-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .field-hint {
+      margin: 6px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Info Box */
+    .info-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--status-info-soft);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    /* Persona Toolbar & Grid */
+    .persona-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 16px;
+      margin-bottom: 8px;
+    }
+
+    .persona-filter-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .filter-chip {
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .filter-chip[aria-pressed='true'] {
+      background: var(--action-primary-soft);
+      border-color: var(--action-primary);
+      color: var(--text-primary);
+    }
+
+    .voice-persona-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      gap: 10px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--input-bg);
+    }
+
+    .persona-card {
+      width: 100%;
+      min-height: 92px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color var(--transition), background var(--transition);
+    }
+
+    .persona-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .persona-card[aria-pressed='true'] {
+      background: var(--action-primary-soft);
+      border: 2px solid var(--action-primary);
+    }
+
+    .persona-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .persona-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .persona-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--surface-interactive);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .persona-desc {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .persona-id {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: auto;
+      word-break: break-all;
+    }
+
+    /* Range Controls */
+    .range-control {
+      margin-bottom: 14px;
+    }
+
+    .range-control:last-child {
+      margin-bottom: 0;
+    }
+
+    .range-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .range-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--action-primary);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.84rem;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--action-primary);
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--action-primary);
+      color: var(--on-action-primary);
+      font-size: 0.92rem;
+      font-weight: 700;
+      transition: background var(--transition);
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      background: var(--action-primary-hover);
+    }
+
+    /* Right Panel: Audio Deck */
+    .batch-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+
+    .batch-summary strong {
+      color: var(--text-primary);
+    }
+
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .track-item {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .track-item.completed { border-left-color: var(--status-success); }
+    .track-item.processing { border-left-color: var(--status-warning); }
+    .track-item.failed { border-left-color: var(--status-danger); }
+
+    .track-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .track-num {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .status-badge {
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .status-badge.completed {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+    .status-badge.processing {
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+    }
+    .status-badge.failed {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    .track-text {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+      line-height: 1.45;
+    }
+
+    .track-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .track-player audio {
+      width: 100%;
+      height: 36px;
+    }
+
+    .track-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .action-btn {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .action-btn.download {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .state-box {
+      padding: 32px 20px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-strong);
+      background: var(--surface-raised);
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+
+    .state-box.error {
+      border-style: solid;
+      border-color: var(--status-danger);
+      background: var(--status-danger-soft);
+      color: var(--text-primary);
+      text-align: left;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Breakpoint 1: Tablet / small laptop */
+    @media (max-width: 1024px) {
+      .tts-studio-grid {
+        grid-template-columns: 1fr;
+      }
+      .voice-persona-grid {
+        max-height: 260px;
+      }
+    }
+
+    /* Breakpoint 2: Mobile */
+    @media (max-width: 640px) {
+      .mockup-shell {
+        padding: 14px 14px 32px;
+      }
+      .studio-panel {
+        padding: 16px;
+      }
+      .field-grid-2,
+      .batch-summary {
+        grid-template-columns: 1fr;
+      }
+      .voice-persona-grid {
+        grid-template-columns: 1fr;
+      }
+      .track-actions {
+        justify-content: stretch;
+      }
+      .action-btn {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-shell">
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <h1>TTS Standalone Studio — Preview ElevenLabs</h1>
+        <p class="topbar-sub">Simulasi interaktif pemilihan penyedia ElevenLabs, katalog 28 persona ID/EN, dan kontrol dinamika suara.</p>
+      </div>
+      <div class="topbar-actions">
+        <label for="deck-state-select" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Simulasi state panel kanan</label>
+        <select id="deck-state-select" class="demo-select" aria-label="Simulasi state panel kanan">
+          <option value="completed">Preview Deck: Selesai (MP3 + Timings)</option>
+          <option value="loading">Preview Deck: Sedang Proses</option>
+          <option value="empty">Preview Deck: Kosong</option>
+          <option value="error">Preview Deck: Error API Key</option>
+        </select>
+        <button type="button" id="theme-toggle-btn" class="theme-btn">Mode Terang</button>
+      </div>
+    </header>
+
+    <main class="tts-studio-grid">
+      <!-- PANEL KIRI -->
+      <section class="studio-panel" aria-labelledby="control-panel-heading">
+        <div class="panel-header">
+          <h2 id="control-panel-heading">Konfigurasi Sintesis Suara</h2>
+        </div>
+
+        <form id="tts-mockup-form">
+          <!-- 1. Sumber Naskah -->
+          <div class="section-card">
+            <h3 class="section-title">1. Sumber Naskah Voiceover</h3>
+            <div class="segmented-tabs" role="tablist" aria-label="Sumber naskah">
+              <button type="button" role="tab" class="tab-btn" id="tab-manual" aria-selected="true">Input Tulis Manual</button>
+              <button type="button" role="tab" class="tab-btn" id="tab-autopilot" aria-selected="false">Ambil dari Autopilot</button>
+            </div>
+
+            <div id="source-manual-wrap">
+              <label for="manual-script-input" class="field-label">Ketik Naskah (pisahkan klip dengan satu baris kosong):</label>
+              <textarea id="manual-script-input" class="field-textarea">Pernah merasa adonan kue bantat padahal resep sudah diikuti? Ternyata kuncinya ada di suhu bahan sebelum masuk oven.
+
+Sekarang lebih praktis dengan premix siap pakai yang takarannya sudah terukur dari awal.</textarea>
+              <p class="field-hint">Terdeteksi <strong id="detected-clip-count">2</strong> klip siap sintesis.</p>
+            </div>
+
+            <div id="source-autopilot-wrap" class="hidden">
+              <label for="autopilot-campaign-select" class="field-label">Pilih Kampanye RE Autopilot:</label>
+              <select id="autopilot-campaign-select" class="field-control">
+                <option value="camp_1">NutriBake — Tips Adonan Anti Bantat (2 klip)</option>
+                <option value="camp_2">Dapur Botani — Bumbu Marinasi Praktis (3 klip)</option>
+              </select>
+              <p class="field-hint">Tag micro-acting MiniMax seperti <code>&lt;#1.5#&gt;</code> otomatis dibersihkan saat dikirim ke ElevenLabs atau Gemini.</p>
+            </div>
+          </div>
+
+          <!-- 2. Mesin TTS & Persona -->
+          <div class="section-card">
+            <h3 class="section-title">2. Mesin TTS &amp; Karakter Suara</h3>
+
+            <label for="api-provider-select" class="field-label">Pilih Penyedia API:</label>
+            <select id="api-provider-select" class="field-control">
+              <option value="elevenlabs" selected>ElevenLabs TTS Engine (Ultra-Realistic MP3)</option>
+              <option value="minimax">MiniMax AI (Premium MP3)</option>
+              <option value="gemini">Gemini TTS Engine (WAV)</option>
+            </select>
+
+            <!-- Opsi Spesifik ElevenLabs -->
+            <div id="elevenlabs-config-box">
+              <div class="field-grid-2">
+                <div>
+                  <label for="el-language-select" class="field-label">Target Bahasa:</label>
+                  <select id="el-language-select" class="field-control">
+                    <option value="id-ID" selected>Bahasa Indonesia (id-ID)</option>
+                    <option value="en-US">English (en-US)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="el-model-select" class="field-label">Model ElevenLabs:</label>
+                  <select id="el-model-select" class="field-control">
+                    <option value="eleven_multilingual_v2">Multilingual v2 (Rekomendasi ID/EN)</option>
+                    <option value="eleven_turbo_v2_5">Turbo v2.5 (Ultra-Fast 300ms)</option>
+                    <option value="eleven_flash_v2_5">Flash v2.5 (Super Ringan)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top: 12px;">
+                <label for="el-custom-voice-input" class="field-label">Custom Voice ID (VoiceLab, Opsional):</label>
+                <input
+                  id="el-custom-voice-input"
+                  type="text"
+                  class="field-control"
+                  placeholder="Opsional: isi ID kloningan suara (VoiceLab) untuk mengganti kartu terpilih"
+                />
+                <p class="field-hint">Jika kosong, sistem memakai kartu persona suara yang aktif di bawah.</p>
+              </div>
+            </div>
+
+            <!-- Opsi Spesifik MiniMax -->
+            <div id="minimax-config-box" class="hidden">
+              <div class="field-grid-2">
+                <div>
+                  <label for="mm-language-select" class="field-label">Target Bahasa (MiniMax):</label>
+                  <select id="mm-language-select" class="field-control">
+                    <option value="id-ID" selected>Bahasa Indonesia (id-ID)</option>
+                    <option value="en-US">English (en-US)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="mm-model-select" class="field-label">Kualitas Model (MiniMax):</label>
+                  <select id="mm-model-select" class="field-control">
+                    <option value="speech-2.8-turbo">Turbo (speech-2.8-turbo)</option>
+                    <option value="speech-2.8-hd">HD (speech-2.8-hd) — Micro-Acting</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Grid Persona -->
+            <div class="persona-header-row">
+              <span class="field-label" style="margin:0;">Pilih Persona Suara (<span id="persona-count-label">14</span> tersedia):</span>
+              <div class="persona-filter-group" id="gender-filter-group">
+                <button type="button" class="filter-chip" data-gender="all" aria-pressed="true">Semua</button>
+                <button type="button" class="filter-chip" data-gender="Male" aria-pressed="false">Pria</button>
+                <button type="button" class="filter-chip" data-gender="Female" aria-pressed="false">Wanita</button>
+              </div>
+            </div>
+            <div class="voice-persona-grid" id="persona-grid" role="group" aria-label="Daftar persona suara"></div>
+          </div>
+
+          <!-- 3. Penyelarasan Dinamika Suara -->
+          <div class="section-card">
+            <h3 class="section-title">3. Penyelarasan Dinamika Suara</h3>
+
+            <div class="range-control">
+              <div class="range-label-row">
+                <label for="speed-range">Kecepatan Pembacaan (Speed)</label>
+                <span class="range-value" id="speed-value-label">1.00x</span>
+              </div>
+              <input id="speed-range" class="range-input" type="range" min="0.7" max="1.2" step="0.05" value="1.0" />
+              <p class="field-hint" id="speed-hint">Rentang resmi ElevenLabs API: 0.70x hingga 1.20x.</p>
+            </div>
+
+            <!-- Volume: disembunyikan untuk ElevenLabs sesuai keputusan -->
+            <div class="range-control hidden" id="volume-control-wrap">
+              <div class="range-label-row">
+                <label for="volume-range">Volume</label>
+                <span class="range-value" id="volume-value-label">1.0x</span>
+              </div>
+              <input id="volume-range" class="range-input" type="range" min="0.5" max="1.5" step="0.1" value="1.0" />
+            </div>
+
+            <!-- Stability & Similarity Boost: khusus ElevenLabs -->
+            <div id="elevenlabs-physics-wrap">
+              <div class="range-control">
+                <div class="range-label-row">
+                  <label for="stability-range">Voice Stability</label>
+                  <span class="range-value" id="stability-value-label">0.50</span>
+                </div>
+                <input id="stability-range" class="range-input" type="range" min="0.0" max="1.0" step="0.05" value="0.50" />
+                <p class="field-hint">Nilai rendah lebih ekspresif; nilai tinggi lebih konsisten antar kalimat.</p>
+              </div>
+
+              <div class="range-control">
+                <div class="range-label-row">
+                  <label for="similarity-range">Similarity Boost</label>
+                  <span class="range-value" id="similarity-value-label">0.75</span>
+                </div>
+                <input id="similarity-range" class="range-input" type="range" min="0.0" max="1.0" step="0.05" value="0.75" />
+              </div>
+            </div>
+
+            <!-- Gemini 8s Control -->
+            <label class="checkbox-row hidden" id="gemini-8s-wrap">
+              <input type="checkbox" id="gemini-8s-checkbox" checked />
+              <span>
+                <strong>Native 8s Duration Control</strong><br />
+                <span class="field-hint" style="display:inline;">Mengatur pacing agar pas berdurasi 8.0 detik secara alami.</span>
+              </span>
+            </label>
+          </div>
+
+          <button type="submit" class="submit-btn" id="submit-tts-btn">Mulai Sintesis Batch Suara</button>
+        </form>
+      </section>
+
+      <!-- PANEL KANAN -->
+      <section class="studio-panel" aria-labelledby="deck-panel-heading">
+        <div class="panel-header">
+          <h2 id="deck-panel-heading">Audio Deck Controller</h2>
+        </div>
+
+        <div class="batch-summary">
+          <span>Batch ID: <strong id="summary-batch-id">ttsb_1796734200123</strong></span>
+          <span>Penyedia: <strong id="summary-provider">elevenlabs (.mp3)</strong></span>
+          <span>Persona: <strong id="summary-persona">Zan (zmqLb9Ysr8fUvDD7hXK8)</strong></span>
+          <span>Klip: <strong id="summary-clip-count">2 / 2 selesai</strong></span>
+        </div>
+
+        <div id="deck-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const ELEVENLABS_ID_VOICES = [
+      { id: 'zmqLb9Ysr8fUvDD7hXK8', name: 'Zan', gender: 'Male', category: 'Conversational', desc: 'Hangat, natural, conversational' },
+      { id: 'TMvmhlKUioQA4U7LOoko', name: 'Andi', gender: 'Male', category: 'Friendly', desc: 'Jelas, ramah, tenang & engaging' },
+      { id: 'q8qwd1jY2jS3AWOBeq25', name: 'Pratama', gender: 'Male', category: 'Confident', desc: 'Percaya diri, energik & tegas' },
+      { id: 'X8n8hOy3e8VLQnHTUcc5', name: 'Bram', gender: 'Male', category: 'Storyteller', desc: 'Hangat, narasi buku & storytelling' },
+      { id: 'plgKUYgnlZ1DCNh54DwJ', name: 'Dakocan', gender: 'Male', category: 'Expressive', desc: 'Ekspresif, ceria, podcast & TikTok' },
+      { id: 'd888tBvGmQT2u05J1xTv', name: 'Ahmad', gender: 'Male', category: 'Professional', desc: 'Profesional, jelas & terstruktur' },
+      { id: 'ACRfKVNOAnzVitkYerdl', name: 'Mizan', gender: 'Male', category: 'Deep Bass', desc: 'Deep bass, tenang & sinematik' },
+      { id: 'I7sakys8pBZ1Z5f0UhT9', name: 'Putri Maharani', gender: 'Female', category: 'Storytelling', desc: 'Ekspresif, kisah inspiratif & budaya' },
+      { id: 'U3dExJoUNcmTY5H6GMuG', name: 'Maya', gender: 'Female', category: 'Marketing', desc: 'Cerah, ramah, marketing & iklan' },
+      { id: 'zd0hd2egR1Q6EzSLTzCp', name: 'Naya', gender: 'Female', category: 'Soothing', desc: 'Lembut, empati tinggi & self-care' },
+      { id: 'o5s6XRBkPSTD4syv6mZg', name: 'Arunika', gender: 'Female', category: 'News Anchor', desc: 'Penyiar TV nasional, tajam & kredibel' },
+      { id: 'RbNgJzKAV7jpYJNtCBpj', name: 'Citra', gender: 'Female', category: 'Gentle', desc: 'Lembut, ramah, resep dapur & kuliner' },
+      { id: 'LcvlyuBGMjj1h4uAtQjo', name: 'Ratih', gender: 'Female', category: 'Natural', desc: 'Santai, natural, unboxing & review' },
+      { id: 'vkW2LzXraZVeZ5G7Yv7c', name: 'Dila', gender: 'Female', category: 'Presenter', desc: 'Gaya presenter, energik & jaga atensi' }
+    ];
+
+    const ELEVENLABS_EN_VOICES = [
+      { id: 'UgBBYS2sOqTuMpoF3BR0', name: 'Mark', gender: 'Male', category: 'Conversational', desc: 'Conversational young adult American male' },
+      { id: 'NOpBlnGInO9m6vDvFkFC', name: 'Grandpa Spuds', gender: 'Male', category: 'Mature Wisdom', desc: 'Wise, warm older male storyteller' },
+      { id: 'IRHApOXLvnW57QJPQH2P', name: 'Adam (Brooding)', gender: 'Male', category: 'Dark Dramatic', desc: 'Dark, intense dramatic trailer narrator' },
+      { id: 'EkK5I93UQWFDigLMpZcX', name: 'JM', gender: 'Male', category: 'Deep Bass', desc: 'Husky deep bass, audiobooks & docs' },
+      { id: 'wBXNqKUATyqu0RtYt25i', name: 'Adam (Classic)', gender: 'Male', category: 'Broadcast', desc: 'Commanding, rich broadcast tone' },
+      { id: 'yl2ZDV1MzN4HbQJbMihG', name: 'Alex', gender: 'Male', category: 'Upbeat Creator', desc: 'Upbeat YouTube & TikTok shorts creator' },
+      { id: 'ZthjuvLPty3kTMaNKVKb', name: 'Jackson', gender: 'Male', category: 'Credible', desc: 'Confident, reliable narration' },
+      { id: 'r1KmysJdVYZjJCm4mL3b', name: 'Jessica', gender: 'Female', category: 'Conversational', desc: 'Classic conversational American female' },
+      { id: 'tnSpp4vdxKPjI9w0GnoV', name: 'Hope', gender: 'Female', category: 'Upbeat Bright', desc: 'Upbeat, cheerful, bright social media' },
+      { id: '56AoDkrOh6qfVPDXZ7Pt', name: 'Cassidy', gender: 'Female', category: 'Crisp Direct', desc: 'Crisp, direct, clear business tips' },
+      { id: 'kPzsL2i3teMYv0FxEYQ6', name: 'Brittney', gender: 'Female', category: 'Vibrant Youth', desc: 'Young, vibrant, fashion & youth culture' },
+      { id: 'Z3R5wn05IrDiVCyEkUrK', name: 'Arabella', gender: 'Female', category: 'Emotive Narrator', desc: 'Emotive, storytelling, warm narration' },
+      { id: 'lxYfHSkYm1EzQzGhdbfc', name: 'Jessica Anne Bogart', gender: 'Female', category: 'VO Pro', desc: 'VO Pro, confident commercial & luxury' },
+      { id: 'DODLEQrClDo8wCz460ld', name: 'Lauren B', gender: 'Female', category: 'Comforting', desc: 'Comforting, friendly, healthcare & guides' }
+    ];
+
+    const MINIMAX_ID_VOICES = [
+      { id: 'Indonesian_casual_reporter_vv2', name: 'Casual Reporter', gender: 'Male', category: 'Vv2', desc: 'Laki-laki (Casual Reporter - Vv2)' },
+      { id: 'Indonesian_compelling_storyteller_vv2', name: 'Compelling Storyteller', gender: 'Male', category: 'Vv2', desc: 'Laki-laki (Compelling Storyteller - Vv2)' },
+      { id: 'Indonesian_expressive_podcaster_vv2', name: 'Expressive Podcaster', gender: 'Male', category: 'Vv2', desc: 'Laki-laki (Expressive Podcaster - Vv2)' },
+      { id: 'Indonesian_energetic_streamer_vv2', name: 'Energetic Streamer', gender: 'Male', category: 'Vv2', desc: 'Laki-laki (Energetic Streamer - Vv2)' },
+      { id: 'Indonesian_intellectual_commentator_vv2', name: 'Intellectual Commentator', gender: 'Male', category: 'Vv2', desc: 'Laki-laki (Intellectual Commentator - Vv2)' },
+      { id: 'Indonesian_professional_anchor_vv2', name: 'Professional Anchor', gender: 'Female', category: 'Vv2', desc: 'Perempuan (Professional Anchor - Vv2)' },
+      { id: 'Indonesian_crisp_reporter_vv2', name: 'Crisp Reporter', gender: 'Female', category: 'Vv2', desc: 'Perempuan (Crisp Reporter - Vv2)' }
+    ];
+
+    const GEMINI_VOICES = [
+      { id: 'Kore', name: 'Kore', gender: 'Female', category: 'Gemini', desc: 'Perempuan (Tenang & Lembut)' },
+      { id: 'Orus', name: 'Orus', gender: 'Male', category: 'Gemini', desc: 'Laki-laki (Tegas & Jelas)' },
+      { id: 'Despina', name: 'Despina', gender: 'Female', category: 'Gemini', desc: 'Perempuan (Ceria & Ramah)' },
+      { id: 'Aoede', name: 'Aoede', gender: 'Female', category: 'Gemini', desc: 'Perempuan (Ekspresif & Hangat)' },
+      { id: 'Charon', name: 'Charon', gender: 'Male', category: 'Gemini', desc: 'Laki-laki (Dalam & Berwibawa)' },
+      { id: 'Zephyr', name: 'Zephyr', gender: 'Male', category: 'Gemini', desc: 'Laki-laki (Cepat & Berenergi)' }
+    ];
+
+    const state = {
+      provider: 'elevenlabs',
+      elLang: 'id-ID',
+      mmLang: 'id-ID',
+      genderFilter: 'all',
+      selectedVoiceId: 'zmqLb9Ysr8fUvDD7hXK8',
+      customVoiceId: '',
+      deckState: 'completed'
+    };
+
+    const els = {
+      themeBtn: document.getElementById('theme-toggle-btn'),
+      providerSelect: document.getElementById('api-provider-select'),
+      elBox: document.getElementById('elevenlabs-config-box'),
+      mmBox: document.getElementById('minimax-config-box'),
+      elLang: document.getElementById('el-language-select'),
+      mmLang: document.getElementById('mm-language-select'),
+      customVoice: document.getElementById('el-custom-voice-input'),
+      personaGrid: document.getElementById('persona-grid'),
+      personaCount: document.getElementById('persona-count-label'),
+      genderButtons: Array.from(document.querySelectorAll('#gender-filter-group .filter-chip')),
+      speedRange: document.getElementById('speed-range'),
+      speedVal: document.getElementById('speed-value-label'),
+      speedHint: document.getElementById('speed-hint'),
+      volumeWrap: document.getElementById('volume-control-wrap'),
+      volumeRange: document.getElementById('volume-range'),
+      volumeVal: document.getElementById('volume-value-label'),
+      elPhysicsWrap: document.getElementById('elevenlabs-physics-wrap'),
+      stabilityRange: document.getElementById('stability-range'),
+      stabilityVal: document.getElementById('stability-value-label'),
+      similarityRange: document.getElementById('similarity-range'),
+      similarityVal: document.getElementById('similarity-value-label'),
+      gemini8sWrap: document.getElementById('gemini-8s-wrap'),
+      manualInput: document.getElementById('manual-script-input'),
+      clipCount: document.getElementById('detected-clip-count'),
+      tabManual: document.getElementById('tab-manual'),
+      tabAutopilot: document.getElementById('tab-autopilot'),
+      manualWrap: document.getElementById('source-manual-wrap'),
+      autopilotWrap: document.getElementById('source-autopilot-wrap'),
+      deckStateSelect: document.getElementById('deck-state-select'),
+      deckBody: document.getElementById('deck-body'),
+      summaryProvider: document.getElementById('summary-provider'),
+      summaryPersona: document.getElementById('summary-persona'),
+      summaryClipCount: document.getElementById('summary-clip-count')
+    };
+
+    function getVoicesForCurrentState() {
+      if (state.provider === 'elevenlabs') {
+        return state.elLang === 'en-US' ? ELEVENLABS_EN_VOICES : ELEVENLABS_ID_VOICES;
+      }
+      if (state.provider === 'minimax') {
+        return MINIMAX_ID_VOICES;
+      }
+      return GEMINI_VOICES;
+    }
+
+    function renderPersonas() {
+      const all = getVoicesForCurrentState();
+      const filtered = state.genderFilter === 'all'
+        ? all
+        : all.filter(v => v.gender === state.genderFilter);
+
+      els.personaCount.textContent = String(filtered.length);
+      els.personaGrid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'state-box';
+        empty.textContent = 'Tidak ada persona suara untuk filter ini.';
+        els.personaGrid.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(voice => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'persona-card';
+        const isSelected = !state.customVoiceId && state.selectedVoiceId === voice.id;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        btn.innerHTML = `
+          <div class="persona-card-top">
+            <span class="persona-name">${voice.name}</span>
+            <span class="persona-tag">${voice.gender === 'Male' ? 'Pria' : 'Wanita'} · ${voice.category}</span>
+          </div>
+          <span class="persona-desc">${voice.desc}</span>
+          <span class="persona-id">${voice.id}</span>
+        `;
+        btn.addEventListener('click', () => {
+          state.selectedVoiceId = voice.id;
+          state.customVoiceId = '';
+          els.customVoice.value = '';
+          renderPersonas();
+          renderSummaryAndDeck();
+        });
+        els.personaGrid.appendChild(btn);
+      });
+    }
+
+    function syncProviderControls() {
+      const p = state.provider;
+      els.elBox.classList.toggle('hidden', p !== 'elevenlabs');
+      els.mmBox.classList.toggle('hidden', p !== 'minimax');
+      els.elPhysicsWrap.classList.toggle('hidden', p !== 'elevenlabs');
+      els.volumeWrap.classList.toggle('hidden', p === 'elevenlabs');
+      els.gemini8sWrap.classList.toggle('hidden', p !== 'gemini');
+
+      if (p === 'elevenlabs') {
+        els.speedRange.min = '0.7';
+        els.speedRange.max = '1.2';
+        els.speedRange.step = '0.05';
+        const clamped = Math.min(1.2, Math.max(0.7, parseFloat(els.speedRange.value)));
+        els.speedRange.value = clamped.toFixed(2);
+        els.speedVal.textContent = clamped.toFixed(2) + 'x';
+        els.speedHint.textContent = 'Rentang resmi ElevenLabs API: 0.70x hingga 1.20x.';
+      } else {
+        els.speedRange.min = '0.5';
+        els.speedRange.max = '2.0';
+        els.speedRange.step = '0.1';
+        els.speedVal.textContent = parseFloat(els.speedRange.value).toFixed(1) + 'x';
+        els.speedHint.textContent = 'Rentang kecepatan standar MiniMax / Gemini: 0.5x hingga 2.0x.';
+      }
+    }
+
+    function createDemoWavDataUri() {
+      if (window.__demoWavUri) return window.__demoWavUri;
+      const sampleRate = 8000;
+      const durationSec = 0.6;
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+      for (let i = 0; i < numSamples; i++) {
+        const env = Math.sin((Math.PI * i) / numSamples);
+        const sample = Math.sin(2 * Math.PI * 440 * (i / sampleRate)) * 0.12 * env;
+        view.setInt16(44 + i * 2, Math.floor(sample * 32767), true);
+      }
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      window.__demoWavUri = 'data:audio/wav;base64,' + btoa(bin);
+      return window.__demoWavUri;
+    }
+
+    function getClipTexts() {
+      if (els.tabAutopilot.getAttribute('aria-selected') === 'true') {
+        const val = document.getElementById('autopilot-campaign-select').value;
+        if (val === 'camp_2') {
+          return [
+            'Rahasia ayam panggang juicy tanpa ribet mengulek bumbu dari nol.',
+            'Cukup tabur dan diamkan lima belas menit sebelum masuk air fryer.',
+            'Cek keranjang sekarang sebelum stok promo habis.'
+          ];
+        }
+        return [
+          'Pernah merasa adonan kue bantat padahal resep sudah diikuti?',
+          'Sekarang lebih praktis dengan premix siap pakai yang takarannya sudah terukur.'
+        ];
+      }
+      return els.manualInput.value.split('\n\n').map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderSummaryAndDeck() {
+      const ext = state.provider === 'gemini' ? 'wav' : 'mp3';
+      const activeVoice = state.customVoiceId
+        ? 'Custom VoiceLab (' + state.customVoiceId + ')'
+        : (() => {
+            const found = getVoicesForCurrentState().find(v => v.id === state.selectedVoiceId);
+            return found ? `${found.name} (${found.id})` : state.selectedVoiceId;
+          })();
+
+      els.summaryProvider.textContent = `${state.provider} (.${ext})`;
+      els.summaryPersona.textContent = activeVoice;
+
+      const texts = getClipTexts();
+      els.clipCount.textContent = String(texts.length);
+
+      if (state.deckState === 'empty') {
+        els.summaryClipCount.textContent = '0 klip';
+        els.deckBody.innerHTML = `
+          <div class="state-box">
+            <p style="margin:0 0 6px;font-weight:700;color:var(--text-primary);">Belum ada batch suara</p>
+            <p style="margin:0;">Isi naskah di panel kiri lalu tekan "Mulai Sintesis Batch Suara".</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.deckState === 'error') {
+        els.summaryClipCount.textContent = 'Gagal';
+        els.deckBody.innerHTML = `
+          <div class="state-box error" role="alert">
+            <p style="margin:0 0 6px;font-weight:700;">API Key ElevenLabs belum dikonfigurasi untuk tenant aktif</p>
+            <p style="margin:0;">Buka menu Settings → ElevenLabs TTS AI Configuration untuk mengisi dan menguji API key tenant Anda.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.deckState === 'loading') {
+        els.summaryClipCount.textContent = `0 / ${texts.length} diproses`;
+        els.deckBody.innerHTML = `
+          <div class="track-list">
+            ${texts.map((t, i) => `
+              <article class="track-item processing">
+                <div class="track-top">
+                  <span class="track-num">Klip ${i + 1}</span>
+                  <span class="status-badge processing">Memproses...</span>
+                </div>
+                <p class="track-text">"${t}"</p>
+                <span class="track-meta">Menyimpan ke /uploads/tts-studio/tts_studio_ttsb_..._clip_${i}.${ext}</span>
+              </article>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      els.summaryClipCount.textContent = `${texts.length} / ${texts.length} selesai`;
+      els.deckBody.innerHTML = `
+        <div class="track-list">
+          ${texts.map((t, i) => `
+            <article class="track-item completed">
+              <div class="track-top">
+                <span class="track-num">Klip ${i + 1}</span>
+                <span class="status-badge completed">Selesai (.${ext})</span>
+              </div>
+              <p class="track-text">"${t}"</p>
+              <span class="track-meta">
+                Path: /uploads/tts-studio/tts_studio_ttsb_1796734200123_clip_${i}.${ext}
+                ${state.provider === 'elevenlabs' ? ' · Word Timings: tersimpan' : ''}
+              </span>
+              <div class="track-player">
+                <audio controls preload="metadata" src="${createDemoWavDataUri()}"></audio>
+              </div>
+              <div class="track-actions">
+                <button type="button" class="action-btn regen-btn" data-clip="${i}">Render Ulang</button>
+                <a class="action-btn download" href="${createDemoWavDataUri()}" download="tts_clip_${i + 1}.${ext}">Unduh .${ext.toUpperCase()}</a>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      `;
+
+      els.deckBody.querySelectorAll('.regen-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = btn.closest('.track-item');
+          const badge = item.querySelector('.status-badge');
+          item.classList.remove('completed');
+          item.classList.add('processing');
+          badge.className = 'status-badge processing';
+          badge.textContent = 'Merender ulang...';
+          setTimeout(() => {
+            item.classList.remove('processing');
+            item.classList.add('completed');
+            badge.className = 'status-badge completed';
+            badge.textContent = `Selesai (.${ext})`;
+          }, 700);
+        });
+      });
+    }
+
+    // Events
+    els.themeBtn.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      els.themeBtn.textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    els.providerSelect.addEventListener('change', e => {
+      state.provider = e.target.value;
+      const voices = getVoicesForCurrentState();
+      state.selectedVoiceId = voices[0].id;
+      syncProviderControls();
+      renderPersonas();
+      renderSummaryAndDeck();
+    });
+
+    els.elLang.addEventListener('change', e => {
+      state.elLang = e.target.value;
+      const voices = getVoicesForCurrentState();
+      state.selectedVoiceId = voices[0].id;
+      renderPersonas();
+      renderSummaryAndDeck();
+    });
+
+    els.customVoice.addEventListener('input', e => {
+      state.customVoiceId = e.target.value.trim();
+      renderPersonas();
+      renderSummaryAndDeck();
+    });
+
+    els.genderButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.genderFilter = btn.dataset.gender;
+        els.genderButtons.forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        renderPersonas();
+      });
+    });
+
+    els.speedRange.addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      els.speedVal.textContent = state.provider === 'elevenlabs' ? val.toFixed(2) + 'x' : val.toFixed(1) + 'x';
+    });
+
+    els.volumeRange.addEventListener('input', e => {
+      els.volumeVal.textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+    });
+
+    els.stabilityRange.addEventListener('input', e => {
+      els.stabilityVal.textContent = parseFloat(e.target.value).toFixed(2);
+    });
+
+    els.similarityRange.addEventListener('input', e => {
+      els.similarityVal.textContent = parseFloat(e.target.value).toFixed(2);
+    });
+
+    els.manualInput.addEventListener('input', renderSummaryAndDeck);
+
+    els.tabManual.addEventListener('click', () => {
+      els.tabManual.setAttribute('aria-selected', 'true');
+      els.tabAutopilot.setAttribute('aria-selected', 'false');
+      els.manualWrap.classList.remove('hidden');
+      els.autopilotWrap.classList.add('hidden');
+      renderSummaryAndDeck();
+    });
+
+    els.tabAutopilot.addEventListener('click', () => {
+      els.tabManual.setAttribute('aria-selected', 'false');
+      els.tabAutopilot.setAttribute('aria-selected', 'true');
+      els.manualWrap.classList.add('hidden');
+      els.autopilotWrap.classList.remove('hidden');
+      renderSummaryAndDeck();
+    });
+
+    document.getElementById('autopilot-campaign-select').addEventListener('change', renderSummaryAndDeck);
+
+    els.deckStateSelect.addEventListener('change', e => {
+      state.deckState = e.target.value;
+      renderSummaryAndDeck();
+    });
+
+    document.getElementById('tts-mockup-form').addEventListener('submit', e => {
+      e.preventDefault();
+      state.deckState = 'loading';
+      els.deckStateSelect.value = 'loading';
+      renderSummaryAndDeck();
+      setTimeout(() => {
+        state.deckState = 'completed';
+        els.deckStateSelect.value = 'completed';
+        renderSummaryAndDeck();
+      }, 800);
+    });
+
+    syncProviderControls();
+    renderPersonas();
+    renderSummaryAndDeck();
+  </script>
+</body>
+</html>
