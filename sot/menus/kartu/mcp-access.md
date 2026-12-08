@@ -1,10 +1,10 @@
 # Kartu Menu: Akses MCP & Operator Multi-PC
 
-Terakhir dicek: 25 November 2026 · Versi aplikasi: v2.63.0
+Terakhir dicek: 8 Desember 2026 · Versi aplikasi: v2.79.0+ (branch `fitur/tts-studio-elevenlabs-mcp`)
 Alamat: `/settings/mcp-access` · Kelompok: SYSTEM · Kunci izin menu: `superadmin_only`
 
 ## Fungsi
-Pusat pengelolaan token akses Remote MCP per-PC/per-operator (`operator_credentials`). Superadmin dapat menerbitkan token terpisah untuk PC klien, membatasi tenant yang diizinkan (`allowed_tenant_ids_json`), mengatur scope hak akses serta pembatasan tool opsional (`allowed_tools_json`), memutar token, atau mencabut akses secara real-time tanpa mengedit konfigurasi PC klien.
+Pusat pengelolaan token akses Remote MCP per-PC/per-operator (`operator_credentials`). Superadmin dapat menerbitkan token terpisah untuk PC klien, membatasi tenant yang diizinkan (`allowed_tenant_ids_json`), mengatur scope hak akses serta pembatasan tool opsional (`allowed_tools_json`, termasuk tool TTS Studio `cf_tts_*`), memutar token, atau mencabut akses secara real-time tanpa mengedit konfigurasi PC klien.
 
 ## Alur pakai
 1. Buka **Akses MCP & Operator** (khusus sesi web `superadmin`).

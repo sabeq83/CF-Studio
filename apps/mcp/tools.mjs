@@ -590,12 +590,23 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
   const toAbsolutePreviewUrl = (publicPath) => {
     if (!publicPath || typeof publicPath !== 'string') return null;
     if (/^https?:\/\//i.test(publicPath)) return publicPath;
-    const origin = rawRequest?.baseUrl || process.env.CF_STUDIO_OPERATOR_BASE_URL || process.env.MAKNA_OPERATOR_BASE_URL || 'http://127.0.0.1:5010';
+    const origin = process.env.CF_STUDIO_PUBLIC_BASE_URL || rawRequest?.baseUrl || process.env.CF_STUDIO_OPERATOR_BASE_URL || process.env.MAKNA_OPERATOR_BASE_URL || 'http://127.0.0.1:5010';
     try {
       return new URL(publicPath, origin).toString();
     } catch {
       return publicPath;
     }
+  };
+
+  const decorateTtsClip = (clip, batchId) => {
+    if (!clip || typeof clip !== 'object') return clip;
+    return {
+      ...clip,
+      audio_url: toAbsolutePreviewUrl(clip.audio_path),
+      download_api_path: batchId && clip.clip_index !== undefined
+        ? `/api/v2/tts-studio/batches/${encodeURIComponent(batchId)}/clips/${Number(clip.clip_index)}/audio`
+        : null
+    };
   };
 
   const compactReferenceAsset = (asset) => {
@@ -3208,6 +3219,154 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
           accountId: account_id
         }
       });
+    }
+  );
+
+  // ── TTS Studio Tools (ElevenLabs, MiniMax, Gemini) ──
+  register(
+    'cf_tts_list_voices',
+    'List available TTS providers (elevenlabs, minimax, gemini), models, voice personas (ID/EN), parameter ranges, and API key readiness for the active tenant. Requires scope: content:read.',
+    {
+      provider: z.enum(['minimax', 'elevenlabs', 'gemini']).optional().describe('Optional provider filter'),
+      language: z.enum(['id-ID', 'en-US']).optional().describe('Optional language filter')
+    },
+    true,
+    async ({ provider, language }) => {
+      const qs = new URLSearchParams();
+      if (provider) qs.set('provider', provider);
+      if (language) qs.set('language', language);
+      const queryStr = qs.toString();
+      return request(`/api/v2/tts-studio/voices${queryStr ? `?${queryStr}` : ''}`);
+    }
+  );
+
+  register(
+    'cf_tts_generate',
+    'Synthesize one or more voiceover clips via TTS Studio (supports elevenlabs, minimax, gemini) and persist as a reusable batch with audio_url and optional word timings. Requires scope: content:create.',
+    {
+      clips: z.array(z.string().trim().min(1)).min(1).max(30).describe('Ordered array of narration text clips (1-30 clips)'),
+      provider: z.enum(['elevenlabs', 'minimax', 'gemini']).default('elevenlabs').describe('TTS engine provider'),
+      language: z.enum(['id-ID', 'en-US']).default('id-ID').describe('Target language for voice catalog resolution'),
+      voice_persona: z.string().trim().min(1).optional().describe('Voice ID, persona name (e.g. Zan, Maya, Mark), or custom ElevenLabs VoiceLab ID'),
+      model: z.string().trim().min(1).optional().describe('Provider model ID (e.g. eleven_multilingual_v2, eleven_turbo_v2_5, speech-2.8-turbo, speech-2.8-hd)'),
+      speed: z.number().min(0.5).max(2.0).optional().describe('Speech speed (clamped to 0.7-1.2 for ElevenLabs, 0.5-2.0 for MiniMax/Gemini)'),
+      volume: z.number().min(0.5).max(1.5).optional().describe('Speech volume for MiniMax/Gemini (ignored by ElevenLabs)'),
+      stability: z.number().min(0.0).max(1.0).optional().describe('ElevenLabs voice stability (0.0-1.0, default 0.50)'),
+      similarity_boost: z.number().min(0.0).max(1.0).optional().describe('ElevenLabs similarity boost (0.0-1.0, default 0.75)'),
+      gemini_8s: z.boolean().optional().describe('Enable cognitive 8-second pacing control when using Gemini'),
+      source_type: z.string().trim().min(1).optional().describe('Optional batch source label (default mcp_agent)'),
+      source_ref_id: z.string().trim().min(1).optional().describe('Optional reference ID'),
+      include_word_timings: z.boolean().default(false).describe('Include word-level timing spans when available (e.g. ElevenLabs)'),
+      include_audio_base64: z.boolean().default(false).describe('Include base64 audio payload inline (supported for single-clip batches <= 5 MB)'),
+      expected_tenant_id: z.string().trim().min(1).optional().describe('Optional tenant guard checked before calling API')
+    },
+    false,
+    async ({ expected_tenant_id, ...body }) => {
+      const mismatch = await checkExpectedTenant(expected_tenant_id);
+      if (mismatch) return mismatch;
+      const res = await request('/api/v2/tts-studio/batches', {
+        method: 'POST',
+        timeoutMs: 120000,
+        body
+      });
+      if (!res || res.success === false) return res;
+      const batchId = res.batch_id || res.batch?.id;
+      return {
+        ...res,
+        clips: Array.isArray(res.clips) ? res.clips.map(c => decorateTtsClip(c, batchId)) : []
+      };
+    }
+  );
+
+  register(
+    'cf_tts_list_batches',
+    'List persisted TTS Studio batches for the active tenant (reusable in Video Studio). Requires scope: content:read.',
+    {
+      provider: z.enum(['elevenlabs', 'minimax', 'gemini']).optional().describe('Optional provider filter'),
+      limit: z.number().int().min(1).max(50).default(20).describe('Maximum batches to return'),
+      include_clips: z.boolean().default(false).describe('When true, includes completed clips per batch')
+    },
+    true,
+    async ({ provider, limit, include_clips }) => {
+      const qs = new URLSearchParams();
+      if (provider) qs.set('provider', provider);
+      if (limit) qs.set('limit', String(limit));
+      if (include_clips) qs.set('include_clips', 'true');
+      const queryStr = qs.toString();
+      const res = await request(`/api/v2/tts-studio/batches${queryStr ? `?${queryStr}` : ''}`);
+      if (!res || res.success === false) return res;
+      if (include_clips && Array.isArray(res.batches)) {
+        return {
+          ...res,
+          batches: res.batches.map(b => ({
+            ...b,
+            clips: Array.isArray(b.clips) ? b.clips.map(c => decorateTtsClip(c, b.id)) : []
+          }))
+        };
+      }
+      return res;
+    }
+  );
+
+  register(
+    'cf_tts_get_batch',
+    'Get details and clip download URLs (with optional word timings or single-clip base64 audio) for a TTS Studio batch. Requires scope: content:read.',
+    {
+      batch_id: z.string().trim().min(1).describe('TTS Studio batch ID (ttsb_...)'),
+      include_word_timings: z.boolean().default(false).describe('Include word-level timing spans when available'),
+      clip_index: z.number().int().min(0).optional().describe('Optional specific clip index filter (required when include_audio_base64=true)'),
+      include_audio_base64: z.boolean().default(false).describe('Return audio_base64 for the selected clip_index (max 5 MB)')
+    },
+    true,
+    async ({ batch_id, include_word_timings, clip_index, include_audio_base64 }) => {
+      const qs = new URLSearchParams();
+      if (include_word_timings) qs.set('include_word_timings', 'true');
+      if (clip_index !== undefined) qs.set('clip_index', String(clip_index));
+      if (include_audio_base64) qs.set('include_audio_base64', 'true');
+      const queryStr = qs.toString();
+      const res = await request(`/api/v2/tts-studio/batches/${encodeURIComponent(batch_id)}${queryStr ? `?${queryStr}` : ''}`);
+      if (!res || res.success === false) return res;
+      return {
+        ...res,
+        clips: Array.isArray(res.clips) ? res.clips.map(c => decorateTtsClip(c, batch_id)) : []
+      };
+    }
+  );
+
+  register(
+    'cf_tts_regenerate_clip',
+    'Re-synthesize a single clip inside an existing TTS Studio batch (optionally updating text, voice_persona, model, or audio parameters). Requires scope: content:create.',
+    {
+      batch_id: z.string().trim().min(1).describe('Existing TTS Studio batch ID (ttsb_...)'),
+      clip_index: z.number().int().min(0).describe('Zero-based clip index to regenerate'),
+      text: z.string().trim().min(1).optional().describe('Optional replacement narration text for this clip'),
+      provider: z.enum(['elevenlabs', 'minimax', 'gemini']).optional().describe('Optional provider override'),
+      language: z.enum(['id-ID', 'en-US']).optional().describe('Optional target language override'),
+      voice_persona: z.string().trim().min(1).optional().describe('Optional voice persona / ID override'),
+      model: z.string().trim().min(1).optional().describe('Optional model ID override'),
+      speed: z.number().min(0.5).max(2.0).optional(),
+      volume: z.number().min(0.5).max(1.5).optional(),
+      stability: z.number().min(0.0).max(1.0).optional(),
+      similarity_boost: z.number().min(0.0).max(1.0).optional(),
+      gemini_8s: z.boolean().optional(),
+      include_word_timings: z.boolean().default(false),
+      include_audio_base64: z.boolean().default(false),
+      expected_tenant_id: z.string().trim().min(1).optional().describe('Optional tenant guard checked before calling API')
+    },
+    false,
+    async ({ batch_id, expected_tenant_id, ...body }) => {
+      const mismatch = await checkExpectedTenant(expected_tenant_id);
+      if (mismatch) return mismatch;
+      const res = await request(`/api/v2/tts-studio/batches/${encodeURIComponent(batch_id)}/regenerate`, {
+        method: 'POST',
+        timeoutMs: 120000,
+        body
+      });
+      if (!res || res.success === false) return res;
+      return {
+        ...res,
+        clip: decorateTtsClip(res.clip, batch_id)
+      };
     }
   );
 
