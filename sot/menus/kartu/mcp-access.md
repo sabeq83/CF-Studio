@@ -1,6 +1,6 @@
 # Kartu Menu: Akses MCP & Operator Multi-PC
 
-Terakhir dicek: 8 Desember 2026 · Versi aplikasi: v2.79.0+ (branch `fitur/tts-studio-elevenlabs-mcp`)
+Terakhir dicek: 8 Desember 2026 · Versi aplikasi: v2.80.0
 Alamat: `/settings/mcp-access` · Kelompok: SYSTEM · Kunci izin menu: `superadmin_only`
 
 ## Fungsi

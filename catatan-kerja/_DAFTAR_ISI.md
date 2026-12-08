@@ -214,6 +214,7 @@ Terakhir diperbarui: 8 Desember 2026
 
 | File | Ringkasan |
 |---|---|
+| [tts_studio_elevenlabs_mcp_arsip_20261208.md](rencana/tts_studio_elevenlabs_mcp_arsip_20261208.md) | Arsip Implementation Plan: TTS Studio ElevenLabs (`ELEVENLABS_ID_VOICES`/`EN_VOICES`, isolasi tenant, `public/uploads/tts-studio/`) & 5 tool MCP `cf_tts_*` (`fitur/tts-studio-elevenlabs-mcp`, dirilis v2.80.0, 8 Des 2026) |
 | [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |
 | [label_ai_content_repliz_arsip_20261204.md](rencana/label_ai_content_repliz_arsip_20261204.md) | Arsip Implementation Plan: Pelabelan AI Content (`isAiGenerated`) Repliz untuk Facebook Reel, YouTube, & Pengingat Instagram (`fitur/label-ai-content-repliz`, 4 Des 2026) |
 | [implementation_plan.md](../implementation_plan.md) | Rencana aktif |
