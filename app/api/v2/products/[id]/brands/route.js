@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withTenantContext } from '@/lib/auth';
+import { assertAllowedBrand } from '@/lib/operator-auth';
 import {
   listProductBrands,
   upsertBrandProduct,
@@ -30,7 +31,7 @@ export const GET = withTenantContext(async (req, { params }) => {
  * POST /api/v2/products/[id]/brands
  * Menghubungkan atau memperbarui affiliate link produk untuk brand profile tertentu
  */
-export const POST = withTenantContext(async (req, { params }) => {
+export const POST = withTenantContext(async (req, { params }, user) => {
   try {
     const { id: productId } = await params;
     const body = await req.json();
@@ -51,6 +52,7 @@ export const POST = withTenantContext(async (req, { params }) => {
         { status: 400 }
       );
     }
+    assertAllowedBrand(user, brandProfileId, { requireBrandWhenRestricted: true });
 
     const association = await upsertBrandProduct({
       brandProfileId,
@@ -72,7 +74,11 @@ export const POST = withTenantContext(async (req, { params }) => {
   } catch (err) {
     console.error('[POST Product Brand Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      {
+        success: false,
+        ...(err.code ? { code: err.code, error_code: err.code } : {}),
+        error: err.message
+      },
       { status: err.status || 500 }
     );
   }
@@ -88,7 +94,7 @@ export const PUT = POST;
  * DELETE /api/v2/products/[id]/brands
  * Menonaktifkan link brand untuk produk ini
  */
-export const DELETE = withTenantContext(async (req, { params }) => {
+export const DELETE = withTenantContext(async (req, { params }, user) => {
   try {
     const { id: productId } = await params;
     const { searchParams } = new URL(req.url);
@@ -109,6 +115,7 @@ export const DELETE = withTenantContext(async (req, { params }) => {
         { status: 400 }
       );
     }
+    assertAllowedBrand(user, brandProfileId, { requireBrandWhenRestricted: true });
 
     const result = await deactivateBrandProduct({ brandProfileId, productId });
 
@@ -120,7 +127,11 @@ export const DELETE = withTenantContext(async (req, { params }) => {
   } catch (err) {
     console.error('[DELETE Product Brand Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      {
+        success: false,
+        ...(err.code ? { code: err.code, error_code: err.code } : {}),
+        error: err.message
+      },
       { status: err.status || 500 }
     );
   }

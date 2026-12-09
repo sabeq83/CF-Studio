@@ -2582,6 +2582,33 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
   );
 
   register(
+    'cf_set_product_affiliate_link',
+    'Set or update a per-brand affiliate link for a catalog product via the strict narrow operator endpoint (cannot modify product name, USP, description, photos, or status). Optionally populates global product affiliate_link ONLY when it is currently empty (sync_global_if_empty=true). Existing different active links return BRAND_LINK_EXISTS unless replace_existing=true. Requires scope product_research:link_affiliate (or content:create) and allowed_brand_ids access.',
+    {
+      product_id: z.string().trim().min(1).max(128).describe('Catalog product ID to attach the affiliate link to'),
+      brand_id: z.string().trim().min(1).max(128).describe('Target brand profile ID'),
+      affiliate_link: z.string().trim().max(1000).regex(/^https?:\/\/\S+$/i, 'affiliate_link must be a valid http(s) URL').describe('Affiliate URL starting with http:// or https://'),
+      tracking_code: z.string().trim().min(1).max(100).optional().describe('Optional sub-id or tracking code'),
+      replace_existing: z.boolean().default(false).describe('Must be true to overwrite a different active brand affiliate link'),
+      sync_global_if_empty: z.boolean().default(true).describe('Also populate global product_extractions.affiliate_link only when empty')
+    },
+    false,
+    async body => {
+      const res = await request('/api/operator/v2/products/affiliate-link', { body });
+      if (!res?.success) return res;
+      if (res.verified !== true || !res.brand_link || String(res.brand_link.affiliate_link || '').trim() !== body.affiliate_link) {
+        return {
+          ...res,
+          success: false,
+          error_code: 'BRAND_LINK_NOT_VERIFIED',
+          error: 'Link affiliate sudah dikirim, tetapi verifikasi baca-balik dari server tidak sesuai. Periksa produk di CF Studio.'
+        };
+      }
+      return res;
+    }
+  );
+
+  register(
     'cf_get_brand_notification_settings',
     'Get Telegram topic notification settings for a brand profile and tenant bot status.',
     {

@@ -7,12 +7,43 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import module from 'node:module';
+
+const repoRoot = process.cwd();
+if (typeof module.registerHooks === 'function') {
+  module.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier.startsWith('@/')) {
+        const subPath = specifier.slice(2);
+        const candidates = [
+          path.join(repoRoot, subPath),
+          path.join(repoRoot, `${subPath}.js`),
+          path.join(repoRoot, subPath, 'index.js')
+        ];
+        const found = candidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+        if (found) {
+          return nextResolve(new URL(`file://${found}`).href, context);
+        }
+      }
+      if (specifier === 'next/server') {
+        const nextServerJs = path.join(repoRoot, 'node_modules/next/server.js');
+        if (fs.existsSync(nextServerJs)) {
+          return nextResolve(new URL(`file://${nextServerJs}`).href, context);
+        }
+      }
+      return nextResolve(specifier, context);
+    }
+  });
+}
 
 const { pgQuery, closePgPool } = await import('../lib/db-pg.js');
 const {
   ensureOperatorCredentialsSchema,
   createOperatorCredential,
-  deleteOperatorCredential
+  deleteOperatorCredential,
+  OPERATOR_SCOPE_PRESETS,
+  ALL_OPERATOR_SCOPES,
+  MCP_TOOL_CATALOG_PREVIEW
 } = await import('../lib/operator-credentials-admin.js');
 const { withTenantContext, withProductResearchAccess } = await import('../lib/auth.js');
 const { assertAllowedBrand } = await import('../lib/operator-auth.js');
@@ -45,7 +76,13 @@ const { GET: statusRouteGet } = await import('../app/api/operator/v2/research/st
 const { GET: candidatesRouteGet } = await import('../app/api/operator/v2/research/candidates/route.js');
 const { POST: promoteRoutePost } = await import('../app/api/operator/v2/research/promote/route.js');
 const { POST: radarSubmitPost } = await import('../app/api/operator/v2/product-research/submit/route.js');
+const { POST: affiliateLinkPost } = await import('../app/api/operator/v2/products/affiliate-link/route.js');
 const { GET: contentCatalogGet } = await import('../app/api/operator/v2/content-catalog/route.js');
+const { PUT: brandProductsPut, DELETE: brandProductsDelete } = await import('../app/api/v2/brand-profiles/[id]/products/route.js');
+const { POST: productBrandsPost } = await import('../app/api/v2/products/[id]/brands/route.js');
+const { POST: productsPost } = await import('../app/api/v2/products/route.js');
+const { PUT: productIdPut } = await import('../app/api/v2/products/[id]/route.js');
+const { POST: publishingJobsPost } = await import('../app/api/v2/publishing/jobs/route.js');
 const webResearchGet = withProductResearchAccess(async () => Response.json({ success: true }));
 
 const ONE_PIXEL_PNG_BUFFER = Buffer.from(
@@ -611,4 +648,260 @@ test('G-Labs product photo model resolution, studio_error exposure, and failed i
   assert.equal(afterItem.studio_status, 'completed');
   assert.equal(afterItem.studio_error, null);
   assert.ok(afterItem.clean_photo_url);
+});
+
+test('Narrow product_research:link_affiliate scope, brand isolation, BRAND_LINK_EXISTS, and sync_global_if_empty', async t => {
+  await ensureOperatorCredentialsSchema();
+
+  assert.ok(ALL_OPERATOR_SCOPES.includes('product_research:link_affiliate'));
+  assert.ok(MCP_TOOL_CATALOG_PREVIEW.includes('cf_link_product_brand'));
+  assert.ok(MCP_TOOL_CATALOG_PREVIEW.includes('cf_set_product_affiliate_link'));
+  const paperclipPreset = OPERATOR_SCOPE_PRESETS.find(p => p.id === 'paperclip_affiliate');
+  assert.ok(paperclipPreset);
+  assert.ok(paperclipPreset.scopes.includes('product_research:link_affiliate'));
+  assert.equal(paperclipPreset.scopes.includes('content:create'), false);
+  assert.equal(paperclipPreset.scopes.includes('automation:write'), false);
+
+  const suffix = `${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+  const tenantId = `tnt_aff_${suffix}`;
+  const nutribakeId = `brd_nutri_${suffix}`;
+  const kawankarierId = `brd_kawan_${suffix}`;
+  const prodEmptyId = `prod_empty_${suffix}`;
+  const prodPresetLinkId = `prod_preset_${suffix}`;
+  const credIds = [];
+
+  await pgQuery(
+    `INSERT INTO tenants (id, name, slug, timezone, status) VALUES ($1, $2, $3, 'Asia/Jakarta', 'active') ON CONFLICT (id) DO NOTHING`,
+    [tenantId, 'Tenant Affiliate Test', tenantId]
+  );
+  await pgQuery(
+    `INSERT INTO brand_profiles (id, tenant_id, brand_name, visual_signature) VALUES ($1, $2, 'NutriBake', 'Warm kitchen')`,
+    [nutribakeId, tenantId]
+  );
+  await pgQuery(
+    `INSERT INTO brand_profiles (id, tenant_id, brand_name, visual_signature) VALUES ($1, $2, 'KawanKarier', 'Office minimal')`,
+    [kawankarierId, tenantId]
+  );
+  await pgQuery(
+    `INSERT INTO product_extractions (id, tenant_id, product_name, product_description, unique_selling_point, affiliate_link, raw_photo_url)
+     VALUES ($1, $2, 'Loyang Silikon Original', 'Deskripsi asli', 'Anti lengket asli', '', '/uploads/products/orig.png')`,
+    [prodEmptyId, tenantId]
+  );
+  await pgQuery(
+    `INSERT INTO product_extractions (id, tenant_id, product_name, product_description, unique_selling_point, affiliate_link)
+     VALUES ($1, $2, 'Spatula Global Link', 'Deskripsi spatula', 'Tahan panas', 'https://s.shopee.co.id/existing-global')`,
+    [prodPresetLinkId, tenantId]
+  );
+
+  t.after(async () => {
+    for (const cid of credIds) {
+      await deleteOperatorCredential({ id: cid }, { id: 'usr_superadmin_test' }).catch(() => {});
+    }
+    await pgQuery(`DELETE FROM brand_products WHERE tenant_id = $1`, [tenantId]).catch(() => {});
+    await pgQuery(`DELETE FROM product_extractions WHERE tenant_id = $1`, [tenantId]).catch(() => {});
+    await pgQuery(`DELETE FROM brand_profiles WHERE tenant_id = $1`, [tenantId]).catch(() => {});
+    await pgQuery(`DELETE FROM tenants WHERE id = $1`, [tenantId]).catch(() => {});
+  });
+
+  const actor = { id: 'usr_superadmin_test' };
+  const paperclipCred = await createOperatorCredential(
+    {
+      name: `Paperclip Affiliate ${suffix}`,
+      tenant_id: tenantId,
+      scopes: paperclipPreset.scopes,
+      allowed_brand_ids: [nutribakeId]
+    },
+    actor
+  );
+  credIds.push(paperclipCred.credential.id);
+
+  const contentCreateCred = await createOperatorCredential(
+    {
+      name: `Content Operator Restricted ${suffix}`,
+      tenant_id: tenantId,
+      scopes: ['content:read', 'content:create'],
+      allowed_brand_ids: [nutribakeId]
+    },
+    actor
+  );
+  credIds.push(contentCreateCred.credential.id);
+
+  // 1. Paperclip Affiliate BERHASIL mengisi link untuk brand yang diizinkan + sync global jika kosong, tanpa mengubah field lain
+  const okRes = await affiliateLinkPost(makeRequest('http://localhost/api/operator/v2/products/affiliate-link', {
+    method: 'POST',
+    token: paperclipCred.token,
+    mcpTool: 'cf_set_product_affiliate_link',
+    body: {
+      product_id: prodEmptyId,
+      brand_id: nutribakeId,
+      affiliate_link: 'https://s.shopee.co.id/nutri-loyang-1',
+      tracking_code: 'NB_L1',
+      product_name: 'HACKED NAME SHOULD BE IGNORED',
+      unique_selling_point: 'HACKED USP'
+    }
+  }));
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.equal(okJson.success, true);
+  assert.equal(okJson.verified, true);
+  assert.equal(okJson.changed, true);
+  assert.equal(okJson.global_synced, true);
+  assert.equal(okJson.brand_link.affiliate_link, 'https://s.shopee.co.id/nutri-loyang-1');
+  assert.equal(okJson.brand_link.tracking_code, 'NB_L1');
+
+  const prodAfterFirst = (await pgQuery(
+    `SELECT product_name, unique_selling_point, affiliate_link, raw_photo_url FROM product_extractions WHERE id = $1`,
+    [prodEmptyId]
+  )).rows[0];
+  assert.equal(prodAfterFirst.affiliate_link, 'https://s.shopee.co.id/nutri-loyang-1');
+  assert.equal(prodAfterFirst.product_name, 'Loyang Silikon Original');
+  assert.equal(prodAfterFirst.unique_selling_point, 'Anti lengket asli');
+  assert.equal(prodAfterFirst.raw_photo_url, '/uploads/products/orig.png');
+
+  // 1b. Produk dengan product_extractions.affiliate_link sudah terisi -> tidak ditimpa globalnya
+  const okSecond = await affiliateLinkPost(makeRequest('http://localhost/api/operator/v2/products/affiliate-link', {
+    method: 'POST',
+    token: paperclipCred.token,
+    mcpTool: 'cf_set_product_affiliate_link',
+    body: {
+      product_id: prodPresetLinkId,
+      brand_id: nutribakeId,
+      affiliate_link: 'https://s.shopee.co.id/nutri-spatula'
+    }
+  }));
+  assert.equal(okSecond.status, 200);
+  const okSecondJson = await okSecond.json();
+  assert.equal(okSecondJson.global_synced, false);
+  const prodSecondRow = (await pgQuery(`SELECT affiliate_link FROM product_extractions WHERE id = $1`, [prodPresetLinkId])).rows[0];
+  assert.equal(prodSecondRow.affiliate_link, 'https://s.shopee.co.id/existing-global');
+
+  // 2. Link berbeda dengan replace_existing=false ditolak BRAND_LINK_EXISTS (409) tanpa menimpa link lama
+  const conflictRes = await affiliateLinkPost(makeRequest('http://localhost/api/operator/v2/products/affiliate-link', {
+    method: 'POST',
+    token: paperclipCred.token,
+    mcpTool: 'cf_set_product_affiliate_link',
+    body: {
+      product_id: prodEmptyId,
+      brand_id: nutribakeId,
+      affiliate_link: 'https://s.shopee.co.id/nutri-loyang-2',
+      replace_existing: false
+    }
+  }));
+  assert.equal(conflictRes.status, 409);
+  const conflictJson = await conflictRes.json();
+  assert.equal(conflictJson.error_code, 'BRAND_LINK_EXISTS');
+  const bpUnchanged = (await pgQuery(
+    `SELECT affiliate_link FROM brand_products WHERE tenant_id = $1 AND brand_profile_id = $2 AND product_id = $3`,
+    [tenantId, nutribakeId, prodEmptyId]
+  )).rows[0];
+  assert.equal(bpUnchanged.affiliate_link, 'https://s.shopee.co.id/nutri-loyang-1');
+
+  // Dengan replace_existing=true berhasil diperbarui
+  const replaceRes = await affiliateLinkPost(makeRequest('http://localhost/api/operator/v2/products/affiliate-link', {
+    method: 'POST',
+    token: paperclipCred.token,
+    mcpTool: 'cf_set_product_affiliate_link',
+    body: {
+      product_id: prodEmptyId,
+      brand_id: nutribakeId,
+      affiliate_link: 'https://s.shopee.co.id/nutri-loyang-2',
+      replace_existing: true
+    }
+  }));
+  assert.equal(replaceRes.status, 200);
+  assert.equal((await replaceRes.json()).brand_link.affiliate_link, 'https://s.shopee.co.id/nutri-loyang-2');
+
+  // 3. Brand lain di luar allowed_brand_ids ditolak 403 BRAND_FORBIDDEN
+  const crossBrandRes = await affiliateLinkPost(makeRequest('http://localhost/api/operator/v2/products/affiliate-link', {
+    method: 'POST',
+    token: paperclipCred.token,
+    mcpTool: 'cf_set_product_affiliate_link',
+    body: {
+      product_id: prodEmptyId,
+      brand_id: kawankarierId,
+      affiliate_link: 'https://s.shopee.co.id/kawan-blocked'
+    }
+  }));
+  assert.equal(crossBrandRes.status, 403);
+  assert.equal((await crossBrandRes.json()).error_code, 'BRAND_FORBIDDEN');
+
+  // 3b. Operator content:create dengan allowed_brand_ids juga ditolak 403 BRAND_FORBIDDEN pada PUT/DELETE brand-profiles/[id]/products & POST products/[id]/brands
+  const putCrossBrand = await brandProductsPut(
+    makeRequest(`http://localhost/api/v2/brand-profiles/${kawankarierId}/products`, {
+      method: 'PUT',
+      token: contentCreateCred.token,
+      body: { productId: prodEmptyId, affiliateLink: 'https://s.shopee.co.id/blocked' }
+    }),
+    { params: Promise.resolve({ id: kawankarierId }) }
+  );
+  assert.equal(putCrossBrand.status, 403);
+  assert.equal((await putCrossBrand.json()).error_code, 'BRAND_FORBIDDEN');
+
+  const delCrossBrand = await brandProductsDelete(
+    makeRequest(`http://localhost/api/v2/brand-profiles/${kawankarierId}/products?productId=${prodEmptyId}`, {
+      method: 'DELETE',
+      token: contentCreateCred.token
+    }),
+    { params: Promise.resolve({ id: kawankarierId }) }
+  );
+  assert.equal(delCrossBrand.status, 403);
+  assert.equal((await delCrossBrand.json()).error_code, 'BRAND_FORBIDDEN');
+
+  const postProductBrandsCross = await productBrandsPost(
+    makeRequest(`http://localhost/api/v2/products/${prodEmptyId}/brands`, {
+      method: 'POST',
+      token: contentCreateCred.token,
+      body: { brandProfileId: kawankarierId, affiliateLink: 'https://s.shopee.co.id/blocked' }
+    }),
+    { params: Promise.resolve({ id: prodEmptyId }) }
+  );
+  assert.equal(postProductBrandsCross.status, 403);
+  assert.equal((await postProductBrandsCross.json()).error_code, 'BRAND_FORBIDDEN');
+
+  // 4. Token Paperclip Affiliate tetap ditolak 403 OPERATOR_SCOPE_FORBIDDEN di endpoint produk umum, edit produk, publish sosmed, & PUT brand-products
+  const blockedUpdateProd = await productIdPut(
+    makeRequest(`http://localhost/api/v2/products/${prodEmptyId}`, {
+      method: 'PUT',
+      token: paperclipCred.token,
+      mcpTool: 'cf_update_product',
+      body: { product_name: 'Ubah Nama' }
+    }),
+    { params: Promise.resolve({ id: prodEmptyId }) }
+  );
+  assert.equal(blockedUpdateProd.status, 403);
+  assert.equal((await blockedUpdateProd.json()).error_code, 'OPERATOR_SCOPE_FORBIDDEN');
+
+  const blockedAddProd = await productsPost(
+    makeRequest('http://localhost/api/v2/products', {
+      method: 'POST',
+      token: paperclipCred.token,
+      mcpTool: 'cf_add_product',
+      body: { product_name: 'Tambah Produk' }
+    })
+  );
+  assert.equal(blockedAddProd.status, 403);
+  assert.equal((await blockedAddProd.json()).error_code, 'OPERATOR_SCOPE_FORBIDDEN');
+
+  const blockedPublish = await publishingJobsPost(
+    makeRequest('http://localhost/api/v2/publishing/jobs', {
+      method: 'POST',
+      token: paperclipCred.token,
+      mcpTool: 'cf_create_publishing_job',
+      body: { account_id: 'acc_1', caption: 'test' }
+    })
+  );
+  assert.equal(blockedPublish.status, 403);
+  assert.equal((await blockedPublish.json()).error_code, 'OPERATOR_SCOPE_FORBIDDEN');
+
+  const blockedLegacyLink = await brandProductsPut(
+    makeRequest(`http://localhost/api/v2/brand-profiles/${nutribakeId}/products`, {
+      method: 'PUT',
+      token: paperclipCred.token,
+      mcpTool: 'cf_link_product_brand',
+      body: { productId: prodEmptyId, affiliateLink: 'https://s.shopee.co.id/nutri-via-legacy' }
+    }),
+    { params: Promise.resolve({ id: nutribakeId }) }
+  );
+  assert.equal(blockedLegacyLink.status, 403);
+  assert.equal((await blockedLegacyLink.json()).error_code, 'OPERATOR_SCOPE_FORBIDDEN');
 });
