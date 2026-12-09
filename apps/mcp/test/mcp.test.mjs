@@ -1326,3 +1326,124 @@ test('cf_create_publishing_job and cf_publish_storyboard pass explicit media_typ
   assert.equal(pubCall.opts.body.media_type, 'video');
   assert.equal(pubCall.opts.body.is_ai_generated, false);
 });
+
+test('cf_set_product_affiliate_link uses strict operator endpoint, checks read-back verification, and surfaces guard errors', async t => {
+  const calls = [];
+  let mode = 'ok';
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    if (mode === 'exists') {
+      return {
+        success: false,
+        status: 409,
+        code: 'BRAND_LINK_EXISTS',
+        error_code: 'BRAND_LINK_EXISTS',
+        error: 'Produk ini sudah punya link berbeda.'
+      };
+    }
+    if (mode === 'forbidden') {
+      return {
+        success: false,
+        status: 403,
+        code: 'BRAND_FORBIDDEN',
+        error_code: 'BRAND_FORBIDDEN',
+        error: 'Brand tidak diizinkan.'
+      };
+    }
+    if (mode === 'unverified') {
+      return {
+        success: true,
+        verified: false,
+        brand_link: { brand_profile_id: opts.body.brand_id, affiliate_link: 'https://s.shopee.co.id/other' }
+      };
+    }
+    return {
+      success: true,
+      verified: true,
+      changed: true,
+      global_synced: true,
+      brand_link: {
+        brand_profile_id: opts.body.brand_id,
+        product_id: opts.body.product_id,
+        affiliate_link: opts.body.affiliate_link,
+        is_active: true
+      }
+    };
+  });
+
+  const tools = (await client.listTools()).tools;
+  assert.ok(tools.some(x => x.name === 'cf_set_product_affiliate_link'));
+
+  // 1. Happy path -> memanggil /api/operator/v2/products/affiliate-link dengan default sync_global_if_empty=true, replace_existing=false
+  const ok = await client.callTool({
+    name: 'cf_set_product_affiliate_link',
+    arguments: {
+      product_id: 'pe-aff-1',
+      brand_id: 'nutribake_id',
+      affiliate_link: 'https://s.shopee.co.id/nutri1',
+      tracking_code: 'NB01'
+    }
+  });
+  assert.equal(ok.isError, undefined);
+  assert.equal(ok.structuredContent.verified, true);
+  assert.equal(calls[0].path, '/api/operator/v2/products/affiliate-link');
+  assert.deepEqual(calls[0].opts.body, {
+    product_id: 'pe-aff-1',
+    brand_id: 'nutribake_id',
+    affiliate_link: 'https://s.shopee.co.id/nutri1',
+    tracking_code: 'NB01',
+    replace_existing: false,
+    sync_global_if_empty: true
+  });
+
+  // 2. Non-http(s) URL ditolak oleh schema Zod sebelum mengirim request
+  const beforeInvalidCount = calls.length;
+  const badUrl = await client.callTool({
+    name: 'cf_set_product_affiliate_link',
+    arguments: {
+      product_id: 'pe-aff-1',
+      brand_id: 'nutribake_id',
+      affiliate_link: 'javascript:alert(1)'
+    }
+  });
+  assert.equal(badUrl.isError, true);
+  assert.equal(calls.length, beforeInvalidCount);
+
+  // 3. Guard BRAND_LINK_EXISTS dan BRAND_FORBIDDEN diteruskan sebagai error MCP
+  mode = 'exists';
+  const conflict = await client.callTool({
+    name: 'cf_set_product_affiliate_link',
+    arguments: {
+      product_id: 'pe-aff-1',
+      brand_id: 'nutribake_id',
+      affiliate_link: 'https://s.shopee.co.id/nutri2'
+    }
+  });
+  assert.equal(conflict.isError, true);
+  assert.equal(conflict.structuredContent.error_code, 'BRAND_LINK_EXISTS');
+
+  mode = 'forbidden';
+  const brandErr = await client.callTool({
+    name: 'cf_set_product_affiliate_link',
+    arguments: {
+      product_id: 'pe-aff-1',
+      brand_id: 'kawankarier',
+      affiliate_link: 'https://s.shopee.co.id/kawan'
+    }
+  });
+  assert.equal(brandErr.isError, true);
+  assert.equal(brandErr.structuredContent.error_code, 'BRAND_FORBIDDEN');
+
+  // 4. Read-back mismatch gagal verifikasi
+  mode = 'unverified';
+  const unverified = await client.callTool({
+    name: 'cf_set_product_affiliate_link',
+    arguments: {
+      product_id: 'pe-aff-1',
+      brand_id: 'nutribake_id',
+      affiliate_link: 'https://s.shopee.co.id/nutri1'
+    }
+  });
+  assert.equal(unverified.isError, true);
+  assert.equal(unverified.structuredContent.error_code, 'BRAND_LINK_NOT_VERIFIED');
+});

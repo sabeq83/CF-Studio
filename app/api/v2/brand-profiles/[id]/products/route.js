@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withTenantContext } from '@/lib/auth';
+import { assertAllowedBrand } from '@/lib/operator-auth';
 import {
   listBrandProducts,
   upsertBrandProduct,
@@ -12,9 +13,10 @@ export const dynamic = 'force-dynamic';
  * GET /api/v2/brand-profiles/[id]/products
  * Mendapatkan daftar produk terhubung (dan opsional produk yang belum terhubung)
  */
-export const GET = withTenantContext(async (req, { params }) => {
+export const GET = withTenantContext(async (req, { params }, user) => {
   try {
     const { id: brandProfileId } = await params;
+    assertAllowedBrand(user, brandProfileId, { requireBrandWhenRestricted: true });
     const { searchParams } = new URL(req.url);
     const includeUnlinked = searchParams.get('includeUnlinked') === 'true';
     const search = searchParams.get('search') || '';
@@ -29,7 +31,11 @@ export const GET = withTenantContext(async (req, { params }) => {
   } catch (err) {
     console.error('[GET Brand Products API Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      {
+        success: false,
+        ...(err.code ? { code: err.code, error_code: err.code } : {}),
+        error: err.message
+      },
       { status: err.status || 500 }
     );
   }
@@ -39,9 +45,10 @@ export const GET = withTenantContext(async (req, { params }) => {
  * PUT /api/v2/brand-profiles/[id]/products
  * Menghubungkan atau memperbarui link affiliate produk dengan Brand Profile
  */
-export const PUT = withTenantContext(async (req, { params }) => {
+export const PUT = withTenantContext(async (req, { params }, user) => {
   try {
     const { id: brandProfileId } = await params;
+    assertAllowedBrand(user, brandProfileId, { requireBrandWhenRestricted: true });
     const body = await req.json();
     const {
       productId,
@@ -81,7 +88,11 @@ export const PUT = withTenantContext(async (req, { params }) => {
   } catch (err) {
     console.error('[PUT Brand Products API Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      {
+        success: false,
+        ...(err.code ? { code: err.code, error_code: err.code } : {}),
+        error: err.message
+      },
       { status: err.status || 500 }
     );
   }
@@ -91,9 +102,10 @@ export const PUT = withTenantContext(async (req, { params }) => {
  * DELETE /api/v2/brand-profiles/[id]/products
  * Menonaktifkan hubungan Brand-Product
  */
-export const DELETE = withTenantContext(async (req, { params }) => {
+export const DELETE = withTenantContext(async (req, { params }, user) => {
   try {
     const { id: brandProfileId } = await params;
+    assertAllowedBrand(user, brandProfileId, { requireBrandWhenRestricted: true });
     const { searchParams } = new URL(req.url);
     
     // Ambil productId dari body (JSON) atau dari query parameter
@@ -132,7 +144,11 @@ export const DELETE = withTenantContext(async (req, { params }) => {
   } catch (err) {
     console.error('[DELETE Brand Products API Error]:', err);
     return NextResponse.json(
-      { success: false, error: err.message },
+      {
+        success: false,
+        ...(err.code ? { code: err.code, error_code: err.code } : {}),
+        error: err.message
+      },
       { status: err.status || 500 }
     );
   }
