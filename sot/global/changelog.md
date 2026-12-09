@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.81.1 — Fix G-Labs Product Photo Model & Research Studio Retry (09/12/2026)
+- Pisahkan product_photo_glabs_model dengan default nano_banana_2 agar foto produk tidak memakai nano_banana_pro
+- Tambahkan dropdown Model Foto Produk G-Labs di Settings dan fallback otomatis saat model ditolak
+- Ekspos studio_error dan studio_provider serta tambahkan tombol Retry Studio di /research dan Research MCP
+
 ## V2.81.0 — Otomasi Research Produk Tokopedia via MCP dan Isolasi Brand Operator (09/12/2026)
 - Tambah adapter pencarian kata kunci Tokopedia server-side via Playwright/CDP pada antrean research_tokopedia serta deteksi captcha/blokir jujur
 - Tambah endpoint /api/operator/v2/research/* dan 4 tool MCP (cf_start_product_research, cf_get_product_research_status, cf_list_product_research_candidates, cf_promote_product_research_candidates)
