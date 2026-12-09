@@ -4,7 +4,9 @@ import { closePgPool } from '../lib/db-pg.js';
 import {
   resolveAffiliateLinkPlaceholder,
   applyAffiliateLinkToSocialPackage,
-  normalizeSocialMediaPackage
+  normalizeSocialMediaPackage,
+  mergeRequiredHashtags,
+  injectRequiredHashtagsIntoSocialPackage
 } from '../lib/smart-affiliate-package-builder.js';
 import { formatEnrichedCaption } from '../lib/shopee-affiliate-injector.js';
 
@@ -60,6 +62,46 @@ test('normalizeSocialMediaPackage resolves {{AFFILIATE_LINK}} when product has l
   });
   assert.equal(pkg.caption_facebook.includes('{{AFFILIATE_LINK}}'), false);
   assert.equal(pkg.caption_facebook.includes('https://s.shopee.co.id/9AM72T1vJz'), true);
+});
+
+test('mergeRequiredHashtags and injectRequiredHashtagsIntoSocialPackage enforce brand + product hashtags capped at 5', () => {
+  const merged = mergeRequiredHashtags(['#oatmeal', '#OatsyOat', '#SarapanSehat', '#DietPraktis', '#Nutribake', '#Extra'], {
+    brandHashtag: '#Nutribake',
+    requiredHashtags: ['OatsyOat'],
+    maxHashtags: 5
+  });
+  assert.deepEqual(merged, ['#Nutribake', '#OatsyOat', '#oatmeal', '#SarapanSehat', '#DietPraktis']);
+
+  const pkg = normalizeSocialMediaPackage({
+    title: 'Sarapan Oat Kilat',
+    caption: 'Sarapan 3 menit anti lembek.',
+    caption_facebook: 'Sarapan 3 menit anti lembek.\n\nCek link resmi: {{AFFILIATE_LINK}} #SarapanSehat #Diet',
+    caption_tiktok: 'Sarapan 3 menit anti lembek.\n\nCek keranjang kiri bawah ya! #SarapanSehat #Diet',
+    hashtags: ['#SarapanSehat', '#Diet', '#Oatmeal', '#MasakPraktis', '#IdeBekal']
+  }, {
+    product_id: 'pe_b59eea7f7b1740',
+    product_name: 'Oatsy Rolled Oats 1 kg Triple Pack',
+    affiliate_link: 'https://s.shopee.co.id/7AflFTYPpk'
+  }, {
+    brandHashtag: '#Nutribake',
+    requiredHashtags: ['#OatsyOat'],
+    tiktokCtaMode: 'yellow_basket'
+  });
+
+  assert.equal(pkg.hashtags.length, 5);
+  assert.equal(pkg.hashtags[0], '#Nutribake');
+  assert.equal(pkg.hashtags[1], '#OatsyOat');
+  assert.equal(pkg.caption_facebook.includes('https://s.shopee.co.id/7AflFTYPpk'), true);
+  assert.equal(pkg.caption_facebook.endsWith('#Nutribake #OatsyOat #SarapanSehat #Diet #Oatmeal'), true);
+  assert.equal(pkg.caption_tiktok.endsWith('#Nutribake #OatsyOat #SarapanSehat #Diet #Oatmeal'), true);
+
+  const injected = injectRequiredHashtagsIntoSocialPackage({
+    caption: 'Cek alat baru!\n\n#OldTag',
+    caption_tiktok: 'Cek alat baru! #OldTag',
+    hashtags: ['#OldTag']
+  }, { brandHashtag: '#Nutribake', requiredHashtags: ['#SekaiToast'] });
+  assert.equal(injected.hashtags[1], '#SekaiToast');
+  assert.equal(injected.caption_tiktok.includes('#SekaiToast'), true);
 });
 
 test.after(async () => {
