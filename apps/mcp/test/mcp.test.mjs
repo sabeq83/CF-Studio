@@ -673,6 +673,53 @@ test('Radar Produk tools dispatch to operator radar endpoints (7.6)', async t =>
   assert.equal(calls.at(-1).opts.body.mode, 'execute');
 });
 
+test('Product Research v2 tools dispatch to /api/operator/v2/research/* with safe defaults', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    return { success: true, items: [], status: 'queued' };
+  });
+
+  const names = new Set((await client.listTools()).tools.map(x => x.name));
+  for (const n of [
+    'cf_start_product_research',
+    'cf_get_product_research_status',
+    'cf_list_product_research_candidates',
+    'cf_promote_product_research_candidates'
+  ]) {
+    assert.ok(names.has(n), `${n} harus terdaftar`);
+  }
+
+  await client.callTool({
+    name: 'cf_start_product_research',
+    arguments: { keywords: ['chopper mini'], brand_id: 'brd_1' }
+  });
+  assert.equal(calls.at(-1).path, '/api/operator/v2/research/start');
+  assert.equal(calls.at(-1).opts.body.marketplace, 'tokopedia');
+  assert.equal(calls.at(-1).opts.body.sort_by, 'relevance');
+  assert.equal(calls.at(-1).opts.body.max_products_per_keyword, 10);
+  assert.equal(calls.at(-1).opts.body.execution_mode, 'manual_review');
+  assert.equal(calls.at(-1).opts.body.auto_promote, false);
+
+  const missingStatus = await client.callTool({ name: 'cf_get_product_research_status', arguments: {} });
+  assert.equal(missingStatus.isError, true);
+
+  await client.callTool({ name: 'cf_get_product_research_status', arguments: { batch_id: 'rb_123' } });
+  assert.equal(calls.at(-1).path, '/api/operator/v2/research/status?batch_id=rb_123');
+
+  await client.callTool({ name: 'cf_list_product_research_candidates', arguments: { batch_id: 'rb_123', only_valid: true } });
+  assert.match(calls.at(-1).path, /^\/api\/operator\/v2\/research\/candidates\?/);
+  assert.match(calls.at(-1).path, /batch_id=rb_123/);
+  assert.match(calls.at(-1).path, /only_valid=true/);
+
+  await client.callTool({
+    name: 'cf_promote_product_research_candidates',
+    arguments: { batch_id: 'rb_123', item_ids: ['ri_1'] }
+  });
+  assert.equal(calls.at(-1).path, '/api/operator/v2/research/promote');
+  assert.equal(calls.at(-1).opts.body.mode, 'preview');
+});
+
 test('cf_add_product: guard Radar memblokir URL kandidat riset, input manual & bypass tetap berjalan (7.6)', async t => {
   const calls = [];
   const client = await connected(t, async (path, opts) => {

@@ -17,6 +17,7 @@ export async function GET(request) {
         is_master: Boolean(identity.isMaster),
         allowed_tenant_ids: Array.isArray(identity.allowedTenantIds) ? identity.allowedTenantIds : [identity.tenantId],
         allowed_tools: Array.isArray(identity.allowedTools) ? identity.allowedTools : null,
+        allowed_brand_ids: Array.isArray(identity.allowedBrandIds) ? identity.allowedBrandIds : null,
         expires_at: identity.expiresAt || null,
         scopes: identity.scopes
       }

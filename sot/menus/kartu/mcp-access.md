@@ -1,10 +1,10 @@
 # Kartu Menu: Akses MCP & Operator Multi-PC
 
-Terakhir dicek: 8 Desember 2026 · Versi aplikasi: v2.80.0
+Terakhir dicek: 9 Desember 2026 · Versi aplikasi: fitur/mcp-product-research
 Alamat: `/settings/mcp-access` · Kelompok: SYSTEM · Kunci izin menu: `superadmin_only`
 
 ## Fungsi
-Pusat pengelolaan token akses Remote MCP per-PC/per-operator (`operator_credentials`). Superadmin dapat menerbitkan token terpisah untuk PC klien, membatasi tenant yang diizinkan (`allowed_tenant_ids_json`), mengatur scope hak akses serta pembatasan tool opsional (`allowed_tools_json`, termasuk tool TTS Studio `cf_tts_*`), memutar token, atau mencabut akses secara real-time tanpa mengedit konfigurasi PC klien.
+Pusat pengelolaan token akses Remote MCP per-PC/per-operator (`operator_credentials`). Superadmin dapat menerbitkan token terpisah untuk PC klien, membatasi tenant yang diizinkan (`allowed_tenant_ids_json`), membatasi brand yang diizinkan secara opsional (`allowed_brand_ids_json`, `null` = semua brand tenant), mengatur scope hak akses (termasuk `product_research:run` dan preset `Paperclip Affiliate`) serta pembatasan tool opsional (`allowed_tools_json`, termasuk tool TTS Studio `cf_tts_*` dan Research Produk), memutar token, atau mencabut akses secara real-time tanpa mengedit konfigurasi PC klien.
 
 ## Alur pakai
 1. Buka **Akses MCP & Operator** (khusus sesi web `superadmin`).
@@ -26,5 +26,5 @@ Pusat pengelolaan token akses Remote MCP per-PC/per-operator (`operator_credenti
 ## Aturan penting & jebakan
 1. **Khusus sesi web Superadmin:** Token operator (termasuk master) dilarang keras mengakses `/api/v2/operator-credentials*`.
 2. **Isolasi `file_path` Remote:** Pada mode HTTP remote (`isRemoteHttp: true`), `file_path` (`cf_upload_reference_asset`) dan `photo_file_path` (`cf_add_product`, `cf_upload_product_photo`) ditolak dengan `VALIDATION_ERROR`.
-3. **Tolak Keras Tenant Terlarang:** `X-Tenant-Override` / `X-Tenant-Id` di luar allowlist kredensial wajib mengembalikan `403 TENANT_FORBIDDEN` (tanpa fallback ke default tenant).
+3. **Tolak Keras Tenant & Brand Terlarang:** `X-Tenant-Override` / `X-Tenant-Id` di luar allowlist kredensial wajib mengembalikan `403 TENANT_FORBIDDEN` (tanpa fallback ke default tenant). Jika `allowed_brand_ids_json` diisi, akses ke brand di luar daftar (pada `/api/operator/v2/research/*`, `/api/v2/brand-profiles*`, dan `/api/operator/v2/content-catalog`) mengembalikan `403 BRAND_FORBIDDEN`.
 4. **Zero Secret Exposure:** Token mentah (`cfop_...`) hanya dikembalikan sekali saat create/rotate dan tidak pernah disimpan plaintext.

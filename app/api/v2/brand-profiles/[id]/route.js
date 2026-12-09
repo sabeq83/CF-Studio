@@ -13,6 +13,12 @@ function canReadBrand(user, id) {
 export const GET = withTenantContext(async (_req, { params }, user) => {
   try {
     const { id } = await params;
+    if (user.isOperator && !user.isMaster && Array.isArray(user.allowedBrandIds) && !user.allowedBrandIds.includes(id)) {
+      return NextResponse.json(
+        { success: false, code: 'BRAND_FORBIDDEN', error: `Brand "${id}" tidak diizinkan untuk kredensial operator Anda.` },
+        { status: 403 }
+      );
+    }
     if (!canReadBrand(user, id)) {
       return NextResponse.json({ success: false, error: 'Brand Profile not found' }, { status: 404 });
     }

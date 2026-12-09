@@ -72,6 +72,17 @@ HTTP endpoint: `/mcp`, authenticated using either `Authorization: Bearer <CF_STU
 - `cf_add_product`: Register a new product into the tenant catalog (manual/spec). Pass `usp_approved=true` (requires `unique_selling_point`) when the USP is already user-approved so `raw_response.usp_source="manual"` is recorded and enrichment does not overwrite it. If `source_url` matches a not-yet-promoted Radar Produk candidate it is blocked with `RADAR_CANDIDATE_EXISTS` (use `cf_submit_radar_candidates`); pass `bypass_radar_check=true` to add manually anyway. Manual input without `source_url` is unchanged.
 - `cf_list_radar_candidates` / `cf_get_radar_candidate` / `cf_get_radar_status`: read Radar Produk research candidates (scope `product_research:read`).
 - `cf_submit_radar_candidates`: promote candidates through the same atomic service as the web UI (default `preview`; `execute` needs scope `product_research:mcp_promote`).
+- `cf_start_product_research`: start an asynchronous Tokopedia keyword search batch into `/research` (`research_batches` + `research_items`, default `auto_promote=false`). Requires scope `product_research:run`.
+- `cf_get_product_research_status`: read real-time batch/job status (`queued`, `running`, `completed`, `partial`, `failed`), per-keyword progress, honest captcha/rate-limit errors, and item counts (scope `product_research:read`).
+- `cf_list_product_research_candidates`: read `research_items` by `batch_id` with full verdict fields (`price_idr`, `sold_count`, `rating`, `review_count`, `commission_rate`, `description`, `gallery_urls`, `selected_photo_index`, `studio_mode`, `clean_photo_status`, `duplicate_product_id`). Requires scope `product_research:read`.
+- `cf_promote_product_research_candidates`: promote approved `/research` items (default `mode="preview"` with no DB writes; `mode="execute"` with `execution_mode="manual_review"` prepares Gerbang Pre-Studio or `"full_auto"` runs copywriter + Studio + publish). Requires scope `product_research:mcp_promote`.
+
+#### Isolating a Credential for Paperclip Affiliate
+To create a strictly scoped credential via **System -> Akses MCP & Operator** (`/settings/mcp-access`) or `POST /api/v2/operator-credentials` (web superadmin session):
+- `tenant_id`: `"default_tenant"` and `allowed_tenant_ids`: `[]` (`is_master: false`)
+- `allowed_brand_ids`: `["<target_affiliate_brand_id>"]` (e.g. NutriBake ID, excluding other brands such as `kawankarier`)
+- `scopes`: `["content:read", "product_research:read", "product_research:run", "product_research:mcp_promote"]` (no `tenant:superadmin`, no `publishing:approve`, no `automation:write`)
+- `allowed_tools`: `["cf_whoami", "cf_list_brand_profiles", "cf_search_catalog", "cf_get_product_detail", "cf_start_product_research", "cf_get_product_research_status", "cf_list_product_research_candidates", "cf_promote_product_research_candidates"]`
 - `cf_enrich_product`: Trigger AI enrichment for product USP, truths, and clean photo prompt.
 - `cf_get_product_detail`: Retrieve full product details, status, truths, and extraction metadata.
 - `cf_update_product`: Update existing product information in the catalog.

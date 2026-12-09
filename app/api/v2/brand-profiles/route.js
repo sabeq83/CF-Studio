@@ -14,6 +14,9 @@ export const GET = withTenantContext(async (_req, _ctx, user) => {
     if (user.role !== 'admin' && !user.isOperator) {
       const allowed = new Set(user.assignedBrandIds || []);
       profiles = profiles.filter(profile => allowed.has(profile.id));
+    } else if (user.isOperator && !user.isMaster && Array.isArray(user.allowedBrandIds)) {
+      const allowed = new Set(user.allowedBrandIds);
+      profiles = profiles.filter(profile => allowed.has(profile.id));
     }
     const notifSummary = await listBrandNotificationPreferencesByTenant(user.tenantId).catch(() => ({
       tenant_telegram: { enabled: false, chat_id: '', chat_id_masked: '', configured: false, has_bot_token: false },

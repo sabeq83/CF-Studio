@@ -1,15 +1,17 @@
-import { NextResponse } from 'next/server';
-import { authenticateOperator, runAsOperatorTenant } from '@/lib/operator-auth';
-import { getAllBrandProfiles } from '@/lib/db';
-import { listProductCatalog } from '@/lib/product-catalog-service';
-import { listOperatorPresets } from '@/lib/operator-presets';
+import { authenticateOperator, OperatorAuthError, runAsOperatorTenant, assertAllowedBrand } from '../../../../../lib/operator-auth.js';
+import { getAllBrandProfiles } from '../../../../../lib/db.js';
+import { listProductCatalog } from '../../../../../lib/product-catalog-service.js';
+import { listOperatorPresets } from '../../../../../lib/operator-presets.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
-    const identity = await authenticateOperator(request, 'automation:read');
+    const identity = await authenticateOperator(request, null);
+    if (!identity.isMaster && !identity.scopes.includes('automation:read') && !identity.scopes.includes('content:read')) {
+      throw new OperatorAuthError('Scope operator tidak mencukupi.', 'OPERATOR_SCOPE_FORBIDDEN', 403);
+    }
     const query = new URL(request.url).searchParams;
 
     const brandFilter = String(query.get('brand') || '').trim().toLowerCase();
@@ -19,7 +21,7 @@ export async function GET(request) {
     const limit = Math.min(50, Math.max(1, Number(query.get('limit') || 20)));
 
     const result = await runAsOperatorTenant(identity, async () => {
-      const { ensureTenantPresetsHydrated } = await import('@/lib/content-run-service');
+      const { ensureTenantPresetsHydrated } = await import('../../../../../lib/content-run-service.js');
       await ensureTenantPresetsHydrated(identity.tenantId);
 
       const [allBrands, allCatalog] = await Promise.all([
@@ -27,11 +29,30 @@ export async function GET(request) {
         listProductCatalog({ search: productFilter, limit })
       ]);
 
-      let filteredBrands = allBrands.map(item => ({
+      const restrictedBrands = !identity.isMaster && Array.isArray(identity.allowedBrandIds)
+        ? new Set(identity.allowedBrandIds)
+        : null;
+
+      let mappedBrands = allBrands.map(item => ({
         id: item.id,
         name: item.brand_name || item.name || '',
         slug: (item.brand_name || item.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
       }));
+
+      if (brandFilter && restrictedBrands) {
+        const matchedAny = mappedBrands.find(b =>
+          b.id.toLowerCase() === brandFilter ||
+          b.name.toLowerCase().includes(brandFilter) ||
+          b.slug.toLowerCase().includes(brandFilter)
+        );
+        if (matchedAny && !restrictedBrands.has(matchedAny.id)) {
+          assertAllowedBrand(identity, matchedAny.id);
+        }
+      }
+
+      let filteredBrands = restrictedBrands
+        ? mappedBrands.filter(b => restrictedBrands.has(b.id))
+        : mappedBrands;
 
       if (brandFilter) {
         filteredBrands = filteredBrands.filter(b =>
@@ -41,7 +62,16 @@ export async function GET(request) {
         );
       }
 
-      let filteredProducts = allCatalog.data.map(item => ({
+      const catalogItems = restrictedBrands
+        ? allCatalog.data.filter(item => {
+            const links = Array.isArray(item.brand_links) ? item.brand_links : [];
+            const realBrandLinks = links.filter(l => l.brand_profile_id && l.brand_profile_id !== 'global');
+            if (realBrandLinks.length === 0) return true;
+            return realBrandLinks.some(l => restrictedBrands.has(l.brand_profile_id));
+          })
+        : allCatalog.data;
+
+      let filteredProducts = catalogItems.map(item => ({
         id: item.id,
         name: item.product_name || item.name || '',
         target_audience: item.target_audience || null
@@ -94,13 +124,13 @@ export async function GET(request) {
       };
     });
 
-    return NextResponse.json(
+    return Response.json(
       { success: true, ...result },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
     console.error('[Operator Content Catalog Error]:', error);
-    return NextResponse.json(
+    return Response.json(
       {
         success: false,
         code: error.code || 'CATALOG_FETCH_FAILED',
