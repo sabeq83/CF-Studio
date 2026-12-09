@@ -1,6 +1,6 @@
 # Kartu Menu: Product Research
 
-Terakhir dicek: 9 Desember 2026 · Versi aplikasi: fitur/mcp-product-research
+Terakhir dicek: 9 Desember 2026 · Versi aplikasi: v2.81.0
 Alamat: `/research` · Kelompok: PLANNING · Kunci izin menu: `product_research`
 
 ## Fungsi

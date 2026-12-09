@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.81.0 — Otomasi Research Produk Tokopedia via MCP dan Isolasi Brand Operator (09/12/2026)
+- Tambah adapter pencarian kata kunci Tokopedia server-side via Playwright/CDP pada antrean research_tokopedia serta deteksi captcha/blokir jujur
+- Tambah endpoint /api/operator/v2/research/* dan 4 tool MCP (cf_start_product_research, cf_get_product_research_status, cf_list_product_research_candidates, cf_promote_product_research_candidates)
+- Tambah kolom nullable allowed_brand_ids_json pada operator_credentials, scope product_research:run, preset Paperclip Affiliate, dan kontrol UI /settings/mcp-access
+
 ## V2.80.0 — TTS Studio ElevenLabs dan Akses MCP CF Studio (08/12/2026)
 - Tambah penyedia ElevenLabs TTS Engine di /tts-studio beserta 14+14 voice persona ID/EN, pilihan model, Custom VoiceLab ID, Stability, Similarity Boost, serta semantic CSS tokens
 - Perkuat isolasi multi-tenant tts_studio_batches, perbaiki fallback query tenant_settings, bug Path A, ekstensi .mp3, serta simpan audio ke public/uploads/tts-studio/
