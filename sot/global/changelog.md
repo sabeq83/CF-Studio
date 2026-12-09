@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.81.2 — Narrow Product Affiliate Link MCP Scope & Endpoint (09/12/2026)
+- Tambahkan scope sempit product_research:link_affiliate ke preset paperclip_affiliate dan master_superadmin
+- Tambahkan endpoint ketat POST /api/operator/v2/products/affiliate-link dan tool MCP cf_set_product_affiliate_link
+- Tambahkan guard assertAllowedBrand pada route legacy brand-products
+
 ## V2.81.1 — Fix G-Labs Product Photo Model & Research Studio Retry (09/12/2026)
 - Pisahkan product_photo_glabs_model dengan default nano_banana_2 agar foto produk tidak memakai nano_banana_pro
 - Tambahkan dropdown Model Foto Produk G-Labs di Settings dan fallback otomatis saat model ditolak
