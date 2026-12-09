@@ -215,6 +215,7 @@ Terakhir diperbarui: 9 Desember 2026
 
 | File | Ringkasan |
 |---|---|
+| [fix_glabs_product_photo_model_arsip_20261209.md](rencana/fix_glabs_product_photo_model_arsip_20261209.md) | Arsip Implementation Plan: Pemisahan Model Foto Produk G-Labs (`nano_banana_2` default), Simpan `product_photo_glabs_model` di `/settings`, Ekspos `studio_error` & Retry `/research` (`fitur/fix-glabs-product-photo-model`, 9 Des 2026) |
 | [mcp_product_research_arsip_20261209.md](rencana/mcp_product_research_arsip_20261209.md) | Arsip Implementation Plan: Otomasi Research Produk Tokopedia via MCP (`cf_start_product_research`, `cf_get_product_research_status`, `cf_list_product_research_candidates`, `cf_promote_product_research_candidates`) & Isolasi Brand (`allowed_brand_ids_json`) pada `operator_credentials` (`fitur/mcp-product-research`, 9 Des 2026) |
 | [tts_studio_elevenlabs_mcp_arsip_20261208.md](rencana/tts_studio_elevenlabs_mcp_arsip_20261208.md) | Arsip Implementation Plan: TTS Studio ElevenLabs (`ELEVENLABS_ID_VOICES`/`EN_VOICES`, isolasi tenant, `public/uploads/tts-studio/`) & 5 tool MCP `cf_tts_*` (`fitur/tts-studio-elevenlabs-mcp`, dirilis v2.80.0, 8 Des 2026) |
 | [RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md](rencana/RENCANA_MULTIPLIER_GAYA_DAPUR_HANGAT.md) | Rencana implementasi gaya "Dapur Hangat — Dekat & Runut (ASMR)" untuk kampanye Multiplier (`multiplier_campaign`, preset `multiplier_warm_home_asmr_omni4`, prompt, T2I, worker, UI + mockup) |

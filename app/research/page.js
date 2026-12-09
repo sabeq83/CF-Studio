@@ -521,14 +521,17 @@ export default function ProductResearchPage() {
     }
   };
 
-  const handleStartStudio = async () => {
+  const handleStartStudio = async (itemIdsOverride = null) => {
     if (!activeBatchId) return;
     setStartingStudio(true);
     try {
+      const payload = Array.isArray(itemIdsOverride) && itemIdsOverride.length > 0
+        ? { item_ids: itemIdsOverride }
+        : {};
       const res = await fetch(`/api/research/batches/${encodeURIComponent(activeBatchId)}/start-studio`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        body: JSON.stringify(payload)
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Gagal mengirim antrean ke G-Labs / Studio.');
@@ -539,6 +542,30 @@ export default function ProductResearchPage() {
       notify(err.message);
     } finally {
       setStartingStudio(false);
+    }
+  };
+
+  const handleRetryItemStudio = async (itemId) => {
+    if (!activeBatchId || !itemId) return;
+    setBusyItemId(itemId);
+    try {
+      const res = await fetch(`/api/research/batches/${encodeURIComponent(activeBatchId)}/items/${encodeURIComponent(itemId)}/regenerate-studio`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Gagal mengulang Studio item.');
+      notify('Retry Studio dikirim ke antrean.');
+      if (json.item) {
+        applyUpdatedItem(json.item);
+      }
+      await loadBatches(activeBatchId, { silent: true });
+      await loadBatchDetail(activeBatchId, { silent: true });
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusyItemId('');
     }
   };
 
@@ -1295,6 +1322,27 @@ export default function ProductResearchPage() {
                 <div className={styles.statePanel}>
                   <h3>Antrean G-Labs / Studio sedang berjalan</h3>
                   <p>Sistem sedang memproses foto katalog putih dan memeriksa status G-Labs secara berkala.</p>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className={styles.btn}
+                      onClick={() => loadBatchDetail(activeBatchId, { silent: false })}
+                    >
+                      Cek Status Sekarang
+                    </button>
+                    {items.some(it => it.included && ['failed', 'processing'].includes(it.studio_status)) && (
+                      <button
+                        type="button"
+                        className={`${styles.btn} ${styles.btnPrimary}`}
+                        disabled={startingStudio}
+                        onClick={() => handleStartStudio(
+                          items.filter(it => it.included && ['failed', 'processing'].includes(it.studio_status)).map(it => it.id)
+                        )}
+                      >
+                        {startingStudio ? 'Mengulang...' : 'Retry Item Gagal / Macet'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1495,16 +1543,32 @@ export default function ProductResearchPage() {
                         {includedItems.length} item disetujui · Brand tujuan: {activeBatch.brand_name || 'Tanpa brand'}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      className={`${styles.btn} ${styles.btnPrimary}`}
-                      disabled={publishing || activeBatch.status === 'published' || includedItems.length === 0}
-                      onClick={handlePublishBatch}
-                    >
-                      {activeBatch.status === 'published'
-                        ? 'Sudah Masuk Katalog'
-                        : (publishing ? 'Menyimpan ke Katalog...' : `Setujui & Masuk Katalog (${includedItems.length})`)}
-                    </button>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {includedItems.some(it => ['failed', 'processing'].includes(it.studio_status)) && (
+                        <button
+                          type="button"
+                          className={styles.btn}
+                          disabled={startingStudio}
+                          onClick={() => handleStartStudio(
+                            includedItems.filter(it => ['failed', 'processing'].includes(it.studio_status)).map(it => it.id)
+                          )}
+                        >
+                          {startingStudio
+                            ? 'Mengulang Studio...'
+                            : `Retry Studio Gagal/Macet (${includedItems.filter(it => ['failed', 'processing'].includes(it.studio_status)).length})`}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`${styles.btn} ${styles.btnPrimary}`}
+                        disabled={publishing || activeBatch.status === 'published' || includedItems.length === 0}
+                        onClick={handlePublishBatch}
+                      >
+                        {activeBatch.status === 'published'
+                          ? 'Sudah Masuk Katalog'
+                          : (publishing ? 'Menyimpan ke Katalog...' : `Setujui & Masuk Katalog (${includedItems.length})`)}
+                      </button>
+                    </div>
                   </div>
 
                   <div className={styles.itemsList}>
@@ -1530,8 +1594,12 @@ export default function ProductResearchPage() {
                               <div className={styles.photoBox}>
                                 <div className={styles.photoBoxLabel}>
                                   <span>Foto Studio</span>
-                                  <span className={styles.badge}>
-                                    {item.studio_mode === 'use_original' ? 'Asli' : 'G-Labs'}
+                                  <span className={`${styles.badge} ${item.studio_status === 'failed' ? styles.badgeDanger : (item.studio_status === 'processing' ? styles.badgeWarning : '')}`}>
+                                    {item.studio_mode === 'use_original'
+                                      ? 'Asli'
+                                      : (item.studio_status === 'failed'
+                                        ? 'Gagal'
+                                        : (item.studio_status === 'processing' ? 'Proses' : 'G-Labs'))}
                                   </span>
                                 </div>
                                 {studioUrl ? (
@@ -1631,6 +1699,16 @@ export default function ProductResearchPage() {
                                 >
                                   Ganti Foto &amp; Regenerate Studio
                                 </button>
+                                {['failed', 'processing'].includes(item.studio_status) && (
+                                  <button
+                                    type="button"
+                                    className={`${styles.btn} ${styles.btnSm} ${styles.btnPrimary}`}
+                                    disabled={busyItemId === item.id}
+                                    onClick={() => handleRetryItemStudio(item.id)}
+                                  >
+                                    {busyItemId === item.id ? 'Mengulang...' : 'Retry Studio'}
+                                  </button>
+                                )}
                                 <label htmlFor={`fin_inc_${item.id}`} className={styles.checkLabel}>
                                   <input
                                     id={`fin_inc_${item.id}`}
@@ -1653,6 +1731,12 @@ export default function ProductResearchPage() {
                               </div>
                             </div>
                           </div>
+
+                          {item.studio_status === 'failed' && item.studio_error && (
+                            <div className={styles.dangerBanner}>
+                              Foto Studio gagal ({item.studio_provider || 'glabs'}): {item.studio_error}
+                            </div>
+                          )}
 
                           {warnings.map((w, idx) => (
                             <div key={idx} className={styles.warningBanner}>{w}</div>

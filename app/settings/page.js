@@ -40,6 +40,7 @@ export default function SettingsPage() {
   const [webhookHost, setWebhookHost] = useState('100.117.59.92');
   const [webhookPort, setWebhookPort] = useState('8765');
   const [webhookImageModel, setWebhookImageModel] = useState('nano_banana_pro');
+  const [productPhotoGlabsModel, setProductPhotoGlabsModel] = useState('nano_banana_2');
   const [webhookVideoModel, setWebhookVideoModel] = useState('veo_31_lite_relaxed');
   const [webhookDelayEnabled, setWebhookDelayEnabled] = useState(true);
   const [webhookDelayMin, setWebhookDelayMin] = useState(10);
@@ -306,6 +307,7 @@ export default function SettingsPage() {
       setWebhookHost(data.data.webhook_host || '100.117.59.92');
       setWebhookPort(data.data.webhook_port || '8765');
       setWebhookImageModel(data.data.webhook_image_model || 'nano_banana_pro');
+      setProductPhotoGlabsModel(data.data.product_photo_glabs_model || 'nano_banana_2');
       setWebhookVideoModel(data.data.webhook_video_model || 'veo_31_lite_relaxed');
       setWebhookDelayEnabled(data.data.webhook_delay_enabled === 1);
       setWebhookDelayMin(data.data.webhook_delay_min !== undefined ? data.data.webhook_delay_min : 10);
@@ -2557,11 +2559,31 @@ export default function SettingsPage() {
                 )}
               </div>
               <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label className="form-label">Image Model</label>
-                <select className="form-input" value={webhookImageModel} onChange={e => setWebhookImageModel(e.target.value)}>
+                <label className="form-label" htmlFor="webhook-image-model">Image Model (Video / Campaign Start Frame)</label>
+                <select id="webhook-image-model" className="form-input" value={webhookImageModel} onChange={e => setWebhookImageModel(e.target.value)}>
                   <option value="nano_banana_pro">Nano Banana Pro</option>
                   <option value="nano_banana_2">Nano Banana 2</option>
+                  <option value="nano_banana_2_lite">Nano Banana 2 Lite</option>
+                  <option value="nano_banana_3">Nano Banana 3</option>
                 </select>
+              </div>
+              <div className="form-group" style={{ marginBottom: '12px' }}>
+                <label className="form-label" htmlFor="product-photo-glabs-model">Model Foto Produk G-Labs (Bersih Latar Putih)</label>
+                <select
+                  id="product-photo-glabs-model"
+                  className="form-input"
+                  style={{ cursor: 'pointer', minHeight: '44px' }}
+                  value={productPhotoGlabsModel}
+                  onChange={e => setProductPhotoGlabsModel(e.target.value)}
+                >
+                  <option value="nano_banana_2">Nano Banana 2 (Disarankan untuk Foto Produk)</option>
+                  <option value="nano_banana_2_lite">Nano Banana 2 Lite (Cepat)</option>
+                  <option value="nano_banana_3">Nano Banana 3</option>
+                  <option value="nano_banana_pro">Nano Banana Pro</option>
+                </select>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Terpisah dari Image Model video/campaign agar edit foto produk Research &amp; Katalog tetap stabil di model non-Pro.
+                </div>
               </div>
               <div className="form-group" style={{ marginBottom: '16px' }}>
                 <label className="form-label">Video Model</label>
@@ -2686,6 +2708,7 @@ export default function SettingsPage() {
                           webhook_host: webhookHost.trim(),
                           webhook_port: webhookPort,
                           webhook_image_model: webhookImageModel,
+                          product_photo_glabs_model: productPhotoGlabsModel,
                           webhook_video_model: webhookVideoModel,
                           webhook_delay_enabled: webhookDelayEnabled ? 1 : 0,
                           webhook_delay_min: webhookDelayMin,
