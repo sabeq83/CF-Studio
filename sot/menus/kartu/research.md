@@ -1,6 +1,6 @@
 # Kartu Menu: Product Research
 
-Terakhir dicek: 9 Desember 2026 · Versi aplikasi: v2.81.0
+Terakhir dicek: 9 Desember 2026 · Versi aplikasi: fitur/fix-glabs-product-photo-model
 Alamat: `/research` · Kelompok: PLANNING · Kunci izin menu: `product_research`
 
 ## Fungsi
@@ -12,7 +12,7 @@ Menjadi orkestrator riset produk Shopee dan Tokopedia dari web app CF Studio mel
 3. Pantau progres worker ekstensi di **3. Monitor Progres Live**; bila muncul peringatan captcha/login (`attention`), klik **Buka Tab Kerja** untuk menyelesaikan verifikasi di Chrome lalu klik **Lanjutkan**.
 4. Di **4. Layar Review Batch**:
    - Mode `manual_review` berhenti di **Gerbang Pre-Studio**: tinjau foto sumber pada `photoDock` ringkas (klik foto / **Perbesar Foto** untuk lightbox zoom), pilih foto alternatif dari **Galeri Hasil Scrape**, unggah foto pengganti (`upload/replace`), centang **Pakai Foto Asli (Lewati G-Labs)** jika foto asli sudah bersih, isi catatan seleksi G-Labs, lalu klik **Proses G-Labs / Studio**.
-   - Setelah Studio selesai, tinjau perbandingan **Foto Studio** vs **Foto Sumber** (`Bandingkan Besar`), regenerasi foto bila perlu (**Ganti Foto & Regenerate Studio**), edit **Nama Final** / **USP** / **Deskripsi Final**, simpan perubahan inline, lalu klik **Setujui & Masuk Katalog** untuk menerbitkan item ke `product_extractions` (`usp_approved=true`) dan menautkan affiliate ke brand tujuan.
+   - Setelah Studio selesai, tinjau perbandingan **Foto Studio** vs **Foto Sumber** (`Bandingkan Besar`), regenerasi atau ulangi foto gagal/macet lewat **Retry Studio** / **Retry Studio Gagal/Macet** (**Ganti Foto & Regenerate Studio**), edit **Nama Final** / **USP** / **Deskripsi Final**, simpan perubahan inline, lalu klik **Setujui & Masuk Katalog** untuk menerbitkan item ke `product_extractions` (`usp_approved=true`) dan menautkan affiliate ke brand tujuan.
    - Dari toolbar header detail batch (mulai item valid tersedia hingga `published`), klik **Unduh Laporan CSV** (`laporan-riset-<batchId>.csv`) berisi kolom `nama_produk`, `url_marketplace` kanonik, dan `url_affiliate` terdeduplikasi; saat batch `published` atau sudah memiliki item terpublikasi, tersedia pemilih cakupan (**Hanya yang dipublish** default vs **Semua hasil valid**).
 
 ## Terhubung dengan

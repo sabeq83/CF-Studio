@@ -28,8 +28,18 @@ const {
 const {
   processTokopediaResearchJob,
   promoteOperatorResearchCandidates,
+  serializeOperatorResearchCandidate,
   startOperatorProductResearch
 } = await import('../lib/research-operator-service.js');
+const {
+  DEFAULT_PRODUCT_PHOTO_GLABS_MODEL,
+  generateWithGlabs,
+  resolveProductPhotoGlabsModel
+} = await import('../lib/product-photo-providers/glabs.js');
+const {
+  isGlabsPolicyOrRejectedError,
+  normalizeGlabsImageModel
+} = await import('../lib/webhook-client.js');
 const { POST: startRoutePost } = await import('../app/api/operator/v2/research/start/route.js');
 const { GET: statusRouteGet } = await import('../app/api/operator/v2/research/status/route.js');
 const { GET: candidatesRouteGet } = await import('../app/api/operator/v2/research/candidates/route.js');
@@ -458,4 +468,147 @@ test('Research Produk MCP Operator: scope 403, tenant/brand isolation, preview d
   }));
   assert.equal(catDenied.status, 403);
   assert.equal((await catDenied.json()).code, 'BRAND_FORBIDDEN');
+});
+
+test('G-Labs product photo model resolution, studio_error exposure, and failed item retry', async t => {
+  // 1. Model normalization & non-Pro default (never falls back to webhook_image_model)
+  assert.equal(DEFAULT_PRODUCT_PHOTO_GLABS_MODEL, 'nano_banana_2');
+  assert.equal(resolveProductPhotoGlabsModel(null), 'nano_banana_2');
+  assert.equal(resolveProductPhotoGlabsModel(''), 'nano_banana_2');
+  assert.equal(resolveProductPhotoGlabsModel('nano_banana'), 'nano_banana_2');
+  assert.equal(normalizeGlabsImageModel('nano_banana_2_lite'), 'nano_banana_2_lite');
+  assert.equal(normalizeGlabsImageModel('nano_banana_3'), 'nano_banana_3');
+  assert.equal(isGlabsPolicyOrRejectedError('PUBLIC_ERROR_UNUSUAL_ACTIVITY'), true);
+
+  let calledWith = null;
+  const glabsRes = await generateWithGlabs(
+    { referenceImage: 'data:image/png;base64,AA==', prompt: 'Clean studio photo', tenantId: 'default_tenant' },
+    {
+      getSettingFn: async key => (key === 'webhook_image_model' ? 'nano_banana_pro' : null),
+      generateImageFn: async args => {
+        calledWith = args;
+        return { task_id: 'tsk_nonpro_1', effective_model: args.model };
+      }
+    }
+  );
+  assert.equal(calledWith.model, 'nano_banana_2');
+  assert.equal(calledWith.fallbackOnReject, true);
+  assert.equal(glabsRes.model, 'nano_banana_2');
+
+  // 2. serializeOperatorResearchCandidate exposes studio_error & studio_provider
+  const serializedFailed = serializeOperatorResearchCandidate({
+    id: 'ri_fail_1',
+    item_key: 'https://www.tokopedia.com/toko/loyang',
+    studio_mode: 'clean',
+    studio_status: 'failed',
+    studio_provider: 'glabs',
+    studio_error: 'PUBLIC_ERROR_UNUSUAL_ACTIVITY',
+    raw_product: { name: 'Loyang Kue', price_idr: 55000 }
+  }, { marketplace: 'tokopedia' });
+  assert.equal(serializedFailed.studio_provider, 'glabs');
+  assert.equal(serializedFailed.studio_error, 'PUBLIC_ERROR_UNUSUAL_ACTIVITY');
+  assert.equal(serializedFailed.error, 'PUBLIC_ERROR_UNUSUAL_ACTIVITY');
+
+  // 3. Retry previously failed / stuck processing item via promoteOperatorResearchCandidates
+  const suffix = `${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`;
+  const tntId = `tnt_retry_${suffix}`;
+  const brandId = `brd_retry_${suffix}`;
+  const createdProducts = [];
+  let batchId = null;
+
+  await pgQuery(`INSERT INTO tenants (id, name, slug, timezone, status) VALUES ($1, $2, $3, 'Asia/Jakarta', 'active')`, [tntId, `Retry ${suffix}`, `retry-${suffix}`]);
+  await pgQuery(`INSERT INTO brand_profiles (id, tenant_id, brand_name, tone_of_voice, visual_signature) VALUES ($1, $2, 'Retry Brand', 'Informatif', 'Clean studio')`, [brandId, tntId]);
+
+  t.after(async () => {
+    if (batchId) await pgQuery(`DELETE FROM research_batches WHERE id = $1`, [batchId]).catch(() => {});
+    for (const pid of createdProducts) {
+      await pgQuery(`DELETE FROM brand_products WHERE product_id = $1`, [pid]).catch(() => {});
+      await pgQuery(`DELETE FROM product_extractions WHERE id = $1`, [pid]).catch(() => {});
+    }
+    await pgQuery(`DELETE FROM brand_profiles WHERE id = $1`, [brandId]).catch(() => {});
+    await pgQuery(`DELETE FROM tenants WHERE id = $1`, [tntId]).catch(() => {});
+    await fs.promises.rm(path.join(process.cwd(), 'public', 'uploads', 'research-batches', tntId), { recursive: true, force: true }).catch(() => {});
+    await fs.promises.rm(path.join(process.cwd(), 'public', 'uploads', 'products', tntId), { recursive: true, force: true }).catch(() => {});
+    await closePgPool();
+  });
+
+  const started = await startOperatorProductResearch({
+    identity: { tenantId: tntId, actor: 'op_retry', isMaster: false, allowedBrandIds: [brandId] },
+    body: { keywords: ['loyang kue'], brand_id: brandId },
+    deps: { triggerQueue: false }
+  });
+  batchId = started.batch_id;
+
+  const copyJson = JSON.stringify({
+    nama_final: 'Loyang Kue Bolu Anti Lengket',
+    deskripsi_final: 'Loyang kue bolu berbahan kokoh anti lengket yang merata menghantarkan panas untuk memanggang bolu dan marmer cake rumahan.',
+    usp: '- Lapisan anti lengket\n- Panas merata\n- Mudah dibersihkan',
+    pain_point: 'Adonan kue lengket dan susah dilepas dari loyang.',
+    target_audience: 'Pembuat kue rumahan',
+    kategori: 'Peralatan Dapur',
+    tags: 'loyang, kue, bolu',
+    sumber_klaim: 'deskripsi listing',
+    relevan_kata_kunci: true
+  });
+  const mockCopyFetch = async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [{ text: copyJson }] } }]
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const mockImgFetch = async () => new Response(ONE_PIXEL_PNG_BUFFER, { status: 200, headers: { 'content-type': 'image/png' } });
+
+  await processTokopediaResearchJob(
+    { tenant_id: tntId, batch_id: batchId, keywords: ['loyang kue'] },
+    { id: 99999, tenant_id: tntId },
+    {
+      fetchImpl: mockImgFetch,
+      copyDeps: { fetchImpl: mockCopyFetch, apiKeyOverride: 'TEST_MOCK_API_KEY', modelOverride: 'gemini-2.5-flash' },
+      searchExecutor: async ({ keyword }) => ({
+        success: true,
+        blocked: false,
+        items: [{
+          rank: 1,
+          keyword,
+          marketplace: 'tokopedia',
+          product_url: 'https://www.tokopedia.com/tokoku/loyang-bolu-anti-lengket',
+          name: 'Loyang Bolu Anti Lengket',
+          price_idr: 55000,
+          description: 'Loyang kue bolu anti lengket.',
+          gallery_urls: ['https://images.tokopedia.net/img/cache/700/sample-loyang.png']
+        }]
+      })
+    }
+  );
+
+  // Simulate previous failed Studio run on the item
+  const itemRow = (await pgQuery(`SELECT id FROM research_items WHERE batch_id = $1 LIMIT 1`, [batchId])).rows[0];
+  await pgQuery(
+    `UPDATE research_batches SET status = 'ready_for_review', execution_mode = 'full_auto' WHERE id = $1`,
+    [batchId]
+  );
+  await pgQuery(
+    `UPDATE research_items SET studio_status = 'failed', studio_provider = 'glabs', studio_task_id = 'old_task', studio_error = 'PUBLIC_ERROR_UNUSUAL_ACTIVITY' WHERE id = $1`,
+    [itemRow.id]
+  );
+
+  // Retry via promoteOperatorResearchCandidates -> clears old studio_error and completes with clean_photo_url
+  const retryRes = await promoteOperatorResearchCandidates({
+    identity: { tenantId: tntId, actor: 'op_retry', isMaster: false, allowedBrandIds: [brandId] },
+    body: { batch_id: batchId, item_ids: [itemRow.id], brand_id: brandId, execution_mode: 'full_auto', mode: 'execute' },
+    deps: {
+      fetchImpl: mockImgFetch,
+      studioDeps: {
+        fetchImpl: mockImgFetch,
+        resolveProductPhotoProvider: async () => 'glabs',
+        generateCleanProductPhoto: async () => ({ imageBuffer: ONE_PIXEL_PNG_BUFFER, provider: 'glabs' })
+      }
+    }
+  });
+  assert.equal(retryRes.success, true);
+  assert.equal(retryRes.status, 'published');
+  assert.ok(retryRes.published[0].clean_photo_url);
+  createdProducts.push(retryRes.published[0].product_id);
+
+  const afterItem = (await pgQuery(`SELECT studio_status, studio_error, clean_photo_url FROM research_items WHERE id = $1`, [itemRow.id])).rows[0];
+  assert.equal(afterItem.studio_status, 'completed');
+  assert.equal(afterItem.studio_error, null);
+  assert.ok(afterItem.clean_photo_url);
 });

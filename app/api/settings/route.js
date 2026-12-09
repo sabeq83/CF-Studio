@@ -15,6 +15,8 @@ import {
   clampProductRefStaggerSec,
   validateProductRefLaneSettings
 } from '@/lib/product-ref-lane-settings';
+import { normalizeGlabsImageModel } from '@/lib/webhook-client';
+import { DEFAULT_PRODUCT_PHOTO_GLABS_MODEL } from '@/lib/product-photo-providers/glabs';
 
 function requireSettingsAdmin(request) {
   const user = getCurrentUser(request);
@@ -114,7 +116,7 @@ export const GET = withTenantContext(async (request, _context, user) => {
         // Product Photo Pipeline
         product_photo_provider: await getSetting('product_photo_provider') || 'glabs',
         product_photo_gemini_model: await getSetting('product_photo_gemini_model') || 'gemini-2.0-flash-exp-image-generation',
-        product_photo_glabs_model: await getSetting('product_photo_glabs_model') || '',
+        product_photo_glabs_model: normalizeGlabsImageModel(await getSetting('product_photo_glabs_model') || DEFAULT_PRODUCT_PHOTO_GLABS_MODEL),
         product_photo_auto_approve: Number(await getSetting('product_photo_auto_approve') || 0),
         // Repliz API Credentials
         repliz_api_url: await getSetting('repliz_api_url') || 'https://api.repliz.com',
@@ -252,6 +254,7 @@ export const POST = withTenantContext(async (request, _context, user) => {
     // Product Photo Pipeline
     if (product_photo_provider !== undefined) await setSetting('product_photo_provider', product_photo_provider);
     if (product_photo_gemini_model !== undefined) await setSetting('product_photo_gemini_model', product_photo_gemini_model);
+    if (product_photo_glabs_model !== undefined) await setSetting('product_photo_glabs_model', normalizeGlabsImageModel(product_photo_glabs_model));
     if (repliz_api_url !== undefined) await setSetting('repliz_api_url', repliz_api_url);
     if (isNewSecret(repliz_access_key)) await setSetting('repliz_access_key', repliz_access_key);
     if (isNewSecret(repliz_secret_key)) await setSetting('repliz_secret_key', repliz_secret_key);
