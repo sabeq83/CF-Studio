@@ -27,6 +27,7 @@ function effectiveStatus(cred) {
 export default function McpAccessManagementPage() {
   const [credentials, setCredentials] = useState([]);
   const [tenants, setTenants] = useState([]);
+  const [brands, setBrands] = useState([]);
   const [presets, setPresets] = useState([]);
   const [availableScopes, setAvailableScopes] = useState([]);
   const [sampleTools, setSampleTools] = useState([]);
@@ -47,6 +48,8 @@ export default function McpAccessManagementPage() {
     tenant_id: 'default_tenant',
     allowed_tenant_ids: [],
     scopes: ['content:read', 'content:create', 'automation:read'],
+    limitBrands: false,
+    allowed_brand_ids: [],
     limitTools: false,
     allowed_tools: [],
     expires_at: '',
@@ -70,6 +73,14 @@ export default function McpAccessManagementPage() {
 
   const tenantLabel = id => tenantMap.get(id)?.name || id;
 
+  const brandMap = useMemo(() => {
+    const m = new Map();
+    for (const b of brands) m.set(b.id, b);
+    return m;
+  }, [brands]);
+
+  const brandLabel = id => brandMap.get(id)?.brand_name || id;
+
   const remoteHosts = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mcp.cfstudio.local';
     const httpsMcp = origin.startsWith('https://') ? `${origin}/mcp` : 'https://mcp.domain-anda.com/mcp';
@@ -90,6 +101,7 @@ export default function McpAccessManagementPage() {
       }
       setCredentials(data.credentials || []);
       setTenants(data.tenants || []);
+      setBrands(data.brands || []);
       setPresets(data.presets || []);
       setAvailableScopes(data.available_scopes || []);
       setSampleTools(data.sample_tools || []);
@@ -153,6 +165,8 @@ export default function McpAccessManagementPage() {
       tenant_id: defaultTnt,
       allowed_tenant_ids: [],
       scopes: defaultPreset ? [...defaultPreset.scopes] : ['content:read', 'content:create', 'automation:read'],
+      limitBrands: false,
+      allowed_brand_ids: [],
       limitTools: false,
       allowed_tools: [],
       expires_at: '',
@@ -170,6 +184,8 @@ export default function McpAccessManagementPage() {
       tenant_id: cred.tenant_id,
       allowed_tenant_ids: Array.isArray(cred.allowed_tenant_ids) ? cred.allowed_tenant_ids : [],
       scopes: Array.isArray(cred.scopes) ? cred.scopes : [],
+      limitBrands: Array.isArray(cred.allowed_brand_ids),
+      allowed_brand_ids: Array.isArray(cred.allowed_brand_ids) ? cred.allowed_brand_ids : [],
       limitTools: Array.isArray(cred.allowed_tools),
       allowed_tools: Array.isArray(cred.allowed_tools) ? cred.allowed_tools : [],
       expires_at: toLocalDatetimeInput(cred.expires_at),
@@ -211,10 +227,16 @@ export default function McpAccessManagementPage() {
     setSaving(true);
     setFormError('');
     const isMaster = formState.scopes.includes('tenant:superadmin');
+    const accessibleTenantSet = new Set([formState.tenant_id, ...formState.allowed_tenant_ids]);
+    const validSelectedBrands = formState.allowed_brand_ids.filter(bid => {
+      const b = brandMap.get(bid);
+      return b && accessibleTenantSet.has(b.tenant_id);
+    });
     const payload = {
       name: cleanName,
       tenant_id: formState.tenant_id,
       allowed_tenant_ids: isMaster ? [] : formState.allowed_tenant_ids.filter(id => id !== formState.tenant_id),
+      allowed_brand_ids: isMaster ? null : (formState.limitBrands ? validSelectedBrands : null),
       scopes: formState.scopes,
       allowed_tools: formState.limitTools ? formState.allowed_tools : null,
       expires_at: formState.expires_at ? new Date(formState.expires_at).toISOString() : null,
@@ -877,6 +899,11 @@ export default function McpAccessManagementPage() {
                                   ? `Batas tool: ${cred.allowed_tools.length} tool`
                                   : 'Tool: semua tool sesuai scope'}
                               </div>
+                              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                                {Array.isArray(cred.allowed_brand_ids)
+                                  ? `Batas brand: ${cred.allowed_brand_ids.length ? cred.allowed_brand_ids.map(brandLabel).join(', ') : '0 brand'}`
+                                  : 'Brand: semua brand di tenant izin'}
+                              </div>
                             </td>
                             <td>
                               <span
@@ -1223,6 +1250,46 @@ export default function McpAccessManagementPage() {
                       );
                     })}
                   </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Pembatasan Brand (Opsional)
+                    </span>
+                    <label htmlFor="limit-brands-toggle" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                      <input
+                        id="limit-brands-toggle"
+                        type="checkbox"
+                        disabled={isFormMaster}
+                        checked={formState.limitBrands && !isFormMaster}
+                        onChange={e => setFormState(prev => ({ ...prev, limitBrands: e.target.checked }))}
+                      />
+                      Batasi ke brand tertentu
+                    </label>
+                  </div>
+                  {!isFormMaster && formState.limitBrands && (
+                    <div className="mcp-checkbox-grid">
+                      {brands
+                        .filter(b => b.tenant_id === formState.tenant_id || formState.allowed_tenant_ids.includes(b.tenant_id))
+                        .map(b => (
+                          <label key={b.id} htmlFor={`brd_${b.id}`} className="mcp-check-card">
+                            <input
+                              id={`brd_${b.id}`}
+                              type="checkbox"
+                              checked={formState.allowed_brand_ids.includes(b.id)}
+                              onChange={() => toggleArrayField('allowed_brand_ids', b.id)}
+                              style={{ width: 18, height: 18, marginTop: 2 }}
+                            />
+                            <span>
+                              <strong>{b.brand_name}</strong>
+                              <br />
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)' }}>{b.id}</span>
+                            </span>
+                          </label>
+                        ))}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

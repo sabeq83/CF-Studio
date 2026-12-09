@@ -1867,6 +1867,84 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       request('/api/operator/v2/product-research/submit', { body: { candidate_refs, mode } })
   );
 
+  // 5c. Product Research v2 (/research — server-side Tokopedia keyword research)
+  register(
+    'cf_start_product_research',
+    'Start an asynchronous Product Research batch for Tokopedia keywords via the /research pipeline (saves into research_batches & research_items). Requires scope product_research:run. Default auto_promote=false so candidates stay staged for review.',
+    {
+      keywords: z.array(z.string().trim().min(1).max(150)).min(1).max(15),
+      brand_id: z.string().trim().min(1).max(128).optional(),
+      marketplace: z.enum(['tokopedia']).default('tokopedia'),
+      sort_by: z.enum(['relevance', 'sales', 'rating']).default('relevance'),
+      max_products_per_keyword: z.number().int().min(1).max(30).default(10),
+      execution_mode: z.enum(['manual_review', 'full_auto']).default('manual_review'),
+      filters: z.object({
+        min_sold: z.number().nonnegative().optional(),
+        min_rating: z.number().min(0).max(5).optional(),
+        min_price: z.number().nonnegative().optional()
+      }).optional(),
+      auto_promote: z.boolean().default(false),
+      name: z.string().max(200).optional()
+    },
+    false,
+    args => request('/api/operator/v2/research/start', { body: args })
+  );
+
+  register(
+    'cf_get_product_research_status',
+    'Get real-time status (queued, running, completed, partial, failed), per-keyword progress, honest marketplace block/captcha errors, and collected item counts for a Product Research batch or job. Requires scope product_research:read.',
+    {
+      batch_id: z.string().trim().min(1).max(128).optional(),
+      job_id: z.union([z.string(), z.number()]).transform(v => String(v).trim()).optional()
+    },
+    true,
+    ({ batch_id, job_id }) => {
+      if (!batch_id && !job_id) {
+        return { success: false, error_code: 'VALIDATION_ERROR', error: 'Sertakan minimal satu dari batch_id atau job_id.' };
+      }
+      const params = new URLSearchParams();
+      if (batch_id) params.set('batch_id', batch_id);
+      if (job_id) params.set('job_id', job_id);
+      return request(`/api/operator/v2/research/status?${params.toString()}`);
+    }
+  );
+
+  register(
+    'cf_list_product_research_candidates',
+    'List scraped Product Research items (research_items) by batch_id with full verdict metadata: price_idr, sold_count, rating, review_count, commission_rate, description, gallery_urls, selected_photo_index, studio_mode, clean_photo_status, and duplicate_product_id. Requires scope product_research:read.',
+    {
+      batch_id: z.string().trim().min(1).max(128),
+      keyword: z.string().max(150).optional(),
+      only_valid: z.boolean().default(false),
+      limit: z.number().int().min(1).max(100).default(50)
+    },
+    true,
+    ({ batch_id, keyword, only_valid, limit }) => {
+      const params = new URLSearchParams({
+        batch_id,
+        only_valid: String(Boolean(only_valid)),
+        limit: String(limit)
+      });
+      if (keyword) params.set('keyword', keyword);
+      return request(`/api/operator/v2/research/candidates?${params.toString()}`);
+    }
+  );
+
+  register(
+    'cf_promote_product_research_candidates',
+    'Preview or execute promotion of selected Product Research items (mode "preview" is read-only default; mode "execute" requires explicit approval). execution_mode="manual_review" stages items at Gerbang Pre-Studio in /research; "full_auto" runs copywriter + Studio + catalog publish. Requires scope product_research:mcp_promote.',
+    {
+      batch_id: z.string().trim().min(1).max(128),
+      item_ids: z.array(z.string().trim().min(1).max(128)).min(1).max(50),
+      brand_id: z.string().trim().min(1).max(128).optional(),
+      execution_mode: z.enum(['manual_review', 'full_auto']).optional(),
+      studio_mode: z.enum(['clean', 'use_original']).optional(),
+      mode: z.enum(['preview', 'execute']).default('preview')
+    },
+    false,
+    args => request('/api/operator/v2/research/promote', { body: args })
+  );
+
   register(
     'cf_upload_product_photo',
     'Upload or replace the raw or clean photo for an existing catalog product (supports photo_base64, photo_url, or local photo_file_path).',

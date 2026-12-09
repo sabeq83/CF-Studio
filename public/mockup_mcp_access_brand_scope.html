@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mockup Akses MCP &amp; Operator: Pembatasan Brand</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --input-bg: #0c1422;
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f4f6fa;
+      --surface: #ffffff;
+      --surface-raised: #f8fafc;
+      --surface-interactive: #eef2f7;
+      --input-bg: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --border-subtle: #cbd5e1;
+      --border-strong: #94a3b8;
+      --action-primary: #0f766e;
+      --action-primary-hover: #0d9488;
+      --on-action-primary: #ffffff;
+      --status-info: #1d4ed8;
+      --status-info-soft: rgba(29, 78, 216, 0.1);
+      --status-success: #15803d;
+      --status-success-soft: rgba(21, 128, 61, 0.1);
+      --status-warning: #b45309;
+      --status-warning-soft: rgba(180, 83, 9, 0.1);
+      --focus-ring: #4f46e5;
+      --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+    button, input, select {
+      font: inherit;
+    }
+    button, select, input[type="checkbox"], label[for] {
+      cursor: pointer;
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .shell {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      line-height: 1.25;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+    .btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .btn:hover {
+      background: var(--surface-interactive);
+    }
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .field-row { grid-template-columns: 1fr; }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .input, .select {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+    }
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 8px;
+    }
+    .check-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      min-height: 44px;
+    }
+    .check-card input {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+    .badge-info {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+    .badge-success {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+    .badge-warning {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+    pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .preset-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .preset-btn[aria-pressed="true"] {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Mockup Akses MCP &amp; Operator: Pembatasan Brand</h1>
+        <p class="subtitle">Simulasi penambahan kontrol <code>allowed_brand_ids_json</code> dan preset Paperclip Affiliate di <code>/settings/mcp-access</code>.</p>
+      </div>
+      <button type="button" id="themeToggle" class="btn" aria-pressed="true">Mode Gelap / Terang</button>
+    </header>
+
+    <main class="grid">
+      <section class="card" aria-labelledby="formTitle">
+        <h2 id="formTitle">Form Kredensial Operator</h2>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="credName" class="label">Nama PC / Operator</label>
+            <input id="credName" class="input" type="text" value="Paperclip Affiliate" />
+          </div>
+          <div class="field">
+            <label for="defaultTenant" class="label">Default Tenant</label>
+            <select id="defaultTenant" class="select">
+              <option value="default_tenant">default_tenant (Utama)</option>
+              <option value="tnt_kawankarier">tnt_kawankarier</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">Profil Privilege Cepat (Preset Scope)</span>
+          <div class="preset-row" id="presetRow"></div>
+        </div>
+
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span class="label">Pembatasan Brand (Opsional, Kompatibel Mundur)</span>
+            <label for="limitBrandsToggle" style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;color:var(--text-secondary);">
+              <input id="limitBrandsToggle" type="checkbox" checked />
+              Batasi ke brand tertentu
+            </label>
+          </div>
+          <p id="brandHint" style="margin:0;font-size:0.8rem;color:var(--text-muted);">
+            Saat tidak dicentang (<code>null</code>), kredensial dapat mengakses seluruh brand pada tenant yang diizinkan.
+          </p>
+          <div class="check-grid" id="brandGrid"></div>
+        </div>
+
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span class="label">Pembatasan Tool MCP (Opsional)</span>
+            <label for="limitToolsToggle" style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;color:var(--text-secondary);">
+              <input id="limitToolsToggle" type="checkbox" checked />
+              Batasi ke daftar tool tertentu
+            </label>
+          </div>
+          <div class="check-grid" id="toolGrid"></div>
+        </div>
+      </section>
+
+      <aside class="card" aria-labelledby="previewTitle">
+        <h2 id="previewTitle">Pratinjau Kebijakan &amp; Tampilan Tabel</h2>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <span class="label">Badge pada Tabel Kredensial</span>
+          <div class="badge-row" id="badgePreview"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <span class="label">Payload JSON API (<code>POST /api/v2/operator-credentials</code>)</span>
+          <pre id="jsonPreview"></pre>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <span class="label">Perilaku Isolasi</span>
+          <ul style="margin:0;padding-left:18px;font-size:0.84rem;color:var(--text-secondary);">
+            <li><code>cf_switch_tenant</code> ke tenant lain ditolak <code>403 TENANT_FORBIDDEN</code>.</li>
+            <li>Akses brand di luar <code>allowed_brand_ids</code> ditolak <code>403 BRAND_FORBIDDEN</code>.</li>
+            <li>Tool di luar <code>allowed_tools</code> ditolak <code>403 TOOL_FORBIDDEN</code>.</li>
+            <li>Endpoint publish sosmed &amp; tanpa scope ditolak <code>403 OPERATOR_SCOPE_FORBIDDEN</code>.</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = [
+      {
+        id: 'paperclip_affiliate',
+        label: 'Paperclip Affiliate',
+        scopes: ['content:read', 'product_research:read', 'product_research:run', 'product_research:mcp_promote']
+      },
+      {
+        id: 'viewer',
+        label: 'Viewer / Auditor',
+        scopes: ['content:read', 'automation:read']
+      },
+      {
+        id: 'full_tenant_operator',
+        label: 'Full Tenant Operator',
+        scopes: ['content:read', 'content:create', 'content:approve', 'automation:read', 'automation:write', 'publishing:approve', 'product_research:read']
+      }
+    ];
+
+    const SAMPLE_BRANDS = [
+      { id: 'brand_nutribake', tenant_id: 'default_tenant', brand_name: 'NutriBake' },
+      { id: 'brand_dapurbotani', tenant_id: 'default_tenant', brand_name: 'Dapur Botani' },
+      { id: 'brand_kawankarier', tenant_id: 'default_tenant', brand_name: 'KawanKarier' },
+      { id: 'brand_other_tnt', tenant_id: 'tnt_kawankarier', brand_name: 'KawanKarier Workspace' }
+    ];
+
+    const SAMPLE_TOOLS = [
+      'cf_whoami',
+      'cf_list_brand_profiles',
+      'cf_search_catalog',
+      'cf_get_product_detail',
+      'cf_start_product_research',
+      'cf_get_product_research_status',
+      'cf_list_product_research_candidates',
+      'cf_promote_product_research_candidates',
+      'cf_create_publishing_job'
+    ];
+
+    const state = {
+      presetId: 'paperclip_affiliate',
+      scopes: [...PRESETS[0].scopes],
+      tenantId: 'default_tenant',
+      limitBrands: true,
+      allowedBrandIds: ['brand_nutribake'],
+      limitTools: true,
+      allowedTools: [
+        'cf_whoami',
+        'cf_list_brand_profiles',
+        'cf_search_catalog',
+        'cf_get_product_detail',
+        'cf_start_product_research',
+        'cf_get_product_research_status',
+        'cf_list_product_research_candidates',
+        'cf_promote_product_research_candidates'
+      ]
+    };
+
+    const htmlEl = document.documentElement;
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      htmlEl.setAttribute('data-theme', next);
+    });
+
+    document.getElementById('defaultTenant').addEventListener('change', (e) => {
+      state.tenantId = e.target.value;
+      render();
+    });
+
+    document.getElementById('limitBrandsToggle').addEventListener('change', (e) => {
+      state.limitBrands = e.target.checked;
+      render();
+    });
+
+    document.getElementById('limitToolsToggle').addEventListener('change', (e) => {
+      state.limitTools = e.target.checked;
+      render();
+    });
+
+    document.getElementById('credName').addEventListener('input', render);
+
+    function render() {
+      const presetRow = document.getElementById('presetRow');
+      presetRow.innerHTML = '';
+      PRESETS.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn';
+        btn.textContent = p.label;
+        btn.setAttribute('aria-pressed', String(state.presetId === p.id));
+        btn.addEventListener('click', () => {
+          state.presetId = p.id;
+          state.scopes = [...p.scopes];
+          render();
+        });
+        presetRow.appendChild(btn);
+      });
+
+      const brandGrid = document.getElementById('brandGrid');
+      brandGrid.innerHTML = '';
+      brandGrid.style.display = state.limitBrands ? 'grid' : 'none';
+      const visibleBrands = SAMPLE_BRANDS.filter((b) => b.tenant_id === state.tenantId);
+      visibleBrands.forEach((b) => {
+        const label = document.createElement('label');
+        label.className = 'check-card';
+        label.setAttribute('for', 'chk_' + b.id);
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = 'chk_' + b.id;
+        input.checked = state.allowedBrandIds.includes(b.id);
+        input.addEventListener('change', () => {
+          if (input.checked) {
+            state.allowedBrandIds.push(b.id);
+          } else {
+            state.allowedBrandIds = state.allowedBrandIds.filter((id) => id !== b.id);
+          }
+          renderPreview();
+        });
+        const span = document.createElement('span');
+        span.innerHTML = '<strong>' + b.brand_name + '</strong><br><span class="mono">' + b.id + '</span>';
+        label.appendChild(input);
+        label.appendChild(span);
+        brandGrid.appendChild(label);
+      });
+
+      const toolGrid = document.getElementById('toolGrid');
+      toolGrid.innerHTML = '';
+      toolGrid.style.display = state.limitTools ? 'grid' : 'none';
+      SAMPLE_TOOLS.forEach((tool) => {
+        const label = document.createElement('label');
+        label.className = 'check-card';
+        label.setAttribute('for', 'tool_' + tool);
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = 'tool_' + tool;
+        input.checked = state.allowedTools.includes(tool);
+        input.addEventListener('change', () => {
+          if (input.checked) {
+            state.allowedTools.push(tool);
+          } else {
+            state.allowedTools = state.allowedTools.filter((t) => t !== tool);
+          }
+          renderPreview();
+        });
+        const span = document.createElement('span');
+        span.className = 'mono';
+        span.textContent = tool;
+        label.appendChild(input);
+        label.appendChild(span);
+        toolGrid.appendChild(label);
+      });
+
+      renderPreview();
+    }
+
+    function renderPreview() {
+      const badgePreview = document.getElementById('badgePreview');
+      const brandLabel = state.limitBrands
+        ? 'Brand: ' + (state.allowedBrandIds.length ? state.allowedBrandIds.join(', ') : '0 dipilih')
+        : 'Semua Brand';
+      badgePreview.innerHTML =
+        '<span class="badge badge-info">Default: ' + state.tenantId + '</span>' +
+        '<span class="badge badge-success">' + brandLabel + '</span>' +
+        '<span class="badge badge-warning">is_master: false</span>';
+
+      const payload = {
+        name: document.getElementById('credName').value.trim() || 'Paperclip Affiliate',
+        tenant_id: state.tenantId,
+        allowed_tenant_ids: [],
+        allowed_brand_ids: state.limitBrands ? state.allowedBrandIds : null,
+        scopes: state.scopes,
+        allowed_tools: state.limitTools ? state.allowedTools : null
+      };
+      document.getElementById('jsonPreview').textContent = JSON.stringify(payload, null, 2);
+    }
+
+    render();
+  </script>
+</body>
+</html>

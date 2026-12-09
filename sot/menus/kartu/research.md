@@ -1,10 +1,10 @@
 # Kartu Menu: Product Research
 
-Terakhir dicek: 2 Desember 2026 · Versi aplikasi: v2.77.1
+Terakhir dicek: 9 Desember 2026 · Versi aplikasi: fitur/mcp-product-research
 Alamat: `/research` · Kelompok: PLANNING · Kunci izin menu: `product_research`
 
 ## Fungsi
-Menjadi orkestrator riset produk Shopee dan Tokopedia dari web app CF Studio melalui bridge `chrome.runtime.sendMessage` ke ekstensi Chrome `CF_Extension_v2`, lengkap dengan AI Copywriter Gemini di backend, Gerbang Pre-Studio (`manual_review` / `full_auto`), pembersihan foto katalog putih G-Labs, dan publikasi langsung ke `Product Database`.
+Menjadi orkestrator riset produk Shopee dan Tokopedia dari web app CF Studio melalui bridge `chrome.runtime.sendMessage` ke ekstensi Chrome `CF_Extension_v2`, serta jalur server-side asinkron Tokopedia via MCP (`research_tokopedia`), lengkap dengan AI Copywriter Gemini di backend, Gerbang Pre-Studio (`manual_review` / `full_auto`), pembersihan foto katalog putih G-Labs, dan publikasi langsung ke `Product Database`.
 
 ## Alur pakai
 1. Buka **PLANNING → Product Research** (`/research`), hubungkan ID ekstensi `CF_Extension_v2` dari `chrome://extensions` dengan **Uji Koneksi (Ping)** (bagian ID ringkas otomatis saat sudah terhubung; gunakan **Ubah ID** untuk mengganti).
@@ -17,6 +17,7 @@ Menjadi orkestrator riset produk Shopee dan Tokopedia dari web app CF Studio mel
 
 ## Terhubung dengan
 - **Ekstensi Chrome `CF_Extension_v2`**: bridge eksternal `ping`, `startBatch`, `getState`, `pause`, `resume`, `retryPage`, `skip`, `retrySync`, `focusTab` (dibatasi `externally_connectable` + `RESEARCH_BRIDGE_ORIGINS` / CORS `lib/research-cors.js`).
+- **Server-Side Tokopedia MCP Adapter**: `lib/tokopedia-research-adapter.js`, `lib/research-operator-service.js`, queue `research_tokopedia` (`lib/scheduler.js`), endpoint `/api/operator/v2/research/*`, dan 4 tool MCP (`cf_start_product_research`, `cf_get_product_research_status`, `cf_list_product_research_candidates`, `cf_promote_product_research_candidates`).
 - **Gemini Key Pool & Brand Profiles**: `lib/research-copywriter.js` memakai Gemini Key Pool tenant dan meneruskan link affiliate ke `brand_products` bila brand tujuan dipilih.
 - **G-Labs / Studio**: `lib/research-studio-service.js` mengirim pekerjaan foto katalog putih ke worker G-Labs dan mem-poll statusnya lewat `lib/campaign-scheduler.js`.
 - **Product Database**: item yang dipublikasikan disimpan ke `product_extractions` dengan deteksi duplikat URL (`canonical_url` / `normalized_source_url`) dan idempoten re-sync link affiliate.
