@@ -17,6 +17,57 @@ const PALETTE_FIELDS = [
   { key: 'light_accent', label: 'Light Accent (Kicker Terang)' }
 ];
 
+const NUTRIBAKE_SAMPLE_SLIDES = [
+  {
+    type: 'cover',
+    kicker: 'SARAPAN PRAKTIS',
+    judul: 'Oatmeal Panggang Pisang Tanpa Gula Tambahan',
+    sub: 'Siap dalam 25 menit dari bahan dapur harian, cocok untuk bekal kerja atau sarapan keluarga.',
+    catatan: 'Simpan 5 slide panduan takaran, langkah panggang, dan tips tekstur lembut.'
+  },
+  {
+    type: 'compare',
+    kicker: 'PILIHAN BAHAN',
+    judul: 'Beda Tekstur Tepung Terigu vs Oat Halus',
+    blok: [
+      { status: 'warn', label: 'Tepung Terigu Putih', judul: 'Serat Lebih Rendah & Cepat Menggumpal', isi: 'Membuat adonan cepat padat jika dipanggang ulang untuk stok beberapa hari.' },
+      { status: 'ok', label: 'Rolled Oat Diblender', judul: 'Tekstur Lembut & Mengenyangkan Lebih Lama', isi: 'Menjaga kelembapan alami saat dipadukan dengan pisang matang dan telur.' }
+    ],
+    catatan: 'Gunakan pisang ambon atau cavendish berbintik cokelat sebagai pemanis alami.'
+  },
+  {
+    type: 'produk',
+    kicker: 'PANDUAN TAKARAN NUTRIBAKE',
+    kategori: 'RESEP RUMAHAN SEHAT',
+    nama_produk: 'Baked Banana Oat (4 Porsi)',
+    spesifikasi: ['100g Rolled Oat', '2 Pisang Matang', '2 Butir Telur', '180°C · 22 Menit'],
+    poin: [
+      { label: 'PERSIAPAN SINGKAT', isi: 'Cukup haluskan pisang, aduk rata dengan telur, oat, dan sejumput kayu manis.' },
+      { label: 'PENYIMPANAN MEAL PREP', isi: 'Tahan hingga 3 hari di wadah tertutup dalam kulkas dan siap dihangatkan sebentar.' }
+    ],
+    sumber: 'Catatan dapur NutriBake · Peralatan: loyang ukuran 20x10 cm'
+  },
+  {
+    type: 'langkah',
+    kicker: 'LANGKAH PANGGANG',
+    judul: '3 Langkah Agar Bagian Tengah Tetap Lembap',
+    langkah: [
+      { judul: 'Panaskan Oven di 180°C Terlebih Dahulu', isi: 'Suhu stabil sejak awal membantu permukaan kecokelatan tanpa mengeringkan bagian dalam.' },
+      { judul: 'Diamkan Adonan 5 Menit Sebelum Dipanggang', isi: 'Beri waktu agar serat oat menyerap cairan dari pisang dan susu.' },
+      { judul: 'Lapisi Loyang dengan Kertas Baking', isi: 'Memudahkan potongan rapi tanpa perlu banyak olesan minyak tambahan.' }
+    ]
+  },
+  {
+    type: 'penutup',
+    kicker: 'MEAL PREP HARIAN',
+    judul: 'Siap Coba Menu Sarapan Minggu Ini?',
+    ringkas: 'Simpan panduan ini agar lebih mudah menyiapkan camilan dan sarapan sehat di rumah.',
+    cta_judul: 'Simpan Resep & Cek Peralatan Dapur di Bio',
+    cta_sub: 'Temukan rekomendasi loyang, timbangan dapur, dan variasi menu sehat lainnya dari NutriBake.',
+    kirim_data: 'Tulis di komentar: bahan sarapan favorit Anda untuk edisi resep berikutnya.'
+  }
+];
+
 function getStatusBadge(status) {
   if (status === 'approved') return { cls: styles.badgeApproved, label: 'Disetujui' };
   if (status === 'rejected') return { cls: styles.badgeRejected, label: 'Ditolak' };
@@ -90,11 +141,21 @@ export default function CarouselStudioPage() {
   const [newPhrase, setNewPhrase] = useState('');
   const [savingIdentity, setSavingIdentity] = useState(false);
 
+  // Test render / create carousel modal states
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [creatingCarousel, setCreatingCarousel] = useState(false);
+  const [createBrandId, setCreateBrandId] = useState('');
+  const [createIdentityId, setCreateIdentityId] = useState('');
+  const [createLayoutKey, setCreateLayoutKey] = useState('architectural_editorial_v1');
+  const [createTitle, setCreateTitle] = useState('');
+  const [createCaptionIg, setCreateCaptionIg] = useState('');
+  const [createSlidesJson, setCreateSlidesJson] = useState('');
+
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => {
       setToast((prev) => (prev === msg ? '' : prev));
-    }, 3600);
+    }, 3800);
   }, []);
 
   const loadData = useCallback(async () => {
@@ -146,6 +207,7 @@ export default function CarouselStudioPage() {
       if (e.key === 'Escape') {
         setRejectModalOpen(false);
         setLightboxIdx(null);
+        setCreateModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -170,6 +232,63 @@ export default function CarouselStudioPage() {
   );
 
   const wcagAudit = useMemo(() => validatePaletteWcagAA(identityForm.palette), [identityForm.palette]);
+
+  const openCreateModal = () => {
+    const preferredIdentity = identities.find((x) => x.identity_key === 'nutribake_id_v1') || identities[0] || null;
+    const defaultBrand = preferredIdentity?.brand_id || brands[0]?.id || '';
+    setCreateBrandId(defaultBrand);
+    setCreateIdentityId(preferredIdentity?.id || '');
+    setCreateLayoutKey(preferredIdentity?.default_layout_key || 'architectural_editorial_v1');
+    setCreateTitle('Oatmeal Panggang Pisang Tanpa Gula Tambahan');
+    setCreateCaptionIg(
+      'Sarapan praktis dari bahan dapur harian. Geser 5 slide untuk takaran lengkap, perbandingan tepung vs oat, dan tips memanggang agar tetap lembap.\n\nSimpan resep ini untuk meal prep minggu depan.'
+    );
+    setCreateSlidesJson(JSON.stringify(NUTRIBAKE_SAMPLE_SLIDES, null, 2));
+    setCreateModalOpen(true);
+  };
+
+  const handleCreateCarouselSubmit = async (e) => {
+    e.preventDefault();
+    let parsedSlides;
+    try {
+      parsedSlides = JSON.parse(createSlidesJson);
+      if (!Array.isArray(parsedSlides)) throw new Error('Slides harus berupa JSON array.');
+    } catch (parseErr) {
+      showToast(`Format JSON slides tidak valid: ${parseErr.message}`);
+      return;
+    }
+    setCreatingCarousel(true);
+    try {
+      const res = await fetch('/api/v2/carousels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand_id: createBrandId,
+          carousel_identity_id: createIdentityId || undefined,
+          layout_template_key: createLayoutKey,
+          title: createTitle.trim(),
+          slides: parsedSlides,
+          captions: {
+            default: createCaptionIg.trim(),
+            instagram: createCaptionIg.trim()
+          }
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal merender carousel.');
+      }
+      await loadData();
+      if (json.carousel_id) setSelectedProjectId(json.carousel_id);
+      setActiveTab('approval');
+      setCreateModalOpen(false);
+      showToast(`Render selesai: ${json.media_urls?.length || 0} slide PNG + kontak.png siap ditinjau.`);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setCreatingCarousel(false);
+    }
+  };
 
   const handleApproveOrReject = async (action, reason = '') => {
     if (!currentProject) return;
@@ -279,25 +398,34 @@ export default function CarouselStudioPage() {
 
   const currentCaptions = currentProject?.captions_json || {};
   const currentMediaUrls = Array.isArray(currentProject?.media_urls_json) ? currentProject.media_urls_json : [];
+  const createBrandIdentities = useMemo(
+    () => identities.filter((i) => !createBrandId || i.brand_id === createBrandId),
+    [identities, createBrandId]
+  );
 
   return (
-    <div className={styles.layout}>
+    <div className="app-layout">
       <Sidebar />
-      <main className={styles.main}>
-        <header className={styles.header}>
-          <div>
-            <h1>Carousel Studio</h1>
-            <p className={styles.subtitle}>
-              Tinjau contact sheet hasil render sebelum publikasi Repliz album berjalan, dan kelola identitas warna serta pagar klaim per brand.
-            </p>
+      <main className="main-content page-content-responsive">
+        <div className="page-container" style={{ maxWidth: '1440px' }}>
+          <div className={`page-header ${styles.headerRow}`}>
+            <div>
+              <h2>Carousel Studio</h2>
+              <p>
+                Tinjau contact sheet hasil render sebelum publikasi Repliz album berjalan, dan kelola identitas warna serta pagar klaim per brand.
+              </p>
+            </div>
+            <div className={styles.headerActions}>
+              <button type="button" className="btn btn-secondary" onClick={loadData} disabled={loading}>
+                {loading ? 'Memuat...' : 'Muat Ulang'}
+              </button>
+              <button type="button" className="btn btn-primary" onClick={openCreateModal} disabled={loading}>
+                + Buat &amp; Render Carousel
+              </button>
+            </div>
           </div>
-          <button type="button" className={styles.btn} onClick={loadData} disabled={loading}>
-            {loading ? 'Memuat...' : 'Muat Ulang'}
-          </button>
-        </header>
 
-        <nav className={styles.navRow} aria-label="Tab Carousel Studio">
-          <div className={styles.tabGroup} role="tablist">
+          <div className={styles.tabBar} role="tablist" aria-label="Tab Carousel Studio">
             <button
               type="button"
               role="tab"
@@ -319,532 +447,653 @@ export default function CarouselStudioPage() {
               <span className={styles.tabCount}>{identities.length}</span>
             </button>
           </div>
-        </nav>
 
-        {loading && (
-          <div className={styles.stateCard} role="status">
-            <h2>Memuat data Carousel Studio...</h2>
-            <p>Mengambil daftar draf carousel dan identitas brand untuk tenant aktif.</p>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className={styles.stateCard} role="alert">
-            <h2>Gagal memuat Carousel Studio</h2>
-            <p>{error}</p>
-            <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={loadData}>
-              Coba Lagi
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && activeTab === 'approval' && (
-          <section aria-label="Antrean Approval Carousel">
-            <div className={styles.filterBar}>
-              <div className={`${styles.field} ${styles.filterField}`}>
-                <label htmlFor="filterCarouselBrand">Brand</label>
-                <select
-                  id="filterCarouselBrand"
-                  className={styles.select}
-                  value={filterBrand}
-                  onChange={(e) => setFilterBrand(e.target.value)}
-                >
-                  <option value="all">Semua Brand</option>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.brand_name || b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className={`${styles.field} ${styles.filterField}`}>
-                <label htmlFor="filterCarouselStatus">Status Approval</label>
-                <select
-                  id="filterCarouselStatus"
-                  className={styles.select}
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                >
-                  <option value="all">Semua Status</option>
-                  <option value="pending_approval">Menunggu Approval</option>
-                  <option value="approved">Disetujui</option>
-                  <option value="rejected">Ditolak</option>
-                </select>
-              </div>
+          {loading && (
+            <div className={styles.stateCard} role="status">
+              <h2>Memuat data Carousel Studio...</h2>
+              <p>Mengambil daftar draf carousel dan identitas brand untuk tenant aktif.</p>
             </div>
+          )}
 
-            {filteredProjects.length === 0 ? (
-              <div className={styles.stateCard}>
-                <h2>Belum ada draf carousel untuk filter ini</h2>
-                <p>
-                  Buat carousel baru melalui agen MCP (cf_create_carousel) atau ubah filter Brand dan Status Approval.
-                </p>
-              </div>
-            ) : (
-              <div className={styles.approvalGrid}>
-                <aside className={styles.panel} aria-label="Daftar draf carousel">
-                  <div className={styles.panelHead}>
-                    <h2>Daftar Draf</h2>
-                    <span className={`${styles.badge} ${styles.badgeInfo}`}>{filteredProjects.length} draf</span>
-                  </div>
-                  <div className={styles.queueList}>
-                    {filteredProjects.map((proj) => {
-                      const st = getStatusBadge(proj.approval_status);
-                      const isActive = currentProject?.id === proj.id;
-                      const slideCount = Array.isArray(proj.media_urls_json) ? proj.media_urls_json.length : 0;
-                      return (
-                        <button
-                          key={proj.id}
-                          type="button"
-                          aria-pressed={isActive}
-                          className={`${styles.queueCard} ${isActive ? styles.queueCardActive : ''}`}
-                          onClick={() => setSelectedProjectId(proj.id)}
-                        >
-                          <div className={styles.queueTop}>
-                            <span className={styles.brandMini}>
-                              {proj.identity_logo_url && (
-                                <span className={styles.logoTileSm}>
-                                  <img
-                                    src={proj.identity_logo_url}
-                                    width={24}
-                                    height={24}
-                                    alt={`Logo ${proj.identity_label || proj.brand_name || 'Brand'}`}
-                                  />
-                                </span>
-                              )}
-                              <span className={styles.brandMiniName}>
-                                {proj.identity_label || proj.brand_name || proj.brand_id}
-                              </span>
-                            </span>
-                            <span className={`${styles.badge} ${st.cls}`}>{st.label}</span>
-                          </div>
-                          <div className={styles.queueTitle}>{proj.title}</div>
-                          <div className={styles.queueMeta}>
-                            <span>{slideCount} slide</span>
-                            <span>{proj.layout_template_key}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </aside>
+          {!loading && error && (
+            <div className={styles.stateCard} role="alert">
+              <h2>Gagal memuat Carousel Studio</h2>
+              <p>{error}</p>
+              <button type="button" className="btn btn-primary" onClick={loadData}>
+                Coba Lagi
+              </button>
+            </div>
+          )}
 
-                {currentProject && (
-                  <article className={`${styles.panel} ${styles.panelElevated}`}>
-                    <div className={styles.panelHead}>
-                      <h2>Preview &amp; Keputusan Publikasi</h2>
-                      <span className={`${styles.badge} ${getStatusBadge(currentProject.approval_status).cls}`}>
-                        {getStatusBadge(currentProject.approval_status).label}
-                      </span>
-                    </div>
-
-                    <div className={styles.reviewBody}>
-                      <div>
-                        <h3 className={styles.reviewTitle}>{currentProject.title}</h3>
-                        <div className={styles.metaStrip}>
-                          <span className={styles.metaPill}>ID: {currentProject.id}</span>
-                          <span className={styles.metaPill}>Template: {currentProject.layout_template_key}</span>
-                          {currentProject.content_flow_id && (
-                            <span className={styles.metaPill}>ContentFlow: {currentProject.content_flow_id}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {currentProject.approval_status === 'rejected' && currentProject.rejection_reason && (
-                        <div className={styles.rejectionBanner}>
-                          Alasan penolakan: {currentProject.rejection_reason}
-                        </div>
-                      )}
-
-                      <div className={styles.contactBox}>
-                        <div className={styles.contactBar}>
-                          <span>Contact Sheet ({currentMediaUrls.length} slide · 1080x1350)</span>
-                          <span>Klik thumbnail di bawah untuk perbesar</span>
-                        </div>
-                        {currentProject.contact_sheet_url && (
-                          <img
-                            src={currentProject.contact_sheet_url}
-                            width={1200}
-                            height={420}
-                            alt={`Contact sheet ${currentProject.title}`}
-                            className={styles.contactImg}
-                          />
-                        )}
-                        {currentMediaUrls.length > 0 && (
-                          <div className={styles.slideGrid}>
-                            {currentMediaUrls.map((url, idx) => (
-                              <button
-                                key={url + idx}
-                                type="button"
-                                className={styles.slideThumbBtn}
-                                onClick={() => setLightboxIdx(idx)}
-                                aria-label={`Perbesar Slide ${idx + 1}`}
-                              >
-                                <img
-                                  src={url}
-                                  width={216}
-                                  height={270}
-                                  alt={`Slide ${idx + 1} dari ${currentProject.title}`}
-                                  className={styles.slideThumbImg}
-                                />
-                                <span className={styles.slideThumbLabel}>
-                                  <span>Slide 0{idx + 1}</span>
-                                  <span>{currentProject.slides_json?.[idx]?.type || ''}</span>
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className={styles.captionBox}>
-                        <div className={styles.captionTabs} role="tablist" aria-label="Caption platform">
-                          {['instagram', 'facebook', 'tiktok', 'default'].map((plat) => (
-                            <button
-                              key={plat}
-                              type="button"
-                              role="tab"
-                              aria-selected={captionPlatform === plat}
-                              className={`${styles.captionTabBtn} ${captionPlatform === plat ? styles.captionTabBtnActive : ''}`}
-                              onClick={() => setCaptionPlatform(plat)}
-                            >
-                              {plat.charAt(0).toUpperCase() + plat.slice(1)}
-                            </button>
-                          ))}
-                        </div>
-                        <p className={styles.captionText}>
-                          {currentCaptions[captionPlatform] ||
-                            currentCaptions.default ||
-                            currentCaptions.instagram ||
-                            'Belum ada caption untuk platform ini.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className={`${styles.actionBar} ${styles.stickyMobileBar}`}>
-                      <span className={styles.gateNote}>
-                        {currentProject.approval_status === 'approved'
-                          ? 'Hard Gate terbuka: carousel siap dijadwalkan ke Repliz album.'
-                          : 'Hard Gate aktif: mode live Repliz album ditolak sebelum Disetujui.'}
-                      </span>
-                      <div className={styles.actionButtons}>
-                        <button
-                          type="button"
-                          className={`${styles.btn} ${styles.btnReject}`}
-                          disabled={approving}
-                          onClick={() => setRejectModalOpen(true)}
-                        >
-                          Tolak dengan Catatan
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.btn} ${styles.btnApprove}`}
-                          disabled={approving || currentProject.approval_status === 'approved'}
-                          onClick={() => handleApproveOrReject('approve')}
-                        >
-                          {currentProject.approval_status === 'approved' ? 'Sudah Disetujui' : 'Setujui Carousel'}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                )}
-              </div>
-            )}
-          </section>
-        )}
-
-        {!loading && !error && activeTab === 'identities' && (
-          <section aria-label="Kelola Carousel Identities" className={styles.identitiesLayout}>
-            <aside className={styles.panel}>
-              <div className={styles.panelHead}>
-                <h2>Identitas Brand</h2>
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnPrimary}`}
-                  onClick={() => {
-                    setSelectedIdentityId(null);
-                    setIdentityForm(buildEmptyIdentityForm(brands[0]?.id || ''));
-                  }}
-                >
-                  + Baru
-                </button>
-              </div>
-              <div className={styles.queueList}>
-                {identities.length === 0 ? (
-                  <p className={styles.subtitle}>Belum ada Carousel Identity di tenant ini.</p>
-                ) : (
-                  identities.map((idObj) => {
-                    const isSelected = selectedIdentityId === idObj.id;
-                    const pass = idObj.wcag_audit?.passed !== false;
-                    return (
-                      <button
-                        key={idObj.id}
-                        type="button"
-                        aria-pressed={isSelected}
-                        className={`${styles.queueCard} ${isSelected ? styles.queueCardActive : ''}`}
-                        onClick={() => {
-                          setSelectedIdentityId(idObj.id);
-                          setIdentityForm(identityToForm(idObj));
-                        }}
-                      >
-                        <div className={styles.queueTop}>
-                          <span className={styles.brandMini}>
-                            {idObj.logo_url && (
-                              <span className={styles.logoTileSm}>
-                                <img src={idObj.logo_url} width={24} height={24} alt={`Logo ${idObj.label}`} />
-                              </span>
-                            )}
-                            <span className={styles.brandMiniName}>{idObj.label}</span>
-                          </span>
-                          <span className={`${styles.badge} ${pass ? styles.badgeApproved : styles.badgeRejected}`}>
-                            {pass ? 'AA Lulus' : 'Cek Kontras'}
-                          </span>
-                        </div>
-                        <div className={styles.queueMeta}>
-                          <span>{idObj.identity_key}</span>
-                          <span>v{idObj.version || 1}</span>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </aside>
-
-            <div className={styles.identityWorkspace}>
-              <form className={`${styles.panel} ${styles.panelElevated}`} onSubmit={handleSaveIdentity}>
-                <div className={styles.panelHead}>
-                  <h2>{identityForm.id ? 'Sunting Carousel Identity' : 'Buat Carousel Identity Baru'}</h2>
-                  <span className={`${styles.badge} ${wcagAudit.passed ? styles.badgeApproved : styles.badgeRejected}`}>
-                    {wcagAudit.passed ? 'WCAG AA Lulus' : 'WCAG AA Gagal'}
-                  </span>
+          {!loading && !error && activeTab === 'approval' && (
+            <section aria-label="Antrean Approval Carousel">
+              <div className={styles.filterBar}>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterCarouselBrand">Brand</label>
+                  <select
+                    id="filterCarouselBrand"
+                    className="form-select"
+                    value={filterBrand}
+                    onChange={(e) => setFilterBrand(e.target.value)}
+                  >
+                    <option value="all">Semua Brand</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.brand_name || b.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterCarouselStatus">Status Approval</label>
+                  <select
+                    id="filterCarouselStatus"
+                    className="form-select"
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                  >
+                    <option value="all">Semua Status</option>
+                    <option value="pending_approval">Menunggu Approval</option>
+                    <option value="approved">Disetujui</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+              </div>
 
-                <div className={styles.formSection}>
-                  <div className={styles.logoPreviewBox}>
-                    <div className={styles.logoTileLg}>
-                      {identityForm.logo_url ? (
-                        <img src={identityForm.logo_url} width={48} height={48} alt="Preview logo dalam emblem tile putih" />
-                      ) : (
-                        <span style={{ color: '#0F2F56', fontWeight: 800, fontSize: '0.78rem' }}>LOGO</span>
-                      )}
+              {filteredProjects.length === 0 ? (
+                <div className={styles.stateCard}>
+                  <h2>Belum ada draf carousel untuk filter ini</h2>
+                  <p>
+                    Buat carousel baru lewat tombol <strong>+ Buat &amp; Render Carousel</strong> atau agen MCP (<code>cf_create_carousel</code>).
+                  </p>
+                  <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+                    + Buat &amp; Render Carousel
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.approvalGrid}>
+                  <aside className={styles.panel} aria-label="Daftar draf carousel">
+                    <div className={styles.panelHead}>
+                      <h3>Daftar Draf</h3>
+                      <span className={`${styles.badge} ${styles.badgeInfo}`}>{filteredProjects.length} draf</span>
                     </div>
-                    <div className={styles.field} style={{ flex: 1 }}>
-                      <label htmlFor="idLogoUrlInput">URL Logo Resmi (emblem tile putih otomatis)</label>
-                      <input
-                        id="idLogoUrlInput"
-                        type="text"
-                        className={styles.input}
-                        value={identityForm.logo_url}
-                        placeholder="/assets/carousel-logos/logo-brand.png"
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, logo_url: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.formGrid2}>
-                    <div className={styles.field}>
-                      <label htmlFor="idLabelInput">Nama Tampilan Brand</label>
-                      <input
-                        id="idLabelInput"
-                        type="text"
-                        required
-                        className={styles.input}
-                        value={identityForm.label}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, label: e.target.value }))}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label htmlFor="idKeyInput">Identity Key (unik per tenant)</label>
-                      <input
-                        id="idKeyInput"
-                        type="text"
-                        required
-                        className={`${styles.input} ${styles.hexInput}`}
-                        value={identityForm.identity_key}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, identity_key: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.formGrid2}>
-                    <div className={styles.field}>
-                      <label htmlFor="idBrandSelect">Brand</label>
-                      <select
-                        id="idBrandSelect"
-                        required
-                        className={styles.select}
-                        value={identityForm.brand_id}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, brand_id: e.target.value }))}
-                      >
-                        <option value="">Pilih Brand</option>
-                        {brands.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.brand_name || b.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className={styles.field}>
-                      <label htmlFor="idLayoutSelect">Default Layout Template</label>
-                      <select
-                        id="idLayoutSelect"
-                        className={styles.select}
-                        value={identityForm.default_layout_key}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, default_layout_key: e.target.value }))}
-                      >
-                        {(templates.length > 0 ? templates : [{ key: 'architectural_editorial_v1', name: 'Architectural Editorial v1' }]).map((t) => (
-                          <option key={t.key} value={t.key}>
-                            {t.key} ({t.aspect_ratio || '4:5'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className={styles.formGrid2}>
-                    <div className={styles.field}>
-                      <label htmlFor="idTaglineInput">Tagline Header</label>
-                      <input
-                        id="idTaglineInput"
-                        type="text"
-                        className={styles.input}
-                        value={identityForm.tagline}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, tagline: e.target.value }))}
-                      />
-                    </div>
-                    <div className={styles.field}>
-                      <label htmlFor="idEntityInput">Entitas Footer</label>
-                      <input
-                        id="idEntityInput"
-                        type="text"
-                        className={styles.input}
-                        value={identityForm.entity}
-                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, entity: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={styles.field}>
-                    <label>Palet Warna (Validasi WCAG AA &gt;= 4.5:1)</label>
-                    <div className={styles.formGrid2}>
-                      {PALETTE_FIELDS.map((pf) => {
-                        const val = identityForm.palette[pf.key] || '#000000';
-                        const validHex = /^#[0-9A-Fa-f]{6}$/.test(val) ? val : '#000000';
+                    <div className={styles.queueList}>
+                      {filteredProjects.map((proj) => {
+                        const st = getStatusBadge(proj.approval_status);
+                        const isActive = currentProject?.id === proj.id;
+                        const slideCount = Array.isArray(proj.media_urls_json) ? proj.media_urls_json.length : 0;
                         return (
-                          <div key={pf.key} className={styles.field}>
-                            <label htmlFor={`color_${pf.key}`}>{pf.label}</label>
-                            <div className={styles.colorRow}>
-                              <input
-                                type="color"
-                                className={styles.colorPicker}
-                                value={validHex}
-                                aria-label={`Pilih warna ${pf.label}`}
-                                onChange={(e) => handleColorChange(pf.key, e.target.value)}
-                              />
-                              <input
-                                id={`color_${pf.key}`}
-                                type="text"
-                                maxLength={7}
-                                className={`${styles.input} ${styles.hexInput}`}
-                                value={val}
-                                onChange={(e) => handleColorChange(pf.key, e.target.value)}
-                              />
+                          <button
+                            key={proj.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            className={`${styles.queueCard} ${isActive ? styles.queueCardActive : ''}`}
+                            onClick={() => setSelectedProjectId(proj.id)}
+                          >
+                            <div className={styles.queueTop}>
+                              <span className={styles.brandMini}>
+                                {proj.identity_logo_url && (
+                                  <span className={styles.logoTileSm}>
+                                    <img
+                                      src={proj.identity_logo_url}
+                                      width={24}
+                                      height={24}
+                                      alt={`Logo ${proj.identity_label || proj.brand_name || 'Brand'}`}
+                                    />
+                                  </span>
+                                )}
+                                <span className={styles.brandMiniName}>
+                                  {proj.identity_label || proj.brand_name || proj.brand_id}
+                                </span>
+                              </span>
+                              <span className={`${styles.badge} ${st.cls}`}>{st.label}</span>
                             </div>
-                          </div>
+                            <div className={styles.queueTitle}>{proj.title}</div>
+                            <div className={styles.queueMeta}>
+                              <span>{slideCount} slide</span>
+                              <span>{proj.layout_template_key}</span>
+                            </div>
+                          </button>
                         );
                       })}
                     </div>
-                  </div>
+                  </aside>
 
-                  <div className={styles.field}>
-                    <label htmlFor="newPhraseField">Frasa Terlarang (Claim Guard Server-Side)</label>
-                    <div className={styles.phraseList}>
-                      {identityForm.forbidden_phrases.map((phrase, idx) => (
-                        <span key={phrase + idx} className={styles.phraseChip}>
-                          <span>{phrase}</span>
-                          <button
-                            type="button"
-                            className={styles.phraseRemove}
-                            aria-label={`Hapus frasa ${phrase}`}
-                            onClick={() => handleRemovePhrase(idx)}
-                          >
-                            &times;
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    <div className={styles.phraseAddRow}>
-                      <input
-                        id="newPhraseField"
-                        type="text"
-                        className={styles.input}
-                        value={newPhrase}
-                        placeholder="Tambah frasa terlarang baru..."
-                        onChange={(e) => setNewPhrase(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddPhrase();
-                          }
-                        }}
-                      />
-                      <button type="button" className={styles.btn} onClick={handleAddPhrase}>
-                        Tambah
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.actionBar}>
-                  <span className={styles.gateNote}>
-                    {wcagAudit.passed
-                      ? 'Semua 6 pasangan warna lulus WCAG AA (>= 4.5:1).'
-                      : 'Simpan dikunci karena ada pasangan warna di bawah 4.5:1.'}
-                  </span>
-                  <button
-                    type="submit"
-                    className={`${styles.btn} ${styles.btnPrimary}`}
-                    disabled={savingIdentity || !wcagAudit.passed}
-                  >
-                    {savingIdentity ? 'Menyimpan...' : 'Simpan Identitas'}
-                  </button>
-                </div>
-              </form>
-
-              <div className={styles.panel}>
-                <div className={styles.panelHead}>
-                  <h2>Audit Kontras WCAG AA</h2>
-                </div>
-                <div className={styles.formSection}>
-                  <div className={styles.wcagList}>
-                    {wcagAudit.checks.map((chk) => (
-                      <div key={chk.key} className={styles.wcagRow}>
-                        <div className={styles.wcagPair}>
-                          <span className={styles.wcagSwatch} style={{ color: chk.fg, background: chk.bg }}>
-                            Aa
-                          </span>
-                          <span>{chk.label}</span>
-                        </div>
-                        <span className={`${styles.wcagRatio} ${chk.passed ? styles.wcagPass : styles.wcagFail}`}>
-                          {chk.ratio.toFixed(2)}:1 {chk.passed ? 'LULUS' : 'GAGAL'}
+                  {currentProject && (
+                    <article className={`${styles.panel} ${styles.panelElevated}`}>
+                      <div className={styles.panelHead}>
+                        <h3>Preview &amp; Keputusan Publikasi</h3>
+                        <span className={`${styles.badge} ${getStatusBadge(currentProject.approval_status).cls}`}>
+                          {getStatusBadge(currentProject.approval_status).label}
                         </span>
                       </div>
-                    ))}
+
+                      <div className={styles.reviewBody}>
+                        <div>
+                          <h3 className={styles.reviewTitle}>{currentProject.title}</h3>
+                          <div className={styles.metaStrip}>
+                            <span className={styles.metaPill}>ID: {currentProject.id}</span>
+                            <span className={styles.metaPill}>Template: {currentProject.layout_template_key}</span>
+                            {currentProject.content_flow_id && (
+                              <span className={styles.metaPill}>ContentFlow: {currentProject.content_flow_id}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {currentProject.approval_status === 'rejected' && currentProject.rejection_reason && (
+                          <div className={styles.rejectionBanner}>
+                            Alasan penolakan: {currentProject.rejection_reason}
+                          </div>
+                        )}
+
+                        <div className={styles.contactBox}>
+                          <div className={styles.contactBar}>
+                            <span>Contact Sheet ({currentMediaUrls.length} slide · 1080x1350)</span>
+                            <span>Klik thumbnail di bawah untuk perbesar</span>
+                          </div>
+                          {currentProject.contact_sheet_url && (
+                            <img
+                              src={currentProject.contact_sheet_url}
+                              width={1200}
+                              height={420}
+                              alt={`Contact sheet ${currentProject.title}`}
+                              className={styles.contactImg}
+                            />
+                          )}
+                          {currentMediaUrls.length > 0 && (
+                            <div className={styles.slideGrid}>
+                              {currentMediaUrls.map((url, idx) => (
+                                <button
+                                  key={url + idx}
+                                  type="button"
+                                  className={styles.slideThumbBtn}
+                                  onClick={() => setLightboxIdx(idx)}
+                                  aria-label={`Perbesar Slide ${idx + 1}`}
+                                >
+                                  <img
+                                    src={url}
+                                    width={216}
+                                    height={270}
+                                    alt={`Slide ${idx + 1} dari ${currentProject.title}`}
+                                    className={styles.slideThumbImg}
+                                  />
+                                  <span className={styles.slideThumbLabel}>
+                                    <span>Slide 0{idx + 1}</span>
+                                    <span>{currentProject.slides_json?.[idx]?.type || ''}</span>
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className={styles.captionBox}>
+                          <div className={styles.captionTabs} role="tablist" aria-label="Caption platform">
+                            {['instagram', 'facebook', 'tiktok', 'default'].map((plat) => (
+                              <button
+                                key={plat}
+                                type="button"
+                                role="tab"
+                                aria-selected={captionPlatform === plat}
+                                className={`${styles.captionTabBtn} ${captionPlatform === plat ? styles.captionTabBtnActive : ''}`}
+                                onClick={() => setCaptionPlatform(plat)}
+                              >
+                                {plat.charAt(0).toUpperCase() + plat.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                          <p className={styles.captionText}>
+                            {currentCaptions[captionPlatform] ||
+                              currentCaptions.default ||
+                              currentCaptions.instagram ||
+                              'Belum ada caption untuk platform ini.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className={`${styles.actionBar} ${styles.stickyMobileBar}`}>
+                        <span className={styles.gateNote}>
+                          {currentProject.approval_status === 'approved'
+                            ? 'Hard Gate terbuka: carousel siap dijadwalkan ke Repliz album.'
+                            : 'Hard Gate aktif: mode live Repliz album ditolak sebelum Disetujui.'}
+                        </span>
+                        <div className={styles.actionButtons}>
+                          <button
+                            type="button"
+                            className={`btn ${styles.btnReject}`}
+                            disabled={approving}
+                            onClick={() => setRejectModalOpen(true)}
+                          >
+                            Tolak dengan Catatan
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn ${styles.btnApprove}`}
+                            disabled={approving || currentProject.approval_status === 'approved'}
+                            onClick={() => handleApproveOrReject('approve')}
+                          >
+                            {currentProject.approval_status === 'approved' ? 'Sudah Disetujui' : 'Setujui Carousel'}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {!loading && !error && activeTab === 'identities' && (
+            <section aria-label="Kelola Carousel Identities" className={styles.identitiesLayout}>
+              <aside className={styles.panel}>
+                <div className={styles.panelHead}>
+                  <h3>Identitas Brand</h3>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      setSelectedIdentityId(null);
+                      setIdentityForm(buildEmptyIdentityForm(brands[0]?.id || ''));
+                    }}
+                  >
+                    + Baru
+                  </button>
+                </div>
+                <div className={styles.queueList}>
+                  {identities.length === 0 ? (
+                    <p style={{ padding: 12, margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                      Belum ada Carousel Identity di tenant ini.
+                    </p>
+                  ) : (
+                    identities.map((idObj) => {
+                      const isSelected = selectedIdentityId === idObj.id;
+                      const pass = idObj.wcag_audit?.passed !== false;
+                      return (
+                        <button
+                          key={idObj.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`${styles.queueCard} ${isSelected ? styles.queueCardActive : ''}`}
+                          onClick={() => {
+                            setSelectedIdentityId(idObj.id);
+                            setIdentityForm(identityToForm(idObj));
+                          }}
+                        >
+                          <div className={styles.queueTop}>
+                            <span className={styles.brandMini}>
+                              {idObj.logo_url && (
+                                <span className={styles.logoTileSm}>
+                                  <img src={idObj.logo_url} width={24} height={24} alt={`Logo ${idObj.label}`} />
+                                </span>
+                              )}
+                              <span className={styles.brandMiniName}>{idObj.label}</span>
+                            </span>
+                            <span className={`${styles.badge} ${pass ? styles.badgeApproved : styles.badgeRejected}`}>
+                              {pass ? 'AA Lulus' : 'Cek Kontras'}
+                            </span>
+                          </div>
+                          <div className={styles.queueMeta}>
+                            <span>{idObj.identity_key}</span>
+                            <span>v{idObj.version || 1}</span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </aside>
+
+              <div className={styles.identityWorkspace}>
+                <form className={`${styles.panel} ${styles.panelElevated}`} onSubmit={handleSaveIdentity}>
+                  <div className={styles.panelHead}>
+                    <h3>{identityForm.id ? 'Sunting Carousel Identity' : 'Buat Carousel Identity Baru'}</h3>
+                    <span className={`${styles.badge} ${wcagAudit.passed ? styles.badgeApproved : styles.badgeRejected}`}>
+                      {wcagAudit.passed ? 'WCAG AA Lulus' : 'WCAG AA Gagal'}
+                    </span>
+                  </div>
+
+                  <div className={styles.formSection}>
+                    <div className={styles.logoPreviewBox}>
+                      <div className={styles.logoTileLg}>
+                        {identityForm.logo_url ? (
+                          <img src={identityForm.logo_url} width={48} height={48} alt="Preview logo dalam emblem tile putih" />
+                        ) : (
+                          <span style={{ color: '#0F2F56', fontWeight: 800, fontSize: '0.78rem' }}>LOGO</span>
+                        )}
+                      </div>
+                      <div className={styles.field} style={{ flex: 1 }}>
+                        <label htmlFor="idLogoUrlInput">URL Logo Resmi (emblem tile putih otomatis)</label>
+                        <input
+                          id="idLogoUrlInput"
+                          type="text"
+                          className="form-input"
+                          value={identityForm.logo_url}
+                          placeholder="/assets/carousel-logos/logo-brand.png"
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, logo_url: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className={styles.formGrid2}>
+                      <div className={styles.field}>
+                        <label htmlFor="idLabelInput">Nama Tampilan Brand</label>
+                        <input
+                          id="idLabelInput"
+                          type="text"
+                          required
+                          className="form-input"
+                          value={identityForm.label}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, label: e.target.value }))}
+                        />
+                      </div>
+                      <div className={styles.field}>
+                        <label htmlFor="idKeyInput">Identity Key (unik per tenant)</label>
+                        <input
+                          id="idKeyInput"
+                          type="text"
+                          required
+                          className={`form-input ${styles.hexInput}`}
+                          value={identityForm.identity_key}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, identity_key: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className={styles.formGrid2}>
+                      <div className={styles.field}>
+                        <label htmlFor="idBrandSelect">Brand</label>
+                        <select
+                          id="idBrandSelect"
+                          required
+                          className="form-select"
+                          value={identityForm.brand_id}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, brand_id: e.target.value }))}
+                        >
+                          <option value="">Pilih Brand</option>
+                          {brands.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.brand_name || b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={styles.field}>
+                        <label htmlFor="idLayoutSelect">Default Layout Template</label>
+                        <select
+                          id="idLayoutSelect"
+                          className="form-select"
+                          value={identityForm.default_layout_key}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, default_layout_key: e.target.value }))}
+                        >
+                          {(templates.length > 0 ? templates : [{ key: 'architectural_editorial_v1', aspect_ratio: '4:5' }]).map((t) => (
+                            <option key={t.key} value={t.key}>
+                              {t.key} ({t.aspect_ratio || '4:5'})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className={styles.formGrid2}>
+                      <div className={styles.field}>
+                        <label htmlFor="idTaglineInput">Tagline Header</label>
+                        <input
+                          id="idTaglineInput"
+                          type="text"
+                          className="form-input"
+                          value={identityForm.tagline}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, tagline: e.target.value }))}
+                        />
+                      </div>
+                      <div className={styles.field}>
+                        <label htmlFor="idEntityInput">Entitas Footer</label>
+                        <input
+                          id="idEntityInput"
+                          type="text"
+                          className="form-input"
+                          value={identityForm.entity}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, entity: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className={styles.field}>
+                      <label>Palet Warna (Validasi WCAG AA &gt;= 4.5:1)</label>
+                      <div className={styles.formGrid2}>
+                        {PALETTE_FIELDS.map((pf) => {
+                          const val = identityForm.palette[pf.key] || '#000000';
+                          const validHex = /^#[0-9A-Fa-f]{6}$/.test(val) ? val : '#000000';
+                          return (
+                            <div key={pf.key} className={styles.field}>
+                              <label htmlFor={`color_${pf.key}`}>{pf.label}</label>
+                              <div className={styles.colorRow}>
+                                <input
+                                  type="color"
+                                  className={styles.colorPicker}
+                                  value={validHex}
+                                  aria-label={`Pilih warna ${pf.label}`}
+                                  onChange={(e) => handleColorChange(pf.key, e.target.value)}
+                                />
+                                <input
+                                  id={`color_${pf.key}`}
+                                  type="text"
+                                  maxLength={7}
+                                  className={`form-input ${styles.hexInput}`}
+                                  value={val}
+                                  onChange={(e) => handleColorChange(pf.key, e.target.value)}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className={styles.field}>
+                      <label htmlFor="newPhraseField">Frasa Terlarang (Claim Guard Server-Side)</label>
+                      <div className={styles.phraseList}>
+                        {identityForm.forbidden_phrases.map((phrase, idx) => (
+                          <span key={phrase + idx} className={styles.phraseChip}>
+                            <span>{phrase}</span>
+                            <button
+                              type="button"
+                              className={styles.phraseRemove}
+                              aria-label={`Hapus frasa ${phrase}`}
+                              onClick={() => handleRemovePhrase(idx)}
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <div className={styles.phraseAddRow}>
+                        <input
+                          id="newPhraseField"
+                          type="text"
+                          className="form-input"
+                          value={newPhrase}
+                          placeholder="Tambah frasa terlarang baru..."
+                          onChange={(e) => setNewPhrase(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddPhrase();
+                            }
+                          }}
+                        />
+                        <button type="button" className="btn btn-secondary" onClick={handleAddPhrase}>
+                          Tambah
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={styles.actionBar}>
+                    <span className={styles.gateNote}>
+                      {wcagAudit.passed
+                        ? 'Semua 6 pasangan warna lulus WCAG AA (>= 4.5:1).'
+                        : 'Simpan dikunci karena ada pasangan warna di bawah 4.5:1.'}
+                    </span>
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={savingIdentity || !wcagAudit.passed}
+                    >
+                      {savingIdentity ? 'Menyimpan...' : 'Simpan Identitas'}
+                    </button>
+                  </div>
+                </form>
+
+                <div className={styles.panel}>
+                  <div className={styles.panelHead}>
+                    <h3>Audit Kontras WCAG AA</h3>
+                  </div>
+                  <div className={styles.formSection}>
+                    <div className={styles.wcagList}>
+                      {wcagAudit.checks.map((chk) => (
+                        <div key={chk.key} className={styles.wcagRow}>
+                          <div className={styles.wcagPair}>
+                            <span className={styles.wcagSwatch} style={{ color: chk.fg, background: chk.bg }}>
+                              Aa
+                            </span>
+                            <span>{chk.label}</span>
+                          </div>
+                          <span className={`${styles.wcagRatio} ${chk.passed ? styles.wcagPass : styles.wcagFail}`}>
+                            {chk.ratio.toFixed(2)}:1 {chk.passed ? 'LULUS' : 'GAGAL'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </section>
-        )}
+            </section>
+          )}
+        </div>
       </main>
+
+      {createModalOpen && (
+        <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="createCarouselTitle">
+          <div className={styles.modalDialog}>
+            <div className={styles.modalHead}>
+              <h2 id="createCarouselTitle">Buat &amp; Render Carousel</h2>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCreateModalOpen(false)}>
+                Tutup
+              </button>
+            </div>
+            <form onSubmit={handleCreateCarouselSubmit}>
+              <div className={styles.modalBody}>
+                <div className={styles.formGrid2}>
+                  <div className={styles.field}>
+                    <label htmlFor="createBrandSelect">Brand</label>
+                    <select
+                      id="createBrandSelect"
+                      required
+                      className="form-select"
+                      value={createBrandId}
+                      onChange={(e) => {
+                        const nextBrand = e.target.value;
+                        setCreateBrandId(nextBrand);
+                        const match = identities.find((i) => i.brand_id === nextBrand);
+                        setCreateIdentityId(match?.id || '');
+                        if (match?.default_layout_key) setCreateLayoutKey(match.default_layout_key);
+                      }}
+                    >
+                      <option value="">Pilih Brand</option>
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.brand_name || b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="createIdentitySelect">Carousel Identity</label>
+                    <select
+                      id="createIdentitySelect"
+                      className="form-select"
+                      value={createIdentityId}
+                      onChange={(e) => setCreateIdentityId(e.target.value)}
+                    >
+                      <option value="">Otomatis (Default Brand)</option>
+                      {createBrandIdentities.map((idObj) => (
+                        <option key={idObj.id} value={idObj.id}>
+                          {idObj.label} ({idObj.identity_key})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className={styles.formGrid2}>
+                  <div className={styles.field}>
+                    <label htmlFor="createTitleInput">Judul Carousel</label>
+                    <input
+                      id="createTitleInput"
+                      type="text"
+                      required
+                      className="form-input"
+                      value={createTitle}
+                      onChange={(e) => setCreateTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className={styles.field}>
+                    <label htmlFor="createLayoutSelect">Layout Template</label>
+                    <select
+                      id="createLayoutSelect"
+                      className="form-select"
+                      value={createLayoutKey}
+                      onChange={(e) => setCreateLayoutKey(e.target.value)}
+                    >
+                      {(templates.length > 0 ? templates : [{ key: 'architectural_editorial_v1' }]).map((t) => (
+                        <option key={t.key} value={t.key}>
+                          {t.key}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="createCaptionInput">Caption Instagram / Default</label>
+                  <textarea
+                    id="createCaptionInput"
+                    className="form-textarea"
+                    value={createCaptionIg}
+                    onChange={(e) => setCreateCaptionIg(e.target.value)}
+                  />
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="createSlidesTextarea">Naskah Slides JSON (2 sampai 5 slide)</label>
+                  <textarea
+                    id="createSlidesTextarea"
+                    required
+                    className={`form-textarea ${styles.codeTextarea}`}
+                    value={createSlidesJson}
+                    onChange={(e) => setCreateSlidesJson(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className={styles.modalFoot}>
+                <button type="button" className="btn btn-secondary" onClick={() => setCreateModalOpen(false)}>
+                  Batal
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={creatingCarousel}>
+                  {creatingCarousel ? 'Merender PNG...' : 'Render Carousel'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {rejectModalOpen && (
         <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="rejectDialogTitle">
           <div className={styles.modalDialog}>
             <div className={styles.modalHead}>
               <h2 id="rejectDialogTitle">Tolak Draf Carousel</h2>
-              <button type="button" className={styles.btn} onClick={() => setRejectModalOpen(false)}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRejectModalOpen(false)}>
                 Tutup
               </button>
             </div>
@@ -859,7 +1108,7 @@ export default function CarouselStudioPage() {
                   <label htmlFor="rejectReasonTextarea">Catatan revisi</label>
                   <textarea
                     id="rejectReasonTextarea"
-                    className={styles.textarea}
+                    className="form-textarea"
                     required
                     value={rejectReason}
                     placeholder="Jelaskan slide atau klaim yang perlu diperbaiki..."
@@ -868,10 +1117,10 @@ export default function CarouselStudioPage() {
                 </div>
               </div>
               <div className={styles.modalFoot}>
-                <button type="button" className={styles.btn} onClick={() => setRejectModalOpen(false)}>
+                <button type="button" className="btn btn-secondary" onClick={() => setRejectModalOpen(false)}>
                   Batal
                 </button>
-                <button type="submit" className={`${styles.btn} ${styles.btnReject}`} disabled={approving}>
+                <button type="submit" className={`btn ${styles.btnReject}`} disabled={approving}>
                   Konfirmasi Tolak
                 </button>
               </div>
@@ -887,7 +1136,7 @@ export default function CarouselStudioPage() {
               <h2 id="lightboxDialogTitle">
                 Slide 0{lightboxIdx + 1} / 0{currentMediaUrls.length}
               </h2>
-              <button type="button" className={styles.btn} onClick={() => setLightboxIdx(null)}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLightboxIdx(null)}>
                 Tutup
               </button>
             </div>
@@ -903,7 +1152,7 @@ export default function CarouselStudioPage() {
             <div className={styles.modalFoot} style={{ justifyContent: 'space-between' }}>
               <button
                 type="button"
-                className={styles.btn}
+                className="btn btn-secondary"
                 disabled={lightboxIdx === 0}
                 onClick={() => setLightboxIdx((i) => Math.max(0, i - 1))}
               >
@@ -911,7 +1160,7 @@ export default function CarouselStudioPage() {
               </button>
               <button
                 type="button"
-                className={styles.btn}
+                className="btn btn-secondary"
                 disabled={lightboxIdx >= currentMediaUrls.length - 1}
                 onClick={() => setLightboxIdx((i) => Math.min(currentMediaUrls.length - 1, i + 1))}
               >

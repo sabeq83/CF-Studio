@@ -1,165 +1,74 @@
-/* Carousel Studio UI styles: 100% Semantic CSS Tokens from app/theme.css */
+/* Carousel Studio UI styles: aligned with CF Studio app-layout & app/theme.css tokens */
 
-.layout {
+.headerRow {
   display: flex;
-  min-height: 100dvh;
-  background: var(--canvas);
-  color: var(--text-primary);
-}
-
-.main {
-  flex: 1;
-  min-width: 0;
-  padding: var(--page-padding, 28px);
-  max-width: 1440px;
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 20px;
-}
-
-.header h1 {
-  margin: 0;
-  font-size: clamp(1.35rem, 2.3vw, 1.8rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.subtitle {
-  margin: 6px 0 0;
-  color: var(--text-secondary);
-  font-size: 0.94rem;
-  max-width: 68ch;
-}
-
-.navRow {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 14px;
 }
 
-.tabGroup {
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.tabBar {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 5px;
-  background: var(--surface);
+  padding: 6px;
+  background: var(--sidebar);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius, 12px);
+  margin-bottom: 24px;
 }
 
 .tabBtn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 40px;
   padding: 8px 16px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.92rem;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--transition), color var(--transition), border-color var(--transition);
 }
 
 .tabBtn:hover {
-  background: var(--surface-interactive);
+  background: var(--surface-hover);
   color: var(--text-primary);
 }
 
 .tabBtnActive {
-  background: var(--status-info-soft);
-  border-color: var(--status-info);
-  color: var(--status-info);
+  background: var(--surface-interactive);
+  border-color: var(--border-strong);
+  color: var(--action-primary);
 }
 
 .tabCount {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: var(--radius-xs);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 9px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-interactive);
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
-}
-
-.btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.btnPrimary {
-  background: var(--action-primary);
-  border-color: var(--action-primary);
-  color: var(--on-action-primary);
-}
-
-.btnPrimary:hover:not(:disabled) {
-  background: var(--action-primary-hover);
-  border-color: var(--action-primary-hover);
-}
-
-.btnApprove {
-  background: var(--status-success-soft);
-  border-color: var(--status-success);
-  color: var(--status-success);
-}
-
-.btnApprove:hover:not(:disabled) {
-  background: var(--status-success);
-  color: var(--on-action-primary);
-}
-
-.btnReject {
-  background: var(--status-danger-soft);
-  border-color: var(--status-danger);
-  color: var(--status-danger);
-}
-
-.btnReject:hover:not(:disabled) {
-  background: var(--status-danger);
-  color: var(--surface);
 }
 
 .filterBar {
@@ -167,11 +76,11 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  margin-bottom: 18px;
+  border-radius: var(--radius-md, 12px);
+  margin-bottom: 20px;
 }
 
 .field {
@@ -182,34 +91,15 @@
 }
 
 .filterField {
-  min-width: 180px;
-  flex: 1 1 180px;
-  max-width: 260px;
+  min-width: 190px;
+  flex: 1 1 190px;
+  max-width: 280px;
 }
 
 .field label {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-secondary);
-}
-
-.input,
-.select,
-.textarea {
-  min-height: 44px;
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-size: 0.92rem;
-  width: 100%;
-}
-
-.textarea {
-  min-height: 92px;
-  resize: vertical;
-  line-height: 1.45;
 }
 
 .hexInput {
@@ -241,7 +131,7 @@
 .panel {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md, 12px);
   overflow: hidden;
 }
 
@@ -260,10 +150,12 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.panelHead h2 {
+.panelHead h2,
+.panelHead h3 {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .queueList {
@@ -277,7 +169,7 @@
   width: 100%;
   text-align: left;
   padding: 12px 14px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
   cursor: pointer;
@@ -342,7 +234,7 @@
 }
 
 .queueTitle {
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.35;
@@ -362,9 +254,9 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-xs, 6px);
   border: 1px solid transparent;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -402,9 +294,10 @@
 
 .reviewTitle {
   margin: 0;
-  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
-  font-weight: 800;
-  line-height: 1.25;
+  font-size: 1.18rem;
+  font-weight: 750;
+  line-height: 1.3;
+  color: var(--text-primary);
 }
 
 .metaStrip {
@@ -413,29 +306,29 @@
   gap: 8px;
   margin-top: 8px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
 }
 
 .metaPill {
   padding: 3px 8px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
 }
 
 .rejectionBanner {
   padding: 12px 14px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--status-danger);
   background: var(--status-danger-soft);
   color: var(--status-danger);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
 .contactBox {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md, 12px);
   border: 1px solid var(--border-strong);
   background: var(--input-bg);
   padding: 14px;
@@ -451,7 +344,7 @@
   justify-content: space-between;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
 }
 
@@ -459,7 +352,7 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--border-subtle);
 }
 
@@ -472,7 +365,7 @@
 .slideThumbBtn {
   padding: 0;
   border: 2px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised);
   overflow: hidden;
   cursor: pointer;
@@ -504,7 +397,7 @@
 
 .captionBox {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised);
   overflow: hidden;
 }
@@ -519,13 +412,13 @@
 }
 
 .captionTabBtn {
-  min-height: 44px;
-  padding: 6px 14px;
-  border-radius: var(--radius-xs);
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs, 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -540,7 +433,7 @@
   margin: 0;
   padding: 14px 16px;
   white-space: pre-wrap;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.55;
   color: var(--text-primary);
 }
@@ -567,6 +460,28 @@
   color: var(--text-secondary);
 }
 
+.btnApprove {
+  background: var(--status-success-soft);
+  border: 1px solid var(--status-success);
+  color: var(--status-success);
+}
+
+.btnApprove:hover:not(:disabled) {
+  background: var(--status-success);
+  color: var(--on-action-primary);
+}
+
+.btnReject {
+  background: var(--status-danger-soft);
+  border: 1px solid var(--status-danger);
+  color: var(--status-danger);
+}
+
+.btnReject:hover:not(:disabled) {
+  background: var(--status-danger);
+  color: var(--surface);
+}
+
 .formSection {
   padding: 18px;
   display: flex;
@@ -588,9 +503,9 @@
 
 .colorPicker {
   width: 44px;
-  height: 44px;
+  height: 40px;
   padding: 3px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-xs, 6px);
   border: 1px solid var(--border-strong);
   background: var(--input-bg);
   cursor: pointer;
@@ -602,7 +517,7 @@
   align-items: center;
   gap: 14px;
   padding: 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
 }
@@ -638,7 +553,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-xs, 6px);
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
   font-size: 0.82rem;
@@ -689,7 +604,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-xs, 6px);
   border: 1px solid var(--border-strong);
   background: var(--surface-raised);
   font-family: var(--font-mono);
@@ -718,11 +633,11 @@
 }
 
 .stateCard {
-  padding: 40px 24px;
+  padding: 44px 24px;
   text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-md, 12px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -731,13 +646,15 @@
 
 .stateCard h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.08rem;
+  color: var(--text-primary);
 }
 
 .stateCard p {
   margin: 0;
-  color: var(--text-secondary);
-  max-width: 52ch;
+  color: var(--text-muted);
+  max-width: 54ch;
+  font-size: 0.9rem;
 }
 
 .modalBackdrop {
@@ -748,15 +665,18 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 120;
+  z-index: 200;
 }
 
 .modalDialog {
   width: 100%;
-  max-width: 520px;
+  max-width: 640px;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md, 12px);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
@@ -791,30 +711,38 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
 }
 
 .lightboxImg {
   width: 100%;
   max-height: 70dvh;
   object-fit: contain;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--border-subtle);
+}
+
+.codeTextarea {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  min-height: 220px;
+  line-height: 1.45;
 }
 
 .toast {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  max-width: 380px;
+  max-width: 400px;
   padding: 12px 16px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--action-primary);
   background: var(--surface);
   color: var(--text-primary);
   box-shadow: var(--shadow-modal);
   font-size: 0.88rem;
   font-weight: 600;
-  z-index: 140;
+  z-index: 240;
 }
 
 @media (max-width: 1080px) {
@@ -830,10 +758,6 @@
 }
 
 @media (max-width: 640px) {
-  .main {
-    padding: 14px 14px 110px;
-  }
-
   .filterField {
     max-width: none;
   }
@@ -848,22 +772,20 @@
   }
 
   .stickyMobileBar {
-    position: fixed;
-    left: 0;
-    right: 0;
+    position: sticky;
     bottom: 0;
-    z-index: 50;
+    z-index: 30;
     border-top: 1px solid var(--border-strong);
     box-shadow: var(--shadow-modal);
-    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
   .stickyMobileBar .actionButtons {
     width: 100%;
   }
 
-  .stickyMobileBar .btn {
+  .stickyMobileBar .actionButtons button {
     flex: 1 1 140px;
+    min-height: 44px;
   }
 
   .stickyMobileBar .gateNote {

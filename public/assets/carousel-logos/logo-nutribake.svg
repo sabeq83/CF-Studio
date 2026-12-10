@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Logo NutriBake">
+  <rect width="256" height="256" rx="48" fill="#2D1E17"/>
+  <rect x="20" y="20" width="216" height="216" rx="34" fill="none" stroke="#F4B860" stroke-width="8"/>
+  <path d="M64 166V90h24l44 52V90h24v76h-24l-44-52v52H64z" fill="#FBF8F3"/>
+  <circle cx="182" cy="112" r="22" fill="#F4B860"/>
+  <path d="M162 152c12-10 28-10 40 0v14h-40v-14z" fill="#40916C"/>
+</svg>
