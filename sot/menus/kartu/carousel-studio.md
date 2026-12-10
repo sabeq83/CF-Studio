@@ -1,6 +1,6 @@
 # Kartu Menu: Carousel, Static Ads & Remotion Studio
 
-Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.83.0 (main)
+Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.83.1 (main)
 Alamat: `/carousel-studio` · Kelompok: WORKFLOW · Kunci izin menu: `carousel_studio`
 
 ## Fungsi

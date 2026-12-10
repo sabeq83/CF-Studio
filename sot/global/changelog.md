@@ -1,5 +1,9 @@
 # Changelog
 
+## V2.83.1 — Hotfix HybridClipOverlayV1 4:5 Phone Spacing & Demo Clip Auto-Fill Guard (10/12/2026)
+- Geser top_chip (top: 112) dan bingkai HP (py=178, vh=770) pada rasio 4:5 agar tidak menabrak BrandHeaderBar dan SubtitlePill
+- Lewati auto-fill demo_clips pada scene counter_card, brand_cta, outro_cta, atau saat backdrop_variant diisi eksplisit
+
 ## V2.83.0 — Remotion Pro Polish v1 (11/11 Motion Skills) (10/12/2026)
 - Integrasi penuh 11 skill motion graphics profesional ke ExplainerModularV1, HybridClipOverlayV1, dan ProductQuickSpecV1 tanpa breaking change
 - Tambah Google Fonts PlusJakartaSans & Inter, BrandBackdrop 4 varian, CameraRig, KineticText, VectorIcon SVG draw, AnimatedCounter, UiMicroComponents, SFX WAV + AudioReactiveBars, auto-caption @remotion/captions + Whisper, dan aturan QA

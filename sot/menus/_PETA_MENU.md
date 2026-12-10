@@ -1,6 +1,6 @@
 # Peta Menu CF Studio
 
-Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.83.0
+Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.83.1
 Sumber daftar menu: `lib/sidebar-nav.js`
 
 **Cara pakai (untuk agent):** cari menu yang dibahas di tabel, buka kartunya saja. Dokumen lengkap hanya dibuka jika kartu tidak cukup.
