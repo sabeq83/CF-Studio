@@ -1,9 +1,19 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Img, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { BrandBackdrop, BrandHeaderBar, extractBrandTheme, resolveSafeZone } from '../components/BrandChrome';
+import { AbsoluteFill, Audio, Img, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import {
+  BODY_FONT_FAMILY,
+  BrandBackdrop,
+  BrandHeaderBar,
+  HEADING_FONT_FAMILY,
+  extractBrandTheme,
+  resolveSafeZone
+} from '../components/BrandChrome';
+import { CameraRig } from '../components/CameraRig';
+import { KineticText } from '../components/KineticText';
 import { SubtitlePill } from '../components/SubtitlePill';
-
-const FONT_STACK = '"Plus Jakarta Sans", "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+import { AudioReactiveBars, SceneSfx } from '../components/SceneSfx';
+import { GlassCard, MetricCounterCard } from '../components/UiMicroComponents';
+import { VectorIcon } from '../components/VectorIcon';
 
 const SpecGridBlock = ({ scene, theme, isShort }) => {
   const frame = useCurrentFrame();
@@ -13,14 +23,21 @@ const SpecGridBlock = ({ scene, theme, isShort }) => {
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 22 }}>
-      <div style={{ fontSize: isShort ? 48 : 42, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.15 }}>
-        {scene.title || scene.headline || 'Spesifikasi Teknis Produk'}
-      </div>
+      <KineticText
+        text={scene.title || scene.headline || 'Spesifikasi Teknis Produk'}
+        highlightWords={scene.highlight_words || scene.highlightWords || []}
+        fontSize={isShort ? 48 : 42}
+        lineHeight={1.15}
+        color="#FFFFFF"
+        accentBg={palette.dark_accent}
+        accentInk={palette.dark_accent_ink}
+      />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
         {specs.slice(0, 6).map((item, idx) => {
           const sp = spring({ frame: Math.max(0, frame - idx * 5), fps, config: { damping: 14 } });
           const label = typeof item === 'object' ? (item.label || item.key || `Spec ${idx + 1}`) : `Spesifikasi ${idx + 1}`;
           const val = typeof item === 'object' ? (item.value || item.text || '') : String(item);
+          const iconName = (typeof item === 'object' && item.icon) || 'layers';
           return (
             <div
               key={idx}
@@ -37,16 +54,29 @@ const SpecGridBlock = ({ scene, theme, isShort }) => {
                 gap: 8
               }}
             >
-              <span style={{ fontSize: 16, fontWeight: 800, color: palette.dark_accent, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                {label}
-              </span>
-              <span style={{ fontSize: isShort ? 30 : 25, fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 16, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, color: palette.dark_accent, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                  {label}
+                </span>
+                <VectorIcon name={iconName} size={18} color={palette.dark_accent} />
+              </div>
+              <span style={{ fontSize: isShort ? 30 : 25, fontWeight: 800, fontFamily: BODY_FONT_FAMILY, color: '#FFFFFF', lineHeight: 1.25 }}>
                 {val}
               </span>
             </div>
           );
         })}
       </div>
+      {scene.counter ? (
+        <MetricCounterCard
+          counter={scene.counter}
+          icon={scene.icon || 'award'}
+          progressPct={scene.progress_pct}
+          bars={scene.bars}
+          theme={theme}
+          isShort={isShort}
+        />
+      ) : null}
     </div>
   );
 };
@@ -57,39 +87,78 @@ const SpecHeroVisualBlock = ({ scene, theme, isShort, defaultMockupUrl }) => {
   const { palette } = theme;
   const pop = spring({ frame, fps, config: { damping: 14 } });
   const imgUrl = scene.image_url || scene.mockupUrl || scene.mockup_url || defaultMockupUrl || '';
+  const highlightWords = [
+    ...(Array.isArray(scene.highlight_words) ? scene.highlight_words : []),
+    ...(Array.isArray(scene.highlightWords) ? scene.highlightWords : []),
+    scene.highlightWord,
+    scene.highlight_word
+  ].filter(Boolean);
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 22 }}>
       {scene.eyebrow ? (
-        <div style={{ fontSize: 20, fontWeight: 800, color: palette.dark_accent, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          {scene.eyebrow}
+        <div
+          style={{
+            fontSize: 20,
+            fontWeight: 800,
+            fontFamily: HEADING_FONT_FAMILY,
+            color: palette.dark_accent,
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8
+          }}
+        >
+          {scene.icon ? <VectorIcon name={scene.icon} size={20} color={palette.dark_accent} /> : null}
+          <span>{scene.eyebrow}</span>
         </div>
       ) : null}
-      <div style={{ fontSize: isShort ? 56 : 46, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.12 }}>
-        {scene.title || scene.headline || 'Katalog Resmi'}
-      </div>
-      <div
-        style={{
-          transform: `scale(${pop})`,
-          height: isShort ? 620 : 420,
-          borderRadius: 24,
-          backgroundColor: '#FFFFFF',
-          border: `3px solid ${palette.dark_accent}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-          overflow: 'hidden'
-        }}
-      >
-        {imgUrl ? (
-          <Img src={imgUrl} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-        ) : (
-          <div style={{ color: palette.ink, fontSize: 28, fontWeight: 800, textAlign: 'center' }}>
-            {scene.subtitle || scene.headline || 'Visual Produk B2B & Digital'}
-          </div>
-        )}
-      </div>
+
+      <KineticText
+        text={scene.title || scene.headline || 'Katalog Resmi'}
+        highlightWords={highlightWords}
+        fontSize={isShort ? 56 : 46}
+        lineHeight={1.12}
+        color="#FFFFFF"
+        accentBg={palette.dark_accent}
+        accentInk={palette.dark_accent_ink}
+      />
+
+      {scene.counter ? (
+        <MetricCounterCard
+          counter={scene.counter}
+          icon={scene.icon || 'trending-up'}
+          progressPct={scene.progress_pct}
+          bars={scene.bars}
+          theme={theme}
+          isShort={isShort}
+        />
+      ) : (
+        <GlassCard
+          theme={theme}
+          borderColor={palette.dark_accent}
+          padding={20}
+          borderRadius={24}
+          style={{
+            transform: `scale(${pop})`,
+            height: isShort ? 600 : 410,
+            backgroundColor: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden'
+          }}
+        >
+          {imgUrl ? (
+            <Img src={imgUrl} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          ) : (
+            <div style={{ color: palette.ink, fontSize: 28, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, textAlign: 'center' }}>
+              {scene.subtitle || scene.headline || 'Visual Produk B2B & Digital'}
+            </div>
+          )}
+        </GlassCard>
+      )}
     </div>
   );
 };
@@ -107,10 +176,10 @@ const SpecCtaBlock = ({ scene, theme, isShort }) => {
           <Img src={logoUrl} style={{ height: 96, width: 'auto', objectFit: 'contain' }} />
         </div>
       ) : null}
-      <div style={{ fontSize: isShort ? 54 : 46, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.15 }}>
+      <div style={{ fontSize: isShort ? 54 : 46, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, color: '#FFFFFF', lineHeight: 1.15 }}>
         {scene.title || scene.headline || brandName}
       </div>
-      <div style={{ fontSize: 26, color: palette.dark_muted || '#CBD5E1', lineHeight: 1.4 }}>
+      <div style={{ fontSize: 26, fontFamily: BODY_FONT_FAMILY, color: palette.dark_muted || '#CBD5E1', lineHeight: 1.4 }}>
         {scene.tagline || [entity, location].filter(Boolean).join(' · ')}
       </div>
       <div
@@ -121,10 +190,15 @@ const SpecCtaBlock = ({ scene, theme, isShort }) => {
           borderRadius: 18,
           padding: '22px 42px',
           fontSize: 32,
-          fontWeight: 900
+          fontWeight: 800,
+          fontFamily: HEADING_FONT_FAMILY,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 12
         }}
       >
-        {scene.ctaText || scene.cta_text || defaultCtaTitle} -&gt;
+        <span>{scene.ctaText || scene.cta_text || defaultCtaTitle}</span>
+        <VectorIcon name="arrow-right" size={28} color={palette.dark_accent_ink} strokeWidth={2.8} />
       </div>
     </div>
   );
@@ -136,7 +210,11 @@ export const ProductQuickSpecV1 = ({
   captionMode = 'keyword_only',
   scenes = [],
   audioUrl = null,
-  defaultMockupUrl = null
+  defaultMockupUrl = null,
+  sfxEnabled = true,
+  sfxAssets = undefined,
+  backdropVariant = 'radar',
+  showAudioWave = false
 }) => {
   const { fps } = useVideoConfig();
   const theme = extractBrandTheme(brandIdentity);
@@ -153,37 +231,62 @@ export const ProductQuickSpecV1 = ({
   const hasPerSceneAudio = timeline.some(sc => Boolean(sc.audioUrl));
 
   return (
-    <AbsoluteFill style={{ fontFamily: FONT_STACK }}>
-      <BrandBackdrop theme={theme} />
+    <AbsoluteFill style={{ fontFamily: BODY_FONT_FAMILY }}>
+      <BrandBackdrop theme={theme} variant={backdropVariant} />
       {!hasPerSceneAudio && audioUrl ? <Audio src={audioUrl} /> : null}
-      <BrandHeaderBar theme={theme} safeZone={safeZone} badgeText="SPEC KATALOG" />
 
-      {timeline.map((sc) => {
+      {timeline.map((sc, idx) => {
         const type = String(sc.type || sc.block_type || 'hook_card').trim();
         return (
           <Sequence key={sc.id} from={sc.startFrame} durationInFrames={sc.durationFrames}>
+            {sc.backdrop_variant || sc.backdropVariant ? (
+              <BrandBackdrop theme={theme} variant={sc.backdrop_variant || sc.backdropVariant} />
+            ) : null}
             {sc.audioUrl ? <Audio src={sc.audioUrl} /> : null}
-            <AbsoluteFill
-              style={{
-                paddingTop: safeZone.top + 86,
-                paddingBottom: safeZone.bottom + 80,
-                paddingLeft: safeZone.side,
-                paddingRight: safeZone.side,
-                display: 'flex'
-              }}
+            <SceneSfx
+              scene={sc}
+              sceneIndex={idx}
+              durationFrames={sc.durationFrames}
+              sfxEnabled={sfxEnabled}
+              sfxAssets={sfxAssets}
+            />
+            <CameraRig
+              motion={sc.camera_motion || sc.cameraMotion}
+              mediaMode="fullscreen"
+              durationFrames={sc.durationFrames}
             >
-              {type === 'spec_grid' || type === 'application_list' ? (
-                <SpecGridBlock scene={sc} theme={theme} isShort={safeZone.isShort} />
-              ) : type === 'brand_cta' || type === 'outro_cta' ? (
-                <SpecCtaBlock scene={sc} theme={theme} isShort={safeZone.isShort} />
-              ) : (
-                <SpecHeroVisualBlock scene={sc} theme={theme} isShort={safeZone.isShort} defaultMockupUrl={defaultMockupUrl} />
-              )}
-            </AbsoluteFill>
-            {Array.isArray(sc.words) && sc.words.length > 0 ? (
+              <AbsoluteFill
+                style={{
+                  paddingTop: safeZone.top + 86,
+                  paddingBottom: safeZone.bottom + 80,
+                  paddingLeft: safeZone.side,
+                  paddingRight: safeZone.side,
+                  display: 'flex'
+                }}
+              >
+                {type === 'spec_grid' || type === 'application_list' ? (
+                  <SpecGridBlock scene={sc} theme={theme} isShort={safeZone.isShort} />
+                ) : type === 'brand_cta' || type === 'outro_cta' ? (
+                  <SpecCtaBlock scene={sc} theme={theme} isShort={safeZone.isShort} />
+                ) : (
+                  <SpecHeroVisualBlock scene={sc} theme={theme} isShort={safeZone.isShort} defaultMockupUrl={defaultMockupUrl} />
+                )}
+              </AbsoluteFill>
+            </CameraRig>
+            {(sc.showAudioWave ?? showAudioWave) && (sc.audioUrl || audioUrl) ? (
+              <div style={{ position: 'absolute', left: safeZone.side, right: safeZone.side, bottom: (safeZone.bottom || 120) + 96, zIndex: 35, pointerEvents: 'none' }}>
+                <AudioReactiveBars
+                  audioUrl={sc.audioUrl || audioUrl}
+                  showAudioWave
+                  barColor={theme.palette.dark_accent}
+                />
+              </div>
+            ) : null}
+            {(Array.isArray(sc.captions) && sc.captions.length > 0) || (Array.isArray(sc.words) && sc.words.length > 0) ? (
               <AbsoluteFill style={{ zIndex: 40, pointerEvents: 'none' }}>
                 <SubtitlePill
                   words={sc.words}
+                  captions={sc.captions}
                   sceneStartSec={sc.startFrame / fps}
                   safeZone={safeZone}
                   theme={theme}
@@ -195,6 +298,8 @@ export const ProductQuickSpecV1 = ({
           </Sequence>
         );
       })}
+
+      <BrandHeaderBar theme={theme} safeZone={safeZone} badgeText="SPEC KATALOG" />
     </AbsoluteFill>
   );
 };

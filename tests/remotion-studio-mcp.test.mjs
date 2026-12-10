@@ -17,8 +17,16 @@ import {
   listRemotionTemplates,
   validateRemotionStoryboard,
   computeRemotionTimeline,
-  ALLOWED_MEDIA_MODES
+  ALLOWED_MEDIA_MODES,
+  ALLOWED_BACKDROP_VARIANTS,
+  ALLOWED_CAMERA_MOTIONS
 } from '../lib/remotion-guard.js';
+import {
+  extractWordLevelCaptions,
+  parseWhisperJsonOutput,
+  wordTimingsToCaptions
+} from '../lib/remotion-captions.js';
+import { SFX_DEFINITIONS } from '../scripts/generate-remotion-sfx.mjs';
 import { claimNextQueuedRemotionProject } from '../lib/remotion-repository.js';
 import {
   generateVideoContactSheet,
@@ -698,6 +706,324 @@ test('HybridClipOverlayV1 phone_frame renders cleanly in 4:5 and 9:16 via Remoti
       assert.equal(parsed.streams?.[0]?.width, ratio.width);
       assert.equal(parsed.streams?.[0]?.height, ratio.height);
     }
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test('Remotion Pro Polish v1: SFX WAVs exist (>1KB), Guard validates new fields & Captions Whisper + fallback work', async () => {
+  const sfxDir = path.join(process.cwd(), 'public', 'assets', 'sfx');
+  for (const def of SFX_DEFINITIONS) {
+    const fp = path.join(sfxDir, def.filename);
+    assert.equal(fs.existsSync(fp), true, `Missing SFX WAV: ${fp}`);
+    assert.ok(fs.statSync(fp).size > 1024, `SFX WAV too small: ${fp}`);
+  }
+
+  assert.deepEqual(ALLOWED_BACKDROP_VARIANTS, ['grid_glow', 'particles', 'radar', 'minimal']);
+  assert.deepEqual(ALLOWED_CAMERA_MOTIONS, ['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'static']);
+  const tplList = listRemotionTemplates();
+  for (const tpl of tplList.templates) {
+    assert.equal(tpl.sfx_supported, true);
+    assert.equal(tpl.whisper_captions_supported, true);
+    assert.deepEqual(tpl.supported_backdrop_variants, ALLOWED_BACKDROP_VARIANTS);
+    assert.deepEqual(tpl.supported_camera_motions, ALLOWED_CAMERA_MOTIONS);
+  }
+  const hybridTpl = tplList.templates.find(t => t.key === 'HybridClipOverlayV1');
+  assert.ok(hybridTpl.supported_overlays.includes('counter_card'));
+  assert.ok(hybridTpl.scene_schema_hint.optional.includes('counter'));
+  assert.ok(hybridTpl.scene_schema_hint.optional.includes('backdrop_variant'));
+  assert.ok(hybridTpl.scene_schema_hint.optional.includes('camera_motion'));
+
+  const baseIdentity = {
+    ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0],
+    config_json: {
+      ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0].config_json,
+      no_price_in_ads: true,
+      forbidden_phrases: ['dijamin untung']
+    }
+  };
+
+  const validPro = validateRemotionStoryboard({
+    title: 'Pro Polish Counter Card Valid',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['4:5', '9:16'],
+    purpose: 'paid_ad',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          overlay_type: 'counter_card',
+          backdrop_variant: 'particles',
+          camera_motion: 'zoom_in',
+          sfx_enabled: true,
+          counter: { label: 'Efisiensi Waktu Harian', from: 0, to: 85, format: 'percent', suffix: '' },
+          voText: 'Hemat waktu pencatatan harian hingga delapan puluh lima persen.'
+        },
+        {
+          overlay_type: 'brand_cta',
+          title: 'Mulai Sekarang',
+          ctaText: 'Pelajari Selengkapnya',
+          voText: 'Cek fitur lengkapnya di tautan bio.'
+        }
+      ]
+    }
+  });
+  assert.equal(validPro.passed, true, JSON.stringify(validPro.issues));
+
+  const badCameraAndBackdrop = validateRemotionStoryboard({
+    title: 'Invalid Motion and Backdrop',
+    compositionKey: 'ExplainerModularV1',
+    aspectRatios: ['9:16'],
+    purpose: 'organic_post',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          type: 'hook_card',
+          backdrop_variant: 'matrix_rain',
+          camera_motion: 'barrel_roll',
+          voText: 'Adegan satu tidak valid.'
+        },
+        {
+          type: 'brand_cta',
+          voText: 'Adegan dua valid.'
+        }
+      ]
+    }
+  });
+  assert.equal(badCameraAndBackdrop.passed, false);
+  assert.ok(badCameraAndBackdrop.issues.some(i => i.rule === 'REMOTION_BACKDROP_VARIANT_INVALID'));
+  assert.ok(badCameraAndBackdrop.issues.some(i => i.rule === 'REMOTION_CAMERA_MOTION_INVALID'));
+
+  const badCounterCopy = validateRemotionStoryboard({
+    title: 'Counter Claim Violation',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['4:5'],
+    purpose: 'paid_ad',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          overlay_type: 'counter_card',
+          counter: { label: 'Paket Rp99rb dijamin untung', from: 0, to: 100, format: 'percent' },
+          voText: 'Hitung margin otomatis setiap transaksi.'
+        },
+        {
+          overlay_type: 'brand_cta',
+          voText: 'Coba gratis hari ini.'
+        }
+      ]
+    }
+  });
+  assert.equal(badCounterCopy.passed, false);
+  assert.ok(badCounterCopy.issues.some(i => i.rule === 'NO_PRICE_IN_ADS'));
+  assert.ok(badCounterCopy.issues.some(i => i.rule === 'FORBIDDEN_PHRASE'));
+
+  // Whisper JSON parser tests (OpenAI words[] & Whisper segments[].words[])
+  const openaiParsed = parseWhisperJsonOutput({
+    words: [
+      { word: 'Catat', start: 0.0, end: 0.35 },
+      { word: 'stok', start: 0.36, end: 0.72 },
+      { word: 'harian', start: 0.73, end: 1.25 }
+    ]
+  });
+  assert.equal(openaiParsed.length, 3);
+  assert.equal(openaiParsed[1].word, 'stok');
+
+  const localSegmentsParsed = parseWhisperJsonOutput({
+    segments: [
+      {
+        words: [
+          { word: 'Margin ', start: 0.0, end: 0.4, probability: 0.99 },
+          { word: 'naik', start: 0.41, end: 0.85, probability: 0.97 }
+        ]
+      }
+    ]
+  });
+  assert.equal(localSegmentsParsed.length, 2);
+  assert.equal(localSegmentsParsed[0].word, 'Margin');
+
+  const capList = wordTimingsToCaptions(openaiParsed, 0);
+  assert.equal(capList.length, 3);
+  assert.equal(capList[0].text, 'Catat');
+  assert.equal(capList[1].text, ' stok');
+  assert.equal(capList[1].startMs, 360);
+
+  // Timeline attaches captions[] automatically alongside words[]
+  const tl = computeRemotionTimeline({
+    scenes: [
+      { voText: 'Satu dua tiga', durationSec: 2.0 },
+      { voText: 'Empat lima enam', durationSec: 2.0 }
+    ],
+    voMode: 'draft'
+  });
+  assert.ok(Array.isArray(tl.timelineScenes[0].captions) && tl.timelineScenes[0].captions.length === 3);
+
+  // extractWordLevelCaptions: deterministic fallback when audio missing
+  const fallbackRes = await extractWordLevelCaptions({
+    audioPath: '/non-existent/audio.mp3',
+    fallbackText: 'Catat arus kas otomatis setiap hari',
+    durationSec: 3.0
+  });
+  assert.equal(fallbackRes.source, 'fallback:deterministic');
+  assert.equal(fallbackRes.words.length, 6);
+  assert.equal(fallbackRes.captions.length, 6);
+
+  // extractWordLevelCaptions: OpenAI Whisper API mocked path when local binary missing
+  const tmpWav = path.join(process.cwd(), 'public', 'assets', 'sfx', 'click.wav');
+  const apiRes = await extractWordLevelCaptions({
+    audioPath: tmpWav,
+    fallbackText: 'Klik cepat',
+    durationSec: 1.0,
+    deps: {
+      findBinaryFn: async () => null,
+      openAiApiKey: 'TEST_MOCK_API_KEY',
+      fetchFn: async () => ({
+        ok: true,
+        json: async () => ({
+          words: [
+            { word: 'Klik', start: 0.02, end: 0.32 },
+            { word: 'cepat', start: 0.33, end: 0.88 }
+          ]
+        })
+      })
+    }
+  });
+  assert.equal(apiRes.source, 'openai:whisper-1');
+  assert.equal(apiRes.captions[1].text, ' cepat');
+});
+
+test('Remotion Pro Polish v1 Smoke Render: HybridClipOverlayV1 (clip + phone_frame + counter_card + brand_cta, VO + SFX, 4:5 & 9:16 + kontak-video.png)', async (t) => {
+  const execFileAsync = promisify(execFile);
+  const ffmpegProbe = await execFileAsync('ffmpeg', ['-version']).catch(() => null);
+  if (!ffmpegProbe) {
+    t.skip('ffmpeg unavailable in environment');
+    return;
+  }
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'cf-remotion-pro-polish-'));
+  const tinyPngDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP8z4ADMDKQCQA9QgH/V3kE6QAAAABJRU5ErkJggg==';
+  const voBuf = await fsp.readFile(path.join(process.cwd(), 'public', 'assets', 'sfx', 'ding.wav'));
+  const voDataUri = `data:audio/wav;base64,${voBuf.toString('base64')}`;
+
+  const baseIdentity = {
+    ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0],
+    logo_url: tinyPngDataUri
+  };
+
+  try {
+    const rawScenes = [
+      {
+        id: 'sc1',
+        clip_url: tinyPngDataUri,
+        overlay_type: 'hook_card',
+        backdrop_variant: 'particles',
+        camera_motion: 'zoom_in',
+        eyebrow: 'PRO POLISH V1',
+        title: 'Monitor Stok Usaha Tanpa Tebak Angka',
+        highlight_words: ['Monitor', 'Tanpa'],
+        icon: 'sparkles',
+        voText: 'Monitor stok usaha tanpa tebak angka lagi.',
+        audioUrl: voDataUri,
+        durationSec: 1.5
+      },
+      {
+        id: 'sc2',
+        media_mode: 'phone_frame',
+        clip_url: tinyPngDataUri,
+        backdrop_clip_url: tinyPngDataUri,
+        top_chip: 'Tampilan Stok Real-Time',
+        top_chip_tone: 'danger',
+        voText: 'Semua pergerakan stok tampil otomatis.',
+        audioUrl: voDataUri,
+        durationSec: 1.5
+      },
+      {
+        id: 'sc3',
+        clip_url: tinyPngDataUri,
+        overlay_type: 'counter_card',
+        backdrop_variant: 'radar',
+        counter: {
+          label: 'Efisiensi Waktu Harian',
+          from: 0,
+          to: 85,
+          format: 'percent',
+          icon: 'trending-up'
+        },
+        progress_pct: 85,
+        bars: [
+          { label: 'Manual', value: 30 },
+          { label: 'Sistem', value: 85 }
+        ],
+        voText: 'Hemat waktu kerja harian sampai delapan puluh lima persen.',
+        audioUrl: voDataUri,
+        durationSec: 1.5
+      },
+      {
+        id: 'sc4',
+        clip_url: tinyPngDataUri,
+        overlay_type: 'brand_cta',
+        title: 'Mulai Rapikan Bisnis Anda',
+        ctaText: 'Coba Sekarang',
+        voText: 'Klik tautan di bio sekarang juga.',
+        audioUrl: voDataUri,
+        durationSec: 1.5
+      }
+    ];
+
+    const timeline = computeRemotionTimeline({ scenes: rawScenes, voMode: 'draft', fps: 30 });
+    const ratios = [
+      { key: '4:5', width: 1080, height: 1350, file: 'pro-polish-45.mp4' },
+      { key: '9:16', width: 1080, height: 1920, file: 'pro-polish-916.mp4' }
+    ];
+
+    let primaryOutPath = '';
+    for (const ratio of ratios) {
+      const outPath = path.join(tmpDir, ratio.file);
+      const res = await renderModularRemotionVideo({
+        compositionId: 'HybridClipOverlayV1',
+        aspectRatio: ratio.key,
+        outputPath: outPath,
+        inputProps: {
+          brandIdentity: baseIdentity,
+          aspectRatio: ratio.key,
+          fps: timeline.fps,
+          totalFrames: timeline.totalFrames,
+          captionMode: 'full_caption',
+          sfxEnabled: true,
+          scenes: timeline.timelineScenes
+        }
+      });
+      assert.equal(res.success, true);
+      assert.equal(res.width, ratio.width);
+      assert.equal(res.height, ratio.height);
+      assert.ok(fs.statSync(outPath).size > 20000);
+
+      const { stdout } = await execFileAsync('ffprobe', [
+        '-v', 'error',
+        '-show_entries', 'stream=codec_type,width,height',
+        '-of', 'json',
+        outPath
+      ]);
+      const probe = JSON.parse(stdout);
+      const vStream = probe.streams?.find(s => s.codec_type === 'video');
+      const aStream = probe.streams?.find(s => s.codec_type === 'audio');
+      assert.equal(vStream?.width, ratio.width);
+      assert.equal(vStream?.height, ratio.height);
+      assert.ok(aStream, `Expected mixed VO + SFX audio stream in ${ratio.file}`);
+      if (ratio.key === '9:16') primaryOutPath = outPath;
+    }
+
+    const contactSheetPath = path.join(tmpDir, 'kontak-video.png');
+    const cs = await generateVideoContactSheet({
+      videoPath: primaryOutPath,
+      timelineScenes: timeline.timelineScenes,
+      fps: timeline.fps,
+      totalDurationSec: timeline.totalDurationSec,
+      outputPath: contactSheetPath
+    });
+    assert.equal(fs.existsSync(contactSheetPath), true);
+    assert.equal(cs.frameCount, 4);
   } finally {
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }

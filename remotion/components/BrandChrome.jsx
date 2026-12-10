@@ -1,5 +1,29 @@
 import React from 'react';
-import { AbsoluteFill, Img } from 'remotion';
+import { AbsoluteFill, Img, interpolate, useCurrentFrame } from 'remotion';
+import { loadFont as loadPlusJakartaSans } from '@remotion/google-fonts/PlusJakartaSans';
+import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
+
+const plusJakartaFont = loadPlusJakartaSans('normal', {
+  weights: ['600', '700', '800'],
+  subsets: ['latin']
+});
+
+const interFont = loadInter('normal', {
+  weights: ['400', '500', '600', '700'],
+  subsets: ['latin']
+});
+
+if (typeof plusJakartaFont.waitUntilDone === 'function') {
+  void plusJakartaFont.waitUntilDone().catch(() => {});
+}
+if (typeof interFont.waitUntilDone === 'function') {
+  void interFont.waitUntilDone().catch(() => {});
+}
+
+export const HEADING_FONT_FAMILY = `${plusJakartaFont.fontFamily}, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+export const BODY_FONT_FAMILY = `${interFont.fontFamily}, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+export const ALLOWED_BACKDROP_VARIANTS = Object.freeze(['grid_glow', 'particles', 'radar', 'minimal']);
 
 const FALLBACK_PALETTE = {
   dark_bg: '#08182E',
@@ -68,27 +92,136 @@ export function resolveSafeZone(aspectRatio = '9:16', safeZoneProfile = 'meta_de
   };
 }
 
-export const BrandBackdrop = ({ theme }) => {
+const PARTICLE_SEEDS = Array.from({ length: 22 }, (_, idx) => {
+  const pseudoA = Math.abs(Math.sin((idx + 1) * 12.9898) * 43758.5453) % 1;
+  const pseudoB = Math.abs(Math.sin((idx + 1) * 78.233) * 19341.123) % 1;
+  return {
+    id: idx,
+    xPct: Math.round((6 + pseudoA * 88) * 10) / 10,
+    baseYPct: Math.round((10 + pseudoB * 85) * 10) / 10,
+    size: 4 + (idx % 4) * 3,
+    speed: 0.14 + (idx % 5) * 0.045,
+    useSecondary: idx % 3 === 1
+  };
+});
+
+export const BrandBackdrop = ({ theme, variant = 'grid_glow' }) => {
+  const frame = useCurrentFrame();
   const { palette } = theme;
+  const safeVariant = ALLOWED_BACKDROP_VARIANTS.includes(String(variant || '').trim())
+    ? String(variant).trim()
+    : 'grid_glow';
+
+  const breath = interpolate(Math.sin(frame / 45), [-1, 1], [0.85, 1.18], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp'
+  });
+
+  if (safeVariant === 'minimal') {
+    return (
+      <AbsoluteFill style={{ backgroundColor: palette.dark_bg }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `radial-gradient(circle at 50% 30%, ${palette.dark_surface}88 0%, ${palette.dark_bg} 78%)`
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+
   return (
-    <AbsoluteFill style={{ backgroundColor: palette.dark_bg }}>
+    <AbsoluteFill style={{ backgroundColor: palette.dark_bg, overflow: 'hidden' }}>
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundImage: `radial-gradient(circle at 18% 15%, ${palette.dark_accent}22 0%, transparent 45%), radial-gradient(circle at 82% 85%, ${palette.dark_accent_2 || palette.dark_accent}1E 0%, transparent 45%)`
+          transform: `scale(${breath})`,
+          backgroundImage: `radial-gradient(circle at 18% 15%, ${palette.dark_accent}26 0%, transparent 48%), radial-gradient(circle at 82% 85%, ${(palette.dark_accent_2 || palette.dark_accent)}22 0%, transparent 48%)`
         }}
       />
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          pointerEvents: 'none'
-        }}
-      />
+
+      {(safeVariant === 'grid_glow' || safeVariant === 'radar') ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.032) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.032) 1px, transparent 1px)',
+            backgroundSize: '64px 64px',
+            pointerEvents: 'none'
+          }}
+        />
+      ) : null}
+
+      {safeVariant === 'particles' ? (
+        <AbsoluteFill style={{ pointerEvents: 'none' }}>
+          {PARTICLE_SEEDS.map((pt) => {
+            const yOffset = (pt.baseYPct - ((frame * pt.speed) % 110) + 110) % 110;
+            const driftX = Math.sin(frame / 28 + pt.id) * 1.4;
+            const alpha = interpolate(Math.sin(frame / 22 + pt.id * 0.8), [-1, 1], [0.16, 0.52], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp'
+            });
+            const color = pt.useSecondary
+              ? (palette.dark_accent_2 || palette.dark_accent)
+              : palette.dark_accent;
+            return (
+              <div
+                key={pt.id}
+                style={{
+                  position: 'absolute',
+                  left: `${pt.xPct + driftX}%`,
+                  top: `${yOffset}%`,
+                  width: pt.size,
+                  height: pt.size,
+                  borderRadius: 999,
+                  backgroundColor: color,
+                  opacity: alpha,
+                  boxShadow: `0 0 ${pt.size * 2}px ${color}88`
+                }}
+              />
+            );
+          })}
+        </AbsoluteFill>
+      ) : null}
+
+      {safeVariant === 'radar' ? (
+        <AbsoluteFill
+          style={{
+            justifyContent: 'center',
+            alignItems: 'center',
+            pointerEvents: 'none'
+          }}
+        >
+          {[0, 1, 2].map((ringIdx) => {
+            const wave = interpolate(Math.sin((frame - ringIdx * 18) / 28), [-1, 1], [0.92, 1.08], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp'
+            });
+            const ringSize = (360 + ringIdx * 240);
+            const ringAlpha = interpolate(Math.sin((frame - ringIdx * 18) / 28), [-1, 1], [0.08, 0.24], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp'
+            });
+            return (
+              <div
+                key={ringIdx}
+                style={{
+                  position: 'absolute',
+                  width: ringSize,
+                  height: ringSize,
+                  borderRadius: 999,
+                  border: `1.5px solid ${palette.dark_accent}`,
+                  opacity: ringAlpha,
+                  transform: `scale(${wave})`
+                }}
+              />
+            );
+          })}
+        </AbsoluteFill>
+      ) : null}
     </AbsoluteFill>
   );
 };
@@ -123,7 +256,8 @@ export const BrandHeaderBar = ({ theme, safeZone, badgeText = '' }) => {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
-          zIndex: 30
+          zIndex: 30,
+          fontFamily: BODY_FONT_FAMILY
         }}
       >
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
@@ -157,8 +291,9 @@ export const BrandHeaderBar = ({ theme, safeZone, badgeText = '' }) => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: 22
+                fontWeight: 800,
+                fontSize: 22,
+                fontFamily: HEADING_FONT_FAMILY
               }}
             >
               {String(brandName || 'B').slice(0, 2).toUpperCase()}
@@ -171,7 +306,8 @@ export const BrandHeaderBar = ({ theme, safeZone, badgeText = '' }) => {
                 fontSize: 24,
                 fontWeight: 800,
                 letterSpacing: '-0.01em',
-                lineHeight: 1.15
+                lineHeight: 1.15,
+                fontFamily: HEADING_FONT_FAMILY
               }}
             >
               {brandName}
@@ -181,7 +317,8 @@ export const BrandHeaderBar = ({ theme, safeZone, badgeText = '' }) => {
                 style={{
                   color: palette.dark_muted || '#CBD5E1',
                   fontSize: 15,
-                  fontWeight: 600
+                  fontWeight: 600,
+                  fontFamily: BODY_FONT_FAMILY
                 }}
               >
                 {theme.tagline}
@@ -201,7 +338,8 @@ export const BrandHeaderBar = ({ theme, safeZone, badgeText = '' }) => {
               fontSize: 15,
               fontWeight: 800,
               letterSpacing: '0.06em',
-              textTransform: 'uppercase'
+              textTransform: 'uppercase',
+              fontFamily: HEADING_FONT_FAMILY
             }}
           >
             {badgeText}
