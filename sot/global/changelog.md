@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.81.4 — Hardening Operator Presets & MCP Model Normalization (10/12/2026)
+- Normalisasi otomatis model video G-Labs pensiun pada API POST/PUT /api/v2/operator-presets, loader operator-presets, dan kontrak OPC termasuk veo_31_fast_relaxed
+- Perbarui skema MCP cf_submit_custom_storyboard menjadi veo_31_lite, veo_31_lite_relaxed, dan omni_flash_12
+- Tampilkan durasi klip preset aktual di ImportPlannerModal serta perketat regex scan migrasi re_multiplier_tasks
+
 ## V2.81.3 — G-Labs Model Alignment & KB Webhook Sync (10/12/2026)
 - Jadikan nano_banana_2 default Start Frame dan fallback otomatis saat MODEL_RETIRED atau quota habis
 - Tambahkan dukungan nano_banana_3 untuk stylized 3D dan multi-karakter menggantikan nano_banana_pro serta selaraskan model video ke veo_31_lite dan omni_flash_12
