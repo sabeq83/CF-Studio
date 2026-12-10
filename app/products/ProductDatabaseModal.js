@@ -26,6 +26,13 @@ export default function ProductDatabaseModal({
   const [formData, setFormData] = useState({
     product_name: product?.product_name || product?.name || '',
     product_description: product?.product_description || product?.description || '',
+    product_type: product?.product_type || 'physical_affiliate',
+    product_meta_json_text: product?.product_meta_json && typeof product.product_meta_json === 'object'
+      ? JSON.stringify(product.product_meta_json, null, 2)
+      : (typeof product?.product_meta_json === 'string' && product.product_meta_json.trim() ? product.product_meta_json : '{}'),
+    asset_kit_json_text: product?.asset_kit_json && typeof product.asset_kit_json === 'object'
+      ? JSON.stringify(product.asset_kit_json, null, 2)
+      : (typeof product?.asset_kit_json === 'string' && product.asset_kit_json.trim() ? product.asset_kit_json : '{}'),
     category: product?.category || '',
     promo_role: product?.promo_role || '',
     tags: Array.isArray(product?.tags) ? product.tags.join(', ') : (product?.tags || ''),
@@ -81,6 +88,13 @@ export default function ProductDatabaseModal({
         setFormData({
           product_name: p.product_name || '',
           product_description: p.product_description || p.raw_description || '',
+          product_type: p.product_type || 'physical_affiliate',
+          product_meta_json_text: p.product_meta_json && typeof p.product_meta_json === 'object'
+            ? JSON.stringify(p.product_meta_json, null, 2)
+            : (typeof p.product_meta_json === 'string' && p.product_meta_json.trim() ? p.product_meta_json : '{}'),
+          asset_kit_json_text: p.asset_kit_json && typeof p.asset_kit_json === 'object'
+            ? JSON.stringify(p.asset_kit_json, null, 2)
+            : (typeof p.asset_kit_json === 'string' && p.asset_kit_json.trim() ? p.asset_kit_json : '{}'),
           category: p.category || '',
           promo_role: p.promo_role || '',
           tags: Array.isArray(p.tags) ? p.tags.join(', ') : (p.tags || ''),
@@ -157,20 +171,39 @@ export default function ProductDatabaseModal({
   // Client-side validation
   function validateProductForm() {
     const errors = {};
+    const isAffiliate = !formData.product_type || formData.product_type === 'physical_affiliate';
     if (!formData.product_name.trim() || formData.product_name.trim().length < 2) {
       errors.product_name = 'Nama produk wajib diisi (min 2 karakter)';
     }
     if (!formData.product_description.trim() || formData.product_description.trim().length < 10) {
       errors.product_description = 'Deskripsi produk wajib diisi (min 10 karakter)';
     }
-    if (!activeProductId && !rawPhotoFile) {
+    if (!activeProductId && isAffiliate && !rawPhotoFile) {
       errors.raw_photo = 'Foto produk wajib diunggah saat membuat produk baru';
     }
-    if (!formData.packaging_status) {
-      errors.packaging_status = 'Status kemasan wajib dipilih';
+    if (isAffiliate) {
+      if (!formData.packaging_status) {
+        errors.packaging_status = 'Status kemasan wajib dipilih';
+      }
+      if (formData.packaging_status === 'packaged' && !formData.packaging_type.trim()) {
+        errors.packaging_type = 'Jenis kemasan wajib diisi jika produk dikemas';
+      }
     }
-    if (formData.packaging_status === 'packaged' && !formData.packaging_type.trim()) {
-      errors.packaging_type = 'Jenis kemasan wajib diisi jika produk dikemas';
+    try {
+      const parsedMeta = JSON.parse(formData.product_meta_json_text || '{}');
+      if (!parsedMeta || typeof parsedMeta !== 'object' || Array.isArray(parsedMeta)) {
+        errors.product_meta_json = 'product_meta_json harus berupa objek JSON.';
+      }
+    } catch {
+      errors.product_meta_json = 'Format JSON product_meta_json tidak valid.';
+    }
+    try {
+      const parsedKit = JSON.parse(formData.asset_kit_json_text || '{}');
+      if (!parsedKit || typeof parsedKit !== 'object' || Array.isArray(parsedKit)) {
+        errors.asset_kit_json = 'asset_kit_json harus berupa objek JSON.';
+      }
+    } catch {
+      errors.asset_kit_json = 'Format JSON asset_kit_json tidak valid.';
     }
     return errors;
   }
@@ -182,7 +215,7 @@ export default function ProductDatabaseModal({
     const errors = validateProductForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      if (errors.product_name || errors.product_description) {
+      if (errors.product_name || errors.product_description || errors.product_meta_json || errors.asset_kit_json) {
         setActiveTab('basic');
       } else if (errors.raw_photo || errors.packaging_status || errors.packaging_type) {
         setActiveTab('visual_ai');
@@ -194,10 +227,15 @@ export default function ProductDatabaseModal({
 
     try {
       const payload = new FormData();
+      const parsedMeta = JSON.parse(formData.product_meta_json_text || '{}');
+      const parsedKit = JSON.parse(formData.asset_kit_json_text || '{}');
       const productPayload = {
         product_name: formData.product_name.trim(),
         product_description: formData.product_description.trim(),
         raw_description: formData.product_description.trim(),
+        product_type: formData.product_type || 'physical_affiliate',
+        product_meta_json: parsedMeta,
+        asset_kit_json: parsedKit,
         category: formData.category.trim() || null,
         promo_role: formData.promo_role || null,
         tags: formData.tags.trim() || null,
@@ -582,6 +620,34 @@ export default function ProductDatabaseModal({
                     </div>
                   </div>
 
+                  {/* Tipe Produk (Gelombang 2 Multi-Type Catalog) */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>
+                      Tipe Produk (Katalog Lintas Divisi)
+                    </label>
+                    <select
+                      value={formData.product_type}
+                      onChange={e => setFormData({ ...formData, product_type: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--input-bg)',
+                        color: 'var(--text-primary)',
+                        fontSize: '13px',
+                        outline: 'none'
+                      }}
+                    >
+                      <option value="physical_affiliate">Affiliate Fisik (physical_affiliate)</option>
+                      <option value="digital_product">Produk Digital (digital_product)</option>
+                      <option value="b2b_catalog">Katalog B2B / Jasa (b2b_catalog)</option>
+                    </select>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      Produk digital &amp; katalog B2B otomatis melewati antrean foto AI affiliate dan tidak masuk ke Affiliate / Multiplier Lab.
+                    </div>
+                  </div>
+
                   {/* Peran Promosi (Smart Matcher) */}
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: 'var(--text-secondary)' }}>
@@ -841,6 +907,87 @@ export default function ProductDatabaseModal({
                           }}
                         />
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Metadata & Asset Kit (JSON untuk Digital Product / B2B & Static Engine) */}
+                  <div
+                    style={{
+                      marginTop: '6px',
+                      padding: '14px',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--surface-subtle)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '12px'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        Metadata Produk &amp; Asset Kit (JSON)
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Isi funnel (lp_url), ad_rules, dan mockups (untuk produk digital/B2B serta Static Ad Engine).
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px', color: formErrors.product_meta_json ? 'var(--status-danger)' : 'var(--text-secondary)' }}>
+                        product_meta_json
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={formData.product_meta_json_text}
+                        onChange={e => setFormData({ ...formData, product_meta_json_text: e.target.value })}
+                        placeholder='{"funnel": {"lp_url": "https://..."}, "ad_rules": {"forbidden_claims": []}}'
+                        style={{
+                          width: '100%',
+                          padding: '9px 12px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: formErrors.product_meta_json ? '1px solid var(--status-danger)' : '1px solid var(--border-subtle)',
+                          background: 'var(--input-bg)',
+                          color: 'var(--text-primary)',
+                          fontSize: '12.5px',
+                          fontFamily: 'var(--font-mono, monospace)',
+                          outline: 'none',
+                          resize: 'vertical'
+                        }}
+                      />
+                      {formErrors.product_meta_json && (
+                        <span style={{ fontSize: '11px', color: 'var(--status-danger)', marginTop: '4px', display: 'block' }}>
+                          {formErrors.product_meta_json}
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px', color: formErrors.asset_kit_json ? 'var(--status-danger)' : 'var(--text-secondary)' }}>
+                        asset_kit_json
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={formData.asset_kit_json_text}
+                        onChange={e => setFormData({ ...formData, asset_kit_json_text: e.target.value })}
+                        placeholder='{"mockups": ["https://.../mockup-1.png"]}'
+                        style={{
+                          width: '100%',
+                          padding: '9px 12px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: formErrors.asset_kit_json ? '1px solid var(--status-danger)' : '1px solid var(--border-subtle)',
+                          background: 'var(--input-bg)',
+                          color: 'var(--text-primary)',
+                          fontSize: '12.5px',
+                          fontFamily: 'var(--font-mono, monospace)',
+                          outline: 'none',
+                          resize: 'vertical'
+                        }}
+                      />
+                      {formErrors.asset_kit_json && (
+                        <span style={{ fontSize: '11px', color: 'var(--status-danger)', marginTop: '4px', display: 'block' }}>
+                          {formErrors.asset_kit_json}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

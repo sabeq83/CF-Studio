@@ -55,6 +55,15 @@ export const POST = withTenantContext(async (req) => {
           continue;
         }
 
+        if (product.product_type && product.product_type !== 'physical_affiliate') {
+          results.push({
+            id,
+            status: 'skipped',
+            reason: `Produk bertipe "${product.product_type}" tidak diproses oleh G-Labs AI Studio Foto.`
+          });
+          continue;
+        }
+
         // Tolak bila produk sedang pending atau processing agar tidak dobel kirim
         if (['pending', 'processing'].includes(product.photo_status)) {
           if (ids.length === 1) {

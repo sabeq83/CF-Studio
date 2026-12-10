@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI (1 Kolom Vertikal): Carousel Studio | CF Studio</title>
+  <style>
+    /* Semantic Design Tokens (selaras dengan app/theme.css MAKNA Flow) */
+    :root,
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --radius-xs: 6px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --transition: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+      --sidebar-w: 248px;
+
+      --canvas: #080c14;
+      --sidebar: #0c121e;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --surface-hover: #22334b;
+      --input-bg: #0c1422;
+      --overlay-backdrop: rgba(2, 6, 14, 0.78);
+
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8b9bb2;
+      --text-disabled: #66758a;
+
+      --border-subtle: #26354a;
+      --border-strong: #415674;
+
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --action-primary-soft: rgba(45, 212, 191, 0.14);
+
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.16);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.16);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.16);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.16);
+
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.28);
+      --shadow-modal: 0 24px 72px rgba(0, 0, 0, 0.56);
+    }
+
+    [data-theme='light'] {
+      color-scheme: light;
+      --canvas: #f2f5f8;
+      --sidebar: #ffffff;
+      --surface: #ffffff;
+      --surface-raised: #f7f9fc;
+      --surface-interactive: #edf2f7;
+      --surface-hover: #e4ecf4;
+      --input-bg: #ffffff;
+      --overlay-backdrop: rgba(15, 23, 42, 0.56);
+
+      --text-primary: #152033;
+      --text-secondary: #3b4b64;
+      --text-muted: #52627a;
+      --text-disabled: #8794a6;
+
+      --border-subtle: #d3dce7;
+      --border-strong: #93a6be;
+
+      --action-primary: #087f73;
+      --action-primary-hover: #06665d;
+      --on-action-primary: #ffffff;
+      --action-primary-soft: rgba(8, 127, 115, 0.11);
+
+      --status-info: #1d63b7;
+      --status-info-soft: #e8f1fc;
+      --status-success: #156d3c;
+      --status-success-soft: #e3f4ea;
+      --status-warning: #8a5300;
+      --status-warning-soft: #fff2d6;
+      --status-danger: #b4233d;
+      --status-danger-soft: #fdebef;
+
+      --focus-ring: #6d4ed6;
+      --shadow-card: 0 8px 24px rgba(21, 32, 51, 0.08);
+      --shadow-modal: 0 24px 64px rgba(21, 32, 51, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow-x: clip;
+    }
+
+    a[href], button:not(:disabled), select:not(:disabled), label[for], input[type='color'] {
+      cursor: pointer;
+    }
+
+    button:disabled, select:disabled, input:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: var(--text-primary);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* App Layout Shell (cerminan akurat CF Studio dengan Sidebar tetap) */
+    .app-layout {
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--sidebar);
+      border-right: 1px solid var(--border-subtle);
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 14px;
+      z-index: 40;
+    }
+
+    .sidebar-logo {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sidebar-logo strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .sidebar-logo span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .sidebar-nav-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      padding: 4px 8px;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .sidebar-item.is-active {
+      background: var(--action-primary-soft);
+      border-color: var(--action-primary);
+      color: var(--action-primary);
+    }
+
+    .sidebar-spacer {
+      flex: 1;
+    }
+
+    .main-content {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      min-width: 0;
+    }
+
+    .page-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 28px 72px;
+    }
+
+    /* Header & Actions */
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 22px;
+    }
+
+    .page-header h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .page-subtitle {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      max-width: 68ch;
+    }
+
+    .mockup-pill {
+      display: inline-flex;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      font-weight: 700;
+      transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .btn-approve {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .btn-approve:hover:not(:disabled) {
+      background: var(--status-success);
+      color: var(--on-action-primary);
+    }
+
+    .btn-reject {
+      background: var(--status-danger-soft);
+      border-color: var(--status-danger);
+      color: var(--status-danger);
+    }
+
+    .btn-reject:hover:not(:disabled) {
+      background: var(--status-danger);
+      color: var(--surface);
+    }
+
+    /* Navigation Tabs & State Sim */
+    .studio-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .tab-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px;
+      background: var(--sidebar);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .tab-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text-primary);
+    }
+
+    .tab-btn[aria-selected='true'] {
+      background: var(--surface-interactive);
+      border-color: var(--border-strong);
+      color: var(--action-primary);
+    }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .state-sim {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .state-sim label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Form Controls */
+    .select-input, .text-input, .textarea-input {
+      min-height: 44px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    .select-inline {
+      width: auto;
+      min-width: 170px;
+    }
+
+    .textarea-input {
+      min-height: 92px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .hex-input {
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+
+    /* 1-KOLOM VERTIKAL STACK UTAMA (Antrian & Identity) */
+    .vertical-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      width: 100%;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .filter-field {
+      flex: 1 1 200px;
+      max-width: 280px;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .panel-elevated {
+      box-shadow: var(--shadow-card);
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      background: var(--surface-raised);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    /* Daftar vertikal di bagian atas (Draf / Identities) */
+    .queue-list-vertical {
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .queue-row-card {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .queue-row-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .queue-row-card[aria-pressed='true'] {
+      background: var(--surface-interactive);
+      border-color: var(--action-primary);
+      box-shadow: inset 4px 0 0 var(--action-primary);
+    }
+
+    .queue-row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 320px;
+    }
+
+    .logo-tile-md {
+      width: 42px;
+      height: 42px;
+      padding: 4px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .logo-tile-md img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .queue-row-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .queue-row-brand {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .queue-row-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .queue-row-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-pending {
+      background: var(--status-warning-soft);
+      border-color: var(--status-warning);
+      color: var(--status-warning);
+    }
+
+    .badge-approved {
+      background: var(--status-success-soft);
+      border-color: var(--status-success);
+      color: var(--status-success);
+    }
+
+    .badge-rejected {
+      background: var(--status-danger-soft);
+      border-color: var(--status-danger);
+      color: var(--status-danger);
+    }
+
+    .badge-info {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+
+    /* Review Body */
+    .review-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .review-title {
+      margin: 0;
+      font-size: clamp(1.12rem, 1.8vw, 1.35rem);
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .meta-pill {
+      padding: 3px 9px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .guard-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .guard-item {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .guard-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .guard-detail {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--status-success);
+    }
+
+    .rejection-banner {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--status-danger);
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* Contact Sheet Preview */
+    .contact-sheet-wrap {
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      padding: 14px;
+    }
+
+    .contact-sheet-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .contact-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .slide-thumb-btn {
+      padding: 0;
+      border: 2px solid var(--border-subtle);
+      border-radius: 10px;
+      background: transparent;
+      overflow: hidden;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      transition: border-color var(--transition), transform var(--transition);
+    }
+
+    .slide-thumb-btn:hover {
+      border-color: var(--action-primary);
+      transform: translateY(-2px);
+    }
+
+    .mini-slide {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      padding: 18px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--s-paper-bg);
+      color: var(--s-ink);
+      overflow: hidden;
+    }
+
+    .mini-slide.is-dark {
+      background: var(--s-dark-bg);
+      color: #ffffff;
+    }
+
+    .mini-ribbon {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      display: flex;
+    }
+
+    .mini-ribbon span:nth-child(1) { flex: 1; background: var(--s-stripe-1); }
+    .mini-ribbon span:nth-child(2) { flex: 1; background: var(--s-stripe-2); }
+    .mini-ribbon span:nth-child(3) { flex: 1; background: var(--s-stripe-3); }
+
+    .mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--s-line);
+    }
+
+    .mini-slide.is-dark .mini-top {
+      border-bottom-color: var(--s-dark-border);
+    }
+
+    .mini-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .mini-logo {
+      width: 18px;
+      height: 18px;
+      padding: 2px;
+      border-radius: 4px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .mini-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .mini-wordmark {
+      font-size: 0.54rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-counter {
+      font-family: var(--font-mono);
+      font-size: 0.5rem;
+      font-weight: 700;
+      color: var(--s-muted);
+      flex: none;
+    }
+
+    .mini-slide.is-dark .mini-counter {
+      color: var(--s-dark-accent);
+    }
+
+    .mini-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 0;
+    }
+
+    .mini-kicker {
+      font-size: 0.48rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--s-light-accent);
+    }
+
+    .mini-slide.is-dark .mini-kicker {
+      color: var(--s-dark-accent);
+    }
+
+    .mini-title {
+      font-size: 0.7rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .mini-copy {
+      font-size: 0.54rem;
+      line-height: 1.3;
+      color: var(--s-muted);
+    }
+
+    .mini-slide.is-dark .mini-copy {
+      color: #e6effa;
+    }
+
+    .mini-card {
+      padding: 5px 6px;
+      border-radius: 5px;
+      background: #ffffff;
+      border: 1px solid var(--s-line);
+      font-size: 0.5rem;
+      color: var(--s-ink);
+      font-weight: 600;
+    }
+
+    .mini-cta {
+      margin-top: 4px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: var(--s-dark-accent);
+      color: var(--s-dark-accent-ink);
+      font-size: 0.52rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .mini-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 5px;
+      border-top: 1px solid var(--s-line);
+      font-size: 0.48rem;
+      font-weight: 700;
+    }
+
+    .mini-slide.is-dark .mini-foot {
+      border-top-color: var(--s-dark-border);
+      color: var(--s-dark-accent);
+    }
+
+    .slide-caption-bar {
+      width: 100%;
+      padding: 6px 8px;
+      background: var(--surface-raised);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    /* Captions */
+    .caption-box {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      overflow: hidden;
+    }
+
+    .caption-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--surface);
+    }
+
+    .caption-tab-btn {
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: var(--radius-xs);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .caption-tab-btn[aria-selected='true'] {
+      background: var(--status-info-soft);
+      border-color: var(--status-info);
+      color: var(--status-info);
+    }
+
+    .caption-content {
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface-raised);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .action-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .gate-note {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    /* Form Identity 1-Kolom Vertikal */
+    .form-section {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .logo-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .logo-tile-lg {
+      width: 64px;
+      height: 64px;
+      padding: 6px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 2px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .logo-tile-lg img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-picker {
+      width: 44px;
+      height: 44px;
+      padding: 3px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      flex: none;
+    }
+
+    .phrase-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .phrase-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .phrase-remove {
+      min-width: 28px;
+      min-height: 28px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 800;
+    }
+
+    .phrase-remove:hover {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    .phrase-add-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .wcag-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .wcag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      font-size: 0.82rem;
+    }
+
+    .wcag-pair {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .wcag-swatch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 26px;
+      border-radius: 5px;
+      font-weight: 800;
+      font-size: 0.78rem;
+      border: 1px solid var(--border-strong);
+      flex: none;
+    }
+
+    .wcag-ratio {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .wcag-pass { color: var(--status-success); }
+    .wcag-fail { color: var(--status-danger); }
+
+    .live-preview-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 240px));
+      gap: 16px;
+    }
+
+    /* Empty / Loading / Error */
+    .state-card {
+      padding: 40px 24px;
+      text-align: center;
+      background: var(--surface-raised);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .state-card h2 { margin: 0; font-size: 1.1rem; }
+    .state-card p { margin: 0; color: var(--text-secondary); max-width: 54ch; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+
+    .modal-backdrop.is-open { display: flex; }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-modal);
+      overflow: hidden;
+    }
+
+    .modal-head, .modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface-raised);
+    }
+
+    .modal-head { border-bottom: 1px solid var(--border-subtle); }
+    .modal-head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
+    .modal-foot { border-top: 1px solid var(--border-subtle); justify-content: flex-end; }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: 380px;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--action-primary);
+      background: var(--surface);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-modal);
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 140;
+      display: none;
+    }
+    .toast.is-visible { display: block; }
+
+    /* Responsive Tablet & Mobile */
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .main-content { margin-left: 0; }
+      .page-container { padding: 18px 18px 72px; }
+      .contact-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .wcag-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .page-container { padding: 14px 14px 96px; }
+      .filter-field { max-width: none; }
+      .form-grid-2, .live-preview-row { grid-template-columns: 1fr; }
+      .contact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .sticky-mobile-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        border-top: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-modal);
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+      }
+      .sticky-mobile-bar .action-buttons { width: 100%; }
+      .sticky-mobile-bar .action-buttons .btn { flex: 1 1 140px; }
+      .sticky-mobile-bar .gate-note { display: none; }
+      .toast { left: 14px; right: 14px; bottom: 84px; max-width: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar" aria-label="Simulasi Sidebar CF Studio">
+      <div class="sidebar-logo">
+        <strong>contentflow</strong>
+        <span>Create More. Do Less.</span>
+      </div>
+      <div class="sidebar-nav-label">WORKFLOW</div>
+      <a href="#approval" class="sidebar-item" onclick="return false;">Auto Pipeline</a>
+      <a href="#carousel" class="sidebar-item is-active" onclick="return false;">Carousel Studio</a>
+      <a href="#threads" class="sidebar-item" onclick="return false;">Threads Labs</a>
+      <a href="#re" class="sidebar-item" onclick="return false;">RE Campaign</a>
+      <div class="sidebar-spacer"></div>
+      <button type="button" class="btn" id="themeToggleBtn" aria-pressed="false">
+        <span id="themeToggleLabel">Mode Terang</span>
+      </button>
+    </aside>
+
+    <main class="main-content">
+      <div class="page-container">
+        <header class="page-header">
+          <div>
+            <h1>Carousel Studio</h1>
+            <p class="page-subtitle">
+              Tata letak 1 kolom vertikal: tinjau daftar draf &amp; contact sheet dari atas ke bawah, lalu kelola identitas brand di tab Carousel Identities.
+            </p>
+            <div class="mockup-pill">MOCKUP REVISI 1 KOLOM VERTIKAL · SIAP REVIEW SEBELUM APPLY KE DEV</div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn" id="mobileThemeBtn" onclick="document.getElementById('themeToggleBtn').click()">Ganti Tema</button>
+            <button type="button" class="btn btn-primary" id="demoCreateBtn">+ Buat &amp; Render Carousel</button>
+          </div>
+        </header>
+
+        <nav class="studio-nav" aria-label="Navigasi Carousel Studio">
+          <div class="tab-bar" role="tablist">
+            <button type="button" role="tab" class="tab-btn" id="tabApprovalBtn" aria-selected="true" aria-controls="panelApproval">
+              <span>Antrean Approval</span>
+              <span class="tab-count" id="pendingCountBadge">2</span>
+            </button>
+            <button type="button" role="tab" class="tab-btn" id="tabIdentitiesBtn" aria-selected="false" aria-controls="panelIdentities">
+              <span>Carousel Identities</span>
+              <span class="tab-count" id="identityCountBadge">3</span>
+            </button>
+          </div>
+
+          <div class="state-sim">
+            <label for="viewStateSelect">Simulasi State:</label>
+            <select id="viewStateSelect" class="select-input select-inline">
+              <option value="normal">Normal (Data Tersedia)</option>
+              <option value="empty">Empty State (Kosong)</option>
+              <option value="loading">Loading State (Memuat)</option>
+              <option value="error">Error State (Gagal Muat)</option>
+            </select>
+          </div>
+        </nav>
+
+        <!-- TAB 1: ANTREAN APPROVAL (1 KOLOM VERTIKAL) -->
+        <section id="panelApproval" role="tabpanel" aria-labelledby="tabApprovalBtn">
+          <div class="vertical-stack">
+            <div class="filter-bar">
+              <div class="field filter-field">
+                <label for="filterBrand">Brand</label>
+                <select id="filterBrand" class="select-input">
+                  <option value="all">Semua Brand</option>
+                  <option value="940e766b-76d0-49b7-b6d5-01dfb0041d40">NutriBake ID</option>
+                  <option value="d3eae712-7f86-4e1b-b117-edc9feaf4665">Ruang Akustik ID</option>
+                </select>
+              </div>
+              <div class="field filter-field">
+                <label for="filterStatus">Status Approval</label>
+                <select id="filterStatus" class="select-input">
+                  <option value="all">Semua Status</option>
+                  <option value="pending_approval">Menunggu Approval</option>
+                  <option value="approved">Disetujui</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="approvalStateContainer"></div>
+
+            <div id="approvalVerticalStack" class="vertical-stack">
+              <!-- BLOK ATAS: DAFTAR DRAF -->
+              <section class="panel" aria-label="Daftar draf carousel">
+                <div class="panel-head">
+                  <h2>1. Pilih Draf Carousel</h2>
+                  <span class="badge badge-info" id="queueTotalLabel">2 draf</span>
+                </div>
+                <div class="queue-list-vertical" id="draftQueueList"></div>
+              </section>
+
+              <!-- BLOK BAWAH: PREVIEW & KEPUTUSAN PUBLIKASI -->
+              <article class="panel panel-elevated" id="reviewDetailPanel" aria-label="Preview dan approval carousel">
+                <div class="panel-head">
+                  <h2>2. Preview Contact Sheet &amp; Keputusan Publikasi</h2>
+                  <span id="detailStatusBadge" class="badge badge-pending">Menunggu Approval</span>
+                </div>
+
+                <div class="review-body">
+                  <div>
+                    <h3 class="review-title" id="detailTitle"></h3>
+                    <div class="meta-strip" id="detailMetaStrip"></div>
+                  </div>
+
+                  <div class="guard-strip">
+                    <div class="guard-item">
+                      <span class="guard-label">Claim &amp; Anti-Slop Guard</span>
+                      <span class="guard-detail">Lulus (0 frasa terlarang, 0 em-dash)</span>
+                    </div>
+                    <div class="guard-item">
+                      <span class="guard-label">Overflow Guard (1080x1350)</span>
+                      <span class="guard-detail">Lulus (5/5 slide OK 1.00)</span>
+                    </div>
+                  </div>
+
+                  <div id="detailRejectionBanner" class="rejection-banner" hidden></div>
+
+                  <div class="contact-sheet-wrap">
+                    <div class="contact-sheet-bar">
+                      <span id="contactSheetFilename">kontak.png</span>
+                      <span>Klik slide untuk perbesar (4:5)</span>
+                    </div>
+                    <div class="contact-strip" id="contactStrip"></div>
+                  </div>
+
+                  <div class="caption-box">
+                    <div class="caption-tabs" role="tablist" aria-label="Caption per platform">
+                      <button type="button" role="tab" class="caption-tab-btn" data-platform="instagram" aria-selected="true">Instagram</button>
+                      <button type="button" role="tab" class="caption-tab-btn" data-platform="facebook" aria-selected="false">Facebook</button>
+                      <button type="button" role="tab" class="caption-tab-btn" data-platform="tiktok" aria-selected="false">TikTok</button>
+                    </div>
+                    <p class="caption-content" id="captionPreviewText"></p>
+                  </div>
+                </div>
+
+                <div class="action-bar sticky-mobile-bar">
+                  <div class="gate-note" id="publishGateNote">
+                    Hard Gate aktif: mode live Repliz album ditolak sebelum Disetujui.
+                  </div>
+                  <div class="action-buttons">
+                    <button type="button" class="btn btn-reject" id="openRejectModalBtn">Tolak dengan Catatan</button>
+                    <button type="button" class="btn btn-approve" id="approveDraftBtn">Setujui Carousel</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: CAROUSEL IDENTITIES (1 KOLOM VERTIKAL) -->
+        <section id="panelIdentities" role="tabpanel" aria-labelledby="tabIdentitiesBtn" hidden>
+          <div class="vertical-stack">
+            <div id="identitiesStateContainer"></div>
+
+            <div id="identitiesVerticalStack" class="vertical-stack">
+              <!-- BLOK 1: PILIH IDENTITAS BRAND -->
+              <section class="panel" aria-label="Daftar identitas brand">
+                <div class="panel-head">
+                  <h2>1. Pilih Identitas Brand</h2>
+                  <button type="button" class="btn btn-primary" id="newIdentityBtn">+ Tambah Identitas Baru</button>
+                </div>
+                <div class="queue-list-vertical" id="identityList"></div>
+              </section>
+
+              <!-- BLOK 2: FORM EDIT CAROUSEL IDENTITY -->
+              <form class="panel panel-elevated" id="identityForm">
+                <div class="panel-head">
+                  <h2>2. Pengaturan Logo, Palet &amp; Pagar Klaim</h2>
+                  <span class="badge badge-approved" id="wcagOverallBadge">WCAG AA Lulus</span>
+                </div>
+
+                <div class="form-section">
+                  <div class="logo-preview-box">
+                    <div class="logo-tile-lg">
+                      <img id="idLogoPreviewImg" src="/assets/carousel-logos/logo-nutribake.png" width="48" height="48" alt="Preview logo brand dalam emblem tile putih" />
+                    </div>
+                    <div class="field" style="flex: 1;">
+                      <label for="idLogoUrl">URL Logo Resmi (otomatis di dalam emblem tile putih)</label>
+                      <input type="text" id="idLogoUrl" class="text-input" />
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="idLabel">Nama Tampilan Brand</label>
+                      <input type="text" id="idLabel" class="text-input" required />
+                    </div>
+                    <div class="field">
+                      <label for="idKey">Identity Key (unik per tenant)</label>
+                      <input type="text" id="idKey" class="text-input hex-input" required />
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="idBrandId">Brand Tujuan</label>
+                      <select id="idBrandId" class="select-input">
+                        <option value="940e766b-76d0-49b7-b6d5-01dfb0041d40">NutriBake ID</option>
+                        <option value="d3eae712-7f86-4e1b-b117-edc9feaf4665">Ruang Akustik ID</option>
+                        <option value="22341d47-b091-461c-ae43-28b340675187">Solusi Thermal ID</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="idLayoutKey">Default Layout Template</label>
+                      <select id="idLayoutKey" class="select-input">
+                        <option value="architectural_editorial_v1">architectural_editorial_v1 (4:5 Editorial)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="idTagline">Tagline Header</label>
+                      <input type="text" id="idTagline" class="text-input" />
+                    </div>
+                    <div class="field">
+                      <label for="idEntity">Entitas &amp; Lokasi Footer</label>
+                      <input type="text" id="idEntity" class="text-input" />
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Palet Warna Inti &amp; Turunan (Cek WCAG AA Otomatis)</label>
+                    <div class="form-grid-2" id="paletteColorGrid"></div>
+                  </div>
+
+                  <div class="field">
+                    <label for="newPhraseInput">Daftar Frasa Terlarang (Claim Guard Server-Side)</label>
+                    <div class="phrase-list" id="forbiddenPhrasesList"></div>
+                    <div class="phrase-add-row">
+                      <input type="text" id="newPhraseInput" class="text-input" placeholder="Contoh: pasti kurus atau garansi seumur hidup" />
+                      <button type="button" class="btn" id="addPhraseBtn">Tambah</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="action-bar">
+                  <span class="gate-note" id="identitySaveHint">Semua 6 pasangan warna lulus WCAG AA (&gt;= 4.5:1).</span>
+                  <button type="submit" class="btn btn-primary" id="saveIdentityBtn">Simpan Identitas</button>
+                </div>
+              </form>
+
+              <!-- BLOK 3: AUDIT WCAG AA & PREVIEW LANGSUNG (DI BAWAH FORM, 1 KOLOM VERTIKAL) -->
+              <section class="panel" aria-label="Audit kontras WCAG AA dan preview slide">
+                <div class="panel-head">
+                  <h2>3. Audit Kontras WCAG AA (&gt;= 4.5:1) &amp; Preview Slide</h2>
+                </div>
+                <div class="form-section">
+                  <div class="wcag-grid" id="wcagAuditTable"></div>
+                  <div class="field">
+                    <label>Preview Langsung (Cover Gelap &amp; Edukasi Terang)</label>
+                    <div class="live-preview-row" id="identityLivePreview"></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL REJECT -->
+  <div class="modal-backdrop" id="rejectModal" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="rejectModalTitle">Tolak Draf Carousel</h2>
+        <button type="button" class="btn" id="closeRejectModalBtn">Tutup</button>
+      </div>
+      <form id="rejectForm">
+        <div class="modal-body">
+          <div class="field">
+            <label for="rejectReasonInput">Catatan revisi untuk penulis konten</label>
+            <textarea id="rejectReasonInput" class="textarea-input" placeholder="Tuliskan slide atau caption yang perlu diperbaiki..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="cancelRejectBtn">Batal</button>
+          <button type="submit" class="btn btn-reject">Konfirmasi Tolak</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL LIGHTBOX SLIDE -->
+  <div class="modal-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="lightboxTitle">Slide 01 / 05</h2>
+        <button type="button" class="btn" id="closeLightboxBtn">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div id="lightboxSlideStage"></div>
+      </div>
+      <div class="modal-foot" style="justify-content: space-between;">
+        <button type="button" class="btn" id="lightboxPrevBtn">Sebelumnya</button>
+        <button type="button" class="btn" id="lightboxNextBtn">Berikutnya</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+  <script>
+    const PALETTE_FIELDS = [
+      { key: 'dark_bg', label: 'Dark BG (Cover/Header)' },
+      { key: 'dark_surface', label: 'Dark Surface (Kartu Gelap)' },
+      { key: 'dark_accent', label: 'Dark Accent (CTA/Kicker)' },
+      { key: 'dark_accent_ink', label: 'Dark Accent Ink (Teks CTA)' },
+      { key: 'paper_bg', label: 'Paper BG (Slide Terang)' },
+      { key: 'ink', label: 'Ink (Judul Terang)' },
+      { key: 'muted', label: 'Muted Ink (Isi Terang)' },
+      { key: 'light_accent', label: 'Light Accent (Kicker Terang)' }
+    ];
+
+    const state = {
+      activeTab: 'approval',
+      viewState: 'normal',
+      filterBrand: 'all',
+      filterStatus: 'all',
+      activeCaptionPlatform: 'instagram',
+      selectedDraftId: 'car_demo_nutribake_01',
+      selectedIdentityId: 'ci_seed_nutribake_v1',
+      lightboxIndex: 0,
+      identities: [
+        {
+          id: 'ci_seed_nutribake_v1',
+          brand_id: '940e766b-76d0-49b7-b6d5-01dfb0041d40',
+          identity_key: 'nutribake_id_v1',
+          label: 'NUTRIBAKE ID',
+          logo_url: '/assets/carousel-logos/logo-nutribake.png',
+          default_layout_key: 'architectural_editorial_v1',
+          tagline: 'Baking & Meal Prep Lebih Sehat',
+          entity: 'NutriBake ID · Resep Praktis Harian',
+          palette: {
+            dark_bg: '#3A1B06',
+            dark_surface: '#4F260B',
+            dark_border: '#733912',
+            dark_accent: '#F49D07',
+            dark_accent_2: '#FDD794',
+            dark_accent_ink: '#261103',
+            paper_bg: '#FDF9F2',
+            card_bg: '#FFFFFF',
+            ink: '#3A1B06',
+            muted: '#633D21',
+            line: '#E7D8C3',
+            light_accent: '#9A4708',
+            light_accent_2: '#8A4006',
+            stripe_1: '#F49D07',
+            stripe_2: '#B6560A',
+            stripe_3: '#FDD794'
+          },
+          forbidden_phrases: ['100%', 'dijamin', 'pasti kurus', 'obat', 'menyembuhkan', 'bebas kalori']
+        },
+        {
+          id: 'ci_ruang_akustik_v2',
+          brand_id: 'd3eae712-7f86-4e1b-b117-edc9feaf4665',
+          identity_key: 'ruang_akustik_id_v2',
+          label: 'RUANG AKUSTIK ID',
+          logo_url: '/assets/carousel-logos/logo-ruang-akustik.png',
+          default_layout_key: 'architectural_editorial_v1',
+          tagline: 'Tenang Itu Bisa Dirancang',
+          entity: 'PT Global Isolasi Mandiri · Gudang Sidoarjo',
+          palette: {
+            dark_bg: '#0F2F56',
+            dark_surface: '#184170',
+            dark_border: '#2A588C',
+            dark_accent: '#87E5D4',
+            dark_accent_2: '#0B959B',
+            dark_accent_ink: '#0A223F',
+            paper_bg: '#F4FAF9',
+            card_bg: '#FFFFFF',
+            ink: '#0F2F56',
+            muted: '#34516E',
+            line: '#C7DDD9',
+            light_accent: '#076F74',
+            light_accent_2: '#0B959B',
+            stripe_1: '#87E5D4',
+            stripe_2: '#0B959B',
+            stripe_3: '#0F2F56'
+          },
+          forbidden_phrases: ['kedap 100%', '100% kedap', 'kedap total', 'pasti senyap', 'dijamin', '100%']
+        }
+      ],
+      drafts: [
+        {
+          id: 'car_demo_nutribake_01',
+          brand_id: '940e766b-76d0-49b7-b6d5-01dfb0041d40',
+          carousel_identity_id: 'ci_seed_nutribake_v1',
+          layout_template_key: 'architectural_editorial_v1',
+          content_flow_id: 'cf_car_nutribake_01',
+          title: '3 Penyebab Oat Cookies Rumahan Jadi Keras',
+          approval_status: 'pending_approval',
+          rejection_reason: '',
+          created_at: '10 Des 2026 · 13:32 WIB',
+          captions: {
+            instagram: 'Oat cookies buatan rumah sering mengeras setelah dingin? Cek 3 penyebab utamanya di 5 slide ini.\n\nSimpan panduan dari NutriBake ID untuk percobaan berikutnya.\n#NutriBakeID #OatCookies #BakingRumahan',
+            facebook: 'Banyak resep oat cookies rumahan hasilnya keras keesokan harinya. Geser 5 slide ini untuk melihat perbandingan kadar air, waktu panggang, dan trik penyimpanan dari NutriBake ID.',
+            tiktok: 'Kenapa oat cookies rumahan cepat keras? Geser 5 slide ini untuk cek 3 penyesuaian takaran dan suhu oven.'
+          },
+          slides: [
+            { type: 'cover', isDark: true, kicker: 'TIPS BAKING HARIAN', title: '3 Penyebab Oat Cookies Rumahan Jadi Keras', copy: 'Sering renyah saat baru keluar oven, lalu mengeras setelah dingin di suhu ruang.' },
+            { type: 'compare', isDark: false, kicker: 'PERBANDINGAN ADONAN', title: 'Adonan Kering vs Adonan Seimbang', card1: 'Terlalu Banyak Oat Kering: cepat rapuh saat dingin.', card2: 'Istirahat 10 Menit + Madu: empuk di tengah & renyah di tepi.' },
+            { type: 'produk', isDark: false, kicker: 'TAKARAN DASAR NUTRIBAKE ID', title: 'Soft Chewy Oat Cookies (12 Keping)', card1: '120g Rolled Oat · 1 Pisang Halus · 40g Mentega Cair · 170C 14 Menit.' },
+            { type: 'langkah', isDark: false, kicker: 'CHECKLIST OVEN', title: '3 Langkah Menjaga Tekstur Tetap Empuk', card1: '01 Blender sebagian oat · 02 Panggang rak tengah 170C · 03 Diamkan 5 menit di loyang.' },
+            { type: 'penutup', isDark: true, kicker: 'DAPUR NUTRIBAKE ID', title: 'Mau Coba Resep Cookies Lainnya?', cta: 'Simpan Resep & Cek Peralatan Dapur di Bio', copy: 'Tulis di kolom komentar varian rasa oat cookies favorit keluarga Anda.' }
+          ]
+        },
+        {
+          id: 'car_demo_akustik_02',
+          brand_id: 'd3eae712-7f86-4e1b-b117-edc9feaf4665',
+          carousel_identity_id: 'ci_ruang_akustik_v2',
+          layout_template_key: 'architectural_editorial_v1',
+          content_flow_id: 'cf_car_akustik_02',
+          title: 'Bedanya Peredam Gema vs Peredam Suara Tembus di Ruang Rapat',
+          approval_status: 'pending_approval',
+          rejection_reason: '',
+          created_at: '10 Des 2026 · 10:15 WIB',
+          captions: {
+            instagram: 'Ruang rapat masih bergema padahal dinding sudah tebal? Cek bedanya material penyerap gema dan struktur penghalang suara tembus di 5 slide ini.',
+            facebook: 'Banyak pemilik kantor salah memilih material karena menyamakan gema dalam ruangan dengan suara bocor antar ruang.',
+            tiktok: 'Jangan salah beli busa peredam sebelum tahu beda gema dan suara tembus.'
+          },
+          slides: [
+            { type: 'cover', isDark: true, kicker: 'EDUKASI AKUSTIK', title: 'Gema vs Suara Tembus: Jangan Salah Pilih Material', copy: 'Dua masalah suara ini butuh susunan material yang berbeda.' },
+            { type: 'compare', isDark: false, kicker: 'PERBANDINGAN', title: 'Pahami Sumber Masalahnya Dulu', card1: 'Gema (Echo): pantulan suara di dinding keras.', card2: 'Suara Tembus: kebocoran suara lewat celah pintu/partisi.' },
+            { type: 'produk', isDark: false, kicker: 'SOLUSI KATALOG PT GIM', title: 'Rockwool Slab D60 / D80', card1: 'Densitas 60-80 kg/m3 · Tebal 50mm · Rangka partisi gypsum.' },
+            { type: 'langkah', isDark: false, kicker: 'CEK LAPANGAN', title: '3 Langkah Cek Ruang Sebelum Beli', card1: '01 Ukur luas dinding · 02 Cek celah pintu · 03 Tentukan fungsi ruang.' },
+            { type: 'penutup', isDark: true, kicker: 'KONSULTASI', title: 'Butuh Hitungan Volume Material?', cta: 'Konsultasi Gratis via WA di Bio', copy: 'Kirim ukuran ruang (P x L x T) dan foto kondisi dinding.' }
+          ]
+        }
+      ]
+    };
+
+    function hexToRgb(hex) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+      return { r: parseInt(clean.slice(0, 2), 16), g: parseInt(clean.slice(2, 4), 16), b: parseInt(clean.slice(4, 6), 16) };
+    }
+
+    function relativeLuminance(rgb) {
+      const toLin = (ch) => { const c = ch / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      return 0.2126 * toLin(rgb.r) + 0.7152 * toLin(rgb.g) + 0.0722 * toLin(rgb.b);
+    }
+
+    function contrastRatio(hexA, hexB) {
+      const a = hexToRgb(hexA), b = hexToRgb(hexB);
+      if (!a || !b) return 0;
+      const l1 = relativeLuminance(a), l2 = relativeLuminance(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function getIdentityById(id) {
+      return state.identities.find((x) => x.id === id) || state.identities[0];
+    }
+
+    function getStatusMeta(status) {
+      if (status === 'approved') return { cls: 'badge-approved', label: 'Disetujui' };
+      if (status === 'rejected') return { cls: 'badge-rejected', label: 'Ditolak' };
+      return { cls: 'badge-pending', label: 'Menunggu Approval' };
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toastEl');
+      el.textContent = message;
+      el.classList.add('is-visible');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove('is-visible'), 3400);
+    }
+
+    function buildSlideStyleVars(p) {
+      return [
+        `--s-dark-bg:${p.dark_bg}`,
+        `--s-dark-surface:${p.dark_surface}`,
+        `--s-dark-border:${p.dark_border || p.dark_surface}`,
+        `--s-dark-accent:${p.dark_accent}`,
+        `--s-dark-accent-ink:${p.dark_accent_ink}`,
+        `--s-paper-bg:${p.paper_bg}`,
+        `--s-ink:${p.ink}`,
+        `--s-muted:${p.muted}`,
+        `--s-line:${p.line || '#CBD5E1'}`,
+        `--s-light-accent:${p.light_accent}`,
+        `--s-stripe-1:${p.stripe_1 || p.dark_accent}`,
+        `--s-stripe-2:${p.stripe_2 || p.dark_accent_2 || p.dark_bg}`,
+        `--s-stripe-3:${p.stripe_3 || p.dark_bg}`
+      ].join(';');
+    }
+
+    function renderMiniSlideHtml(slide, idx, total, identity, large = false) {
+      const p = identity.palette;
+      const styleVars = buildSlideStyleVars(p);
+      const counter = `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+      const footText = idx + 1 === total ? 'Simpan & Bagikan' : 'Geser ->';
+      const scaleStyle = large ? 'font-size: 165%; padding: 26px 18px 20px;' : '';
+      let bodyHtml = `<div class="mini-kicker">${slide.kicker || ''}</div><div class="mini-title">${slide.title || ''}</div>`;
+      if (slide.copy) bodyHtml += `<div class="mini-copy">${slide.copy}</div>`;
+      if (slide.card1) bodyHtml += `<div class="mini-card">${slide.card1}</div>`;
+      if (slide.card2) bodyHtml += `<div class="mini-card">${slide.card2}</div>`;
+      if (slide.cta) bodyHtml += `<div class="mini-cta">${slide.cta}</div>`;
+
+      return `
+        <div class="mini-slide ${slide.isDark ? 'is-dark' : ''}" style="${styleVars};${scaleStyle}">
+          <div class="mini-ribbon"><span></span><span></span><span></span></div>
+          <div class="mini-top">
+            <div class="mini-brand-row">
+              <div class="mini-logo"><img src="${identity.logo_url}" width="18" height="18" alt="Logo ${identity.label}" /></div>
+              <span class="mini-wordmark">${identity.label}</span>
+            </div>
+            <span class="mini-counter">${counter}</span>
+          </div>
+          <div class="mini-content">${bodyHtml}</div>
+          <div class="mini-foot"><span>4:5</span><span>${footText}</span></div>
+        </div>
+      `;
+    }
+
+    function renderNonNormalState(containerEl, contextName) {
+      if (state.viewState === 'normal') { containerEl.innerHTML = ''; return false; }
+      if (state.viewState === 'loading') {
+        containerEl.innerHTML = `<div class="state-card" role="status"><h2>Memuat data ${contextName}...</h2><p>Mengambil daftar terbaru dari server CF Studio untuk tenant aktif.</p></div>`;
+        return true;
+      }
+      if (state.viewState === 'error') {
+        containerEl.innerHTML = `<div class="state-card" role="alert"><h2>Gagal memuat ${contextName}</h2><p>Koneksi ke API /api/v2/carousels terputus sementara.</p><button type="button" class="btn btn-primary" onclick="resetToNormalState()">Coba Muat Ulang</button></div>`;
+        return true;
+      }
+      containerEl.innerHTML = `<div class="state-card"><h2>Belum ada data ${contextName}</h2><p>Klik + Buat &amp; Render Carousel untuk membuat draf pertama.</p><button type="button" class="btn btn-primary" onclick="resetToNormalState()">Tampilkan Data Simulasi</button></div>`;
+      return true;
+    }
+
+    window.resetToNormalState = function () {
+      state.viewState = 'normal';
+      document.getElementById('viewStateSelect').value = 'normal';
+      renderAll();
+    };
+
+    function renderApprovalTab() {
+      const stateContainer = document.getElementById('approvalStateContainer');
+      const stack = document.getElementById('approvalVerticalStack');
+      const pendingCount = state.drafts.filter((d) => d.approval_status === 'pending_approval').length;
+      document.getElementById('pendingCountBadge').textContent = String(pendingCount);
+
+      if (renderNonNormalState(stateContainer, 'antrean carousel')) {
+        stack.hidden = true;
+        return;
+      }
+
+      const filtered = state.drafts.filter((d) => {
+        if (state.filterBrand !== 'all' && d.brand_id !== state.filterBrand) return false;
+        if (state.filterStatus !== 'all' && d.approval_status !== state.filterStatus) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        stack.hidden = true;
+        stateContainer.innerHTML = `<div class="state-card"><h2>Tidak ada draf untuk filter ini</h2><p>Ubah filter Brand atau Status Approval untuk melihat draf lainnya.</p></div>`;
+        return;
+      }
+
+      stack.hidden = false;
+      stateContainer.innerHTML = '';
+      if (!filtered.some((d) => d.id === state.selectedDraftId)) state.selectedDraftId = filtered[0].id;
+
+      document.getElementById('queueTotalLabel').textContent = `${filtered.length} draf`;
+      const queueEl = document.getElementById('draftQueueList');
+      queueEl.innerHTML = filtered.map((draft) => {
+        const idObj = getIdentityById(draft.carousel_identity_id);
+        const st = getStatusMeta(draft.approval_status);
+        const selected = draft.id === state.selectedDraftId;
+        return `
+          <button type="button" class="queue-row-card" data-draft-id="${draft.id}" aria-pressed="${selected}">
+            <div class="queue-row-left">
+              <span class="logo-tile-md"><img src="${idObj.logo_url}" width="32" height="32" alt="Logo ${idObj.label}" /></span>
+              <span class="queue-row-text">
+                <span class="queue-row-brand">${idObj.label}</span>
+                <span class="queue-row-title">${draft.title}</span>
+              </span>
+            </div>
+            <div class="queue-row-right">
+              <span>${draft.slides.length} slide</span>
+              <span>${draft.created_at}</span>
+              <span class="badge ${st.cls}">${st.label}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      queueEl.querySelectorAll('.queue-row-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedDraftId = btn.dataset.draftId;
+          renderApprovalTab();
+        });
+      });
+
+      const current = filtered.find((d) => d.id === state.selectedDraftId) || filtered[0];
+      const identity = getIdentityById(current.carousel_identity_id);
+      const st = getStatusMeta(current.approval_status);
+      document.getElementById('detailStatusBadge').className = `badge ${st.cls}`;
+      document.getElementById('detailStatusBadge').textContent = st.label;
+      document.getElementById('detailTitle').textContent = current.title;
+      document.getElementById('detailMetaStrip').innerHTML = `
+        <span class="meta-pill">ID: ${current.id}</span>
+        <span class="meta-pill">Identity: ${identity.identity_key}</span>
+        <span class="meta-pill">Template: ${current.layout_template_key}</span>
+        <span class="meta-pill">ContentFlow: ${current.content_flow_id}</span>
+      `;
+      document.getElementById('contactSheetFilename').textContent = `kontak-${current.id}.png (${current.slides.length} slide · 1080x1350)`;
+
+      const rejBanner = document.getElementById('detailRejectionBanner');
+      if (current.approval_status === 'rejected' && current.rejection_reason) {
+        rejBanner.hidden = false;
+        rejBanner.textContent = `Alasan penolakan: ${current.rejection_reason}`;
+      } else {
+        rejBanner.hidden = true;
+      }
+
+      const stripEl = document.getElementById('contactStrip');
+      stripEl.innerHTML = current.slides.map((sl, i) => `
+        <button type="button" class="slide-thumb-btn" data-slide-idx="${i}">
+          ${renderMiniSlideHtml(sl, i, current.slides.length, identity, false)}
+          <div class="slide-caption-bar"><span>Slide 0${i + 1}</span><span>${sl.type}</span></div>
+        </button>
+      `).join('');
+
+      stripEl.querySelectorAll('.slide-thumb-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openLightbox(Number(btn.dataset.slideIdx)));
+      });
+
+      document.querySelectorAll('.caption-tab-btn').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.platform === state.activeCaptionPlatform));
+      });
+      document.getElementById('captionPreviewText').textContent = current.captions[state.activeCaptionPlatform] || current.captions.instagram || '';
+
+      const approveBtn = document.getElementById('approveDraftBtn');
+      const gateNote = document.getElementById('publishGateNote');
+      if (current.approval_status === 'approved') {
+        approveBtn.disabled = true;
+        approveBtn.textContent = 'Sudah Disetujui';
+        gateNote.textContent = 'Hard Gate terbuka: siap dijadwalkan ke Repliz album.';
+      } else {
+        approveBtn.disabled = false;
+        approveBtn.textContent = 'Setujui Carousel';
+        gateNote.textContent = 'Hard Gate aktif: mode live Repliz album ditolak sebelum Disetujui.';
+      }
+    }
+
+    function computeWcagChecks(palette) {
+      return [
+        { name: 'Judul Putih di Dark BG', fg: '#FFFFFF', bg: palette.dark_bg },
+        { name: 'Teks Putih di Dark Surface', fg: '#FFFFFF', bg: palette.dark_surface },
+        { name: 'Teks CTA di Dark Accent', fg: palette.dark_accent_ink, bg: palette.dark_accent },
+        { name: 'Judul Ink di Paper BG', fg: palette.ink, bg: palette.paper_bg },
+        { name: 'Teks Muted di Kartu Putih', fg: palette.muted, bg: '#FFFFFF' },
+        { name: 'Kicker Light Accent di Paper BG', fg: palette.light_accent, bg: palette.paper_bg }
+      ].map((item) => {
+        const ratio = contrastRatio(item.fg, item.bg);
+        return { ...item, ratio, pass: ratio >= 4.5 };
+      });
+    }
+
+    function renderIdentitiesTab() {
+      const stateContainer = document.getElementById('identitiesStateContainer');
+      const stack = document.getElementById('identitiesVerticalStack');
+      document.getElementById('identityCountBadge').textContent = String(state.identities.length);
+
+      if (renderNonNormalState(stateContainer, 'Carousel Identities')) {
+        stack.hidden = true;
+        return;
+      }
+      stack.hidden = false;
+      stateContainer.innerHTML = '';
+
+      const listEl = document.getElementById('identityList');
+      listEl.innerHTML = state.identities.map((idObj) => {
+        const selected = idObj.id === state.selectedIdentityId;
+        const allPass = computeWcagChecks(idObj.palette).every((c) => c.pass);
+        return `
+          <button type="button" class="queue-row-card" data-identity-id="${idObj.id}" aria-pressed="${selected}">
+            <div class="queue-row-left">
+              <span class="logo-tile-md"><img src="${idObj.logo_url}" width="32" height="32" alt="Logo ${idObj.label}" /></span>
+              <span class="queue-row-text">
+                <span class="queue-row-brand">${idObj.identity_key}</span>
+                <span class="queue-row-title">${idObj.label} · ${idObj.tagline}</span>
+              </span>
+            </div>
+            <div class="queue-row-right">
+              <span>${idObj.forbidden_phrases.length} frasa terlarang</span>
+              <span class="badge ${allPass ? 'badge-approved' : 'badge-rejected'}">${allPass ? 'AA Lulus' : 'Cek Kontras'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.queue-row-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedIdentityId = btn.dataset.identityId;
+          renderIdentitiesTab();
+        });
+      });
+
+      const current = getIdentityById(state.selectedIdentityId);
+      document.getElementById('idLogoPreviewImg').src = current.logo_url;
+      document.getElementById('idLogoUrl').value = current.logo_url;
+      document.getElementById('idLabel').value = current.label;
+      document.getElementById('idKey').value = current.identity_key;
+      document.getElementById('idBrandId').value = current.brand_id;
+      document.getElementById('idLayoutKey').value = current.default_layout_key;
+      document.getElementById('idTagline').value = current.tagline;
+      document.getElementById('idEntity').value = current.entity;
+
+      const colorGrid = document.getElementById('paletteColorGrid');
+      colorGrid.innerHTML = PALETTE_FIELDS.map((f) => {
+        const val = current.palette[f.key] || '#000000';
+        return `
+          <div class="field">
+            <label for="color_${f.key}">${f.label}</label>
+            <div class="color-row">
+              <input type="color" id="picker_${f.key}" class="color-picker" value="${val}" data-color-key="${f.key}" />
+              <input type="text" id="color_${f.key}" class="text-input hex-input" value="${val}" data-color-key="${f.key}" maxlength="7" />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      colorGrid.querySelectorAll('[data-color-key]').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          const key = e.target.dataset.colorKey;
+          const val = e.target.value.trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+            current.palette[key] = val.toUpperCase();
+            if (key === 'dark_accent') current.palette.stripe_1 = current.palette[key];
+            if (key === 'dark_bg') current.palette.stripe_3 = current.palette[key];
+            const pairInput = e.target.type === 'color'
+              ? document.getElementById(`color_${key}`)
+              : document.getElementById(`picker_${key}`);
+            if (pairInput) pairInput.value = val.toUpperCase();
+            updateWcagAndLivePreview(current);
+          }
+        });
+      });
+
+      renderForbiddenPhrases(current);
+      updateWcagAndLivePreview(current);
+    }
+
+    function renderForbiddenPhrases(identity) {
+      const listEl = document.getElementById('forbiddenPhrasesList');
+      listEl.innerHTML = identity.forbidden_phrases.map((phrase, idx) => `
+        <span class="phrase-chip">
+          <span>${phrase}</span>
+          <button type="button" class="phrase-remove" data-phrase-idx="${idx}" aria-label="Hapus frasa ${phrase}">&times;</button>
+        </span>
+      `).join('');
+      listEl.querySelectorAll('.phrase-remove').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          identity.forbidden_phrases.splice(Number(btn.dataset.phraseIdx), 1);
+          renderForbiddenPhrases(identity);
+        });
+      });
+    }
+
+    function updateWcagAndLivePreview(identity) {
+      const checks = computeWcagChecks(identity.palette);
+      const allPass = checks.every((c) => c.pass);
+      const badge = document.getElementById('wcagOverallBadge');
+      badge.className = `badge ${allPass ? 'badge-approved' : 'badge-rejected'}`;
+      badge.textContent = allPass ? 'WCAG AA Lulus (6/6)' : 'WCAG AA Perlu Perbaikan';
+      document.getElementById('saveIdentityBtn').disabled = !allPass;
+
+      document.getElementById('wcagAuditTable').innerHTML = checks.map((c) => `
+        <div class="wcag-row">
+          <div class="wcag-pair">
+            <span class="wcag-swatch" style="color:${c.fg};background:${c.bg};">Aa</span>
+            <span>${c.name}</span>
+          </div>
+          <span class="wcag-ratio ${c.pass ? 'wcag-pass' : 'wcag-fail'}">${c.ratio.toFixed(2)}:1 ${c.pass ? 'LULUS' : 'GAGAL'}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('identityLivePreview').innerHTML =
+        renderMiniSlideHtml({ isDark: true, kicker: 'COVER', title: identity.tagline || 'Judul Utama', cta: 'Simpan & Cek Bio' }, 0, 5, identity, false) +
+        renderMiniSlideHtml({ isDark: false, kicker: 'EDUKASI', title: 'Perbandingan Bahan & Langkah', card1: 'Kontras warna diuji otomatis >= 4.5:1.' }, 1, 5, identity, false);
+    }
+
+    function openLightbox(idx) {
+      const current = state.drafts.find((d) => d.id === state.selectedDraftId);
+      if (!current) return;
+      state.lightboxIndex = Math.max(0, Math.min(idx, current.slides.length - 1));
+      renderLightboxSlide();
+      document.getElementById('lightboxModal').classList.add('is-open');
+    }
+
+    function renderLightboxSlide() {
+      const current = state.drafts.find((d) => d.id === state.selectedDraftId);
+      if (!current) return;
+      const identity = getIdentityById(current.carousel_identity_id);
+      const idx = state.lightboxIndex;
+      document.getElementById('lightboxTitle').textContent = `Slide 0${idx + 1} / 0${current.slides.length} (${current.slides[idx].type})`;
+      document.getElementById('lightboxSlideStage').innerHTML = renderMiniSlideHtml(current.slides[idx], idx, current.slides.length, identity, true);
+      document.getElementById('lightboxPrevBtn').disabled = idx === 0;
+      document.getElementById('lightboxNextBtn').disabled = idx === current.slides.length - 1;
+    }
+
+    function closeAllModals() {
+      document.getElementById('rejectModal').classList.remove('is-open');
+      document.getElementById('lightboxModal').classList.remove('is-open');
+    }
+
+    function renderAll() {
+      const isApproval = state.activeTab === 'approval';
+      document.getElementById('tabApprovalBtn').setAttribute('aria-selected', String(isApproval));
+      document.getElementById('tabIdentitiesBtn').setAttribute('aria-selected', String(!isApproval));
+      document.getElementById('panelApproval').hidden = !isApproval;
+      document.getElementById('panelIdentities').hidden = isApproval;
+      renderApprovalTab();
+      renderIdentitiesTab();
+    }
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('themeToggleLabel').textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+      document.getElementById('themeToggleBtn').setAttribute('aria-pressed', String(next === 'light'));
+    });
+
+    document.getElementById('tabApprovalBtn').addEventListener('click', () => { state.activeTab = 'approval'; renderAll(); });
+    document.getElementById('tabIdentitiesBtn').addEventListener('click', () => { state.activeTab = 'identities'; renderAll(); });
+    document.getElementById('viewStateSelect').addEventListener('change', (e) => { state.viewState = e.target.value; renderAll(); });
+    document.getElementById('filterBrand').addEventListener('change', (e) => { state.filterBrand = e.target.value; renderApprovalTab(); });
+    document.getElementById('filterStatus').addEventListener('change', (e) => { state.filterStatus = e.target.value; renderApprovalTab(); });
+
+    document.querySelectorAll('.caption-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => { state.activeCaptionPlatform = btn.dataset.platform; renderApprovalTab(); });
+    });
+
+    document.getElementById('approveDraftBtn').addEventListener('click', () => {
+      const current = state.drafts.find((d) => d.id === state.selectedDraftId);
+      if (!current) return;
+      current.approval_status = 'approved';
+      renderApprovalTab();
+      showToast(`Carousel "${current.title}" disetujui.`);
+    });
+
+    document.getElementById('openRejectModalBtn').addEventListener('click', () => {
+      document.getElementById('rejectReasonInput').value = '';
+      document.getElementById('rejectModal').classList.add('is-open');
+    });
+    document.getElementById('closeRejectModalBtn').addEventListener('click', closeAllModals);
+    document.getElementById('cancelRejectBtn').addEventListener('click', closeAllModals);
+    document.getElementById('closeLightboxBtn').addEventListener('click', closeAllModals);
+
+    document.getElementById('rejectForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const reason = document.getElementById('rejectReasonInput').value.trim();
+      const current = state.drafts.find((d) => d.id === state.selectedDraftId);
+      if (current && reason) {
+        current.approval_status = 'rejected';
+        current.rejection_reason = reason;
+      }
+      closeAllModals();
+      renderApprovalTab();
+      showToast('Draf ditolak beserta catatan revisi.');
+    });
+
+    document.getElementById('lightboxPrevBtn').addEventListener('click', () => { if (state.lightboxIndex > 0) { state.lightboxIndex--; renderLightboxSlide(); } });
+    document.getElementById('lightboxNextBtn').addEventListener('click', () => {
+      const current = state.drafts.find((d) => d.id === state.selectedDraftId);
+      if (current && state.lightboxIndex < current.slides.length - 1) { state.lightboxIndex++; renderLightboxSlide(); }
+    });
+
+    document.getElementById('addPhraseBtn').addEventListener('click', () => {
+      const input = document.getElementById('newPhraseInput');
+      const val = input.value.trim();
+      if (!val) return;
+      const current = getIdentityById(state.selectedIdentityId);
+      if (!current.forbidden_phrases.includes(val)) current.forbidden_phrases.push(val);
+      input.value = '';
+      renderForbiddenPhrases(current);
+      renderIdentitiesTab();
+    });
+
+    ['idLabel', 'idTagline', 'idLogoUrl'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        const current = getIdentityById(state.selectedIdentityId);
+        current.label = document.getElementById('idLabel').value.trim() || 'BRAND';
+        current.tagline = document.getElementById('idTagline').value.trim();
+        current.logo_url = document.getElementById('idLogoUrl').value.trim();
+        document.getElementById('idLogoPreviewImg').src = current.logo_url;
+        updateWcagAndLivePreview(current);
+      });
+    });
+
+    document.getElementById('identityForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      showToast('Perubahan Carousel Identity tersimpan (simulasi mockup).');
+    });
+
+    document.getElementById('demoCreateBtn').addEventListener('click', () => {
+      showToast('Pada UI Dev/Staging, tombol ini membuka modal Buat & Render Carousel.');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllModals();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

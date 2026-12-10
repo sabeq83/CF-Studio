@@ -8,6 +8,11 @@ import { saveRawProductImage } from '@/lib/product-image-storage';
 import { PROMO_ROLES } from '@/lib/blueprint-product-matcher-shared';
 import { syncProductPromoRoleInMatches } from '@/lib/blueprint-product-matcher';
 import {
+  isPhysicalAffiliateType,
+  normalizeProductJsonObject,
+  normalizeProductType
+} from '@/lib/product-types';
+import {
   isUspEdited,
   markManualPackagingSourceIfChanged,
   markManualUspSource
@@ -103,13 +108,14 @@ export const PUT = withTenantContext(async (req, { params }) => {
         validated.rawPhoto !== null
       );
 
+      const effectiveType = updateData.product_type || existing.product_type || 'physical_affiliate';
       if (regenerate || identityChanged) {
-        if (regenerate) {
-          // User eksplisit minta regenerate: queue foto baru
+        if (regenerate && isPhysicalAffiliateType(effectiveType)) {
+          // User eksplisit minta regenerate: queue foto baru (khusus physical_affiliate)
           updateData.enrichment_status = 'pending';
           updateData.photo_status = 'pending';
           updateData.extraction_status = 'pending';
-        } else {
+        } else if (isPhysicalAffiliateType(effectiveType)) {
           // Identity berubah tapi tidak minta regenerate: tandai needs_review
           updateData.enrichment_status = 'needs_review';
           // Jangan otomatis menghapus clean photo lama
@@ -135,7 +141,8 @@ export const PUT = withTenantContext(async (req, { params }) => {
         'product_truth', 'geometric_truth', 'photo_provider',
         'cara_pakai', 'takaran_label', 'penyimpanan', 'rasa_tekstur', 'fakta_produksi',
         'enrichment_status', 'photo_status', 'extraction_status',
-        'enrichment_error', 'photo_error', 'page', 'promo_role'
+        'enrichment_error', 'photo_error', 'page', 'promo_role',
+        'product_type', 'product_meta_json', 'asset_kit_json'
       ]);
 
       const filteredUpdate = {};
@@ -177,7 +184,8 @@ export const PUT = withTenantContext(async (req, { params }) => {
       'clean_photo_t2i_prompt', 'product_truth', 'geometric_truth',
       'cara_pakai', 'takaran_label', 'penyimpanan', 'rasa_tekstur', 'fakta_produksi',
       'enrichment_status', 'photo_status', 'photo_provider', 'photo_task_id',
-      'enrichment_error', 'photo_error', 'page', 'promo_role'
+      'enrichment_error', 'photo_error', 'page', 'promo_role',
+      'product_type', 'product_meta_json', 'asset_kit_json'
     ];
 
     const updateData = {};
@@ -185,6 +193,19 @@ export const PUT = withTenantContext(async (req, { params }) => {
       if (body[key] !== undefined) {
         updateData[key] = body[key];
       }
+    }
+
+    if (updateData.product_type !== undefined) {
+      updateData.product_type = normalizeProductType(updateData.product_type);
+      if (!isPhysicalAffiliateType(updateData.product_type) && body.photo_status === undefined) {
+        updateData.photo_status = 'approved';
+      }
+    }
+    if (updateData.product_meta_json !== undefined) {
+      updateData.product_meta_json = normalizeProductJsonObject(updateData.product_meta_json, 'product_meta_json');
+    }
+    if (updateData.asset_kit_json !== undefined) {
+      updateData.asset_kit_json = normalizeProductJsonObject(updateData.asset_kit_json, 'asset_kit_json');
     }
 
     if (updateData.promo_role !== undefined) {

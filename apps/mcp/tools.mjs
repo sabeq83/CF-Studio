@@ -408,11 +408,53 @@ async function fetchPillarStoryboardSummary(request, campaignId, { includeItems 
 async function dispatchPublishingWithLookup(request, args) {
   let contentId = args.content_id || null;
   let mediaUrl = args.media_url || null;
+  let mediaUrls = Array.isArray(args.media_urls) && args.media_urls.length > 0 ? args.media_urls : null;
+  const mediaAlts = Array.isArray(args.media_alts) ? args.media_alts : undefined;
   let itemId = args.item_id || null;
   let fallbackTitle = args.title;
   let fallbackCaption = args.caption;
+  let fallbackPlatformCaptions = args.platform_captions;
+  const mediaType = args.media_type || 'reels';
 
-  let needsContentFlowLookup = Boolean(contentId && !mediaUrl);
+  if (mediaType === 'carousel' && contentId && !mediaUrls) {
+    const carRes = await request(`/api/operator/v2/carousels/${encodeURIComponent(contentId)}`);
+    const car = carRes?.carousel || null;
+    if (car) {
+      if (Array.isArray(car.media_urls_json) && car.media_urls_json.length > 0) {
+        mediaUrls = car.media_urls_json;
+        mediaUrl = mediaUrl || mediaUrls[0];
+      }
+      fallbackTitle = fallbackTitle || car.title;
+      const caps = car.captions_json && typeof car.captions_json === 'object' ? car.captions_json : {};
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (caps.default || caps.instagram || '');
+      if (!fallbackPlatformCaptions && Object.keys(caps).length > 0) {
+        fallbackPlatformCaptions = caps;
+      }
+    }
+  }
+
+  if (mediaType === 'image' && contentId && !mediaUrl && (contentId.startsWith('stc_') || contentId.startsWith('cf_stc_'))) {
+    const stcRes = await request(`/api/operator/v2/static-images/${encodeURIComponent(contentId)}`);
+    const stc = stcRes?.static_image || null;
+    if (stc) {
+      if (stc.media_url) mediaUrl = stc.media_url;
+      fallbackTitle = fallbackTitle || stc.title;
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (stc.caption || '');
+    }
+  }
+
+  if (contentId && !mediaUrl && (contentId.startsWith('rem_') || contentId.startsWith('cf_rem_'))) {
+    const remRes = await request(`/api/operator/v2/remotion/videos/${encodeURIComponent(contentId)}`);
+    const rem = remRes?.remotion_project || null;
+    if (rem) {
+      const urls = rem.output_urls_json && typeof rem.output_urls_json === 'object' ? rem.output_urls_json : {};
+      mediaUrl = (mediaType === 'video' && urls['4:5']) ? urls['4:5'] : (urls['9:16'] || urls['4:5'] || Object.values(urls)[0] || null);
+      fallbackTitle = fallbackTitle || rem.title;
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (rem.storyboard_json?.caption || '');
+    }
+  }
+
+  let needsContentFlowLookup = Boolean(contentId && !mediaUrl && !mediaUrls);
 
   if (!contentId && args.campaign_id) {
     const statusRes = await fetchPillarStoryboardSummary(request, args.campaign_id);
@@ -438,6 +480,17 @@ async function dispatchPublishingWithLookup(request, args) {
       mediaUrl = mediaUrl || cfItem.url_asset || cfItem.nextcloud_url || cfItem.drive_link || null;
       fallbackTitle = fallbackTitle || cfItem.hook || cfItem.campaign_title;
       fallbackCaption = fallbackCaption || cfItem.caption;
+      if (mediaType === 'carousel' && !mediaUrls && cfItem.social_media_package_json) {
+        try {
+          const pkg = typeof cfItem.social_media_package_json === 'string'
+            ? JSON.parse(cfItem.social_media_package_json)
+            : cfItem.social_media_package_json;
+          if (Array.isArray(pkg?.media_urls) && pkg.media_urls.length > 0) {
+            mediaUrls = pkg.media_urls;
+            mediaUrl = mediaUrl || mediaUrls[0];
+          }
+        } catch {}
+      }
     }
   }
 
@@ -452,7 +505,6 @@ async function dispatchPublishingWithLookup(request, args) {
     return { success: false, error: 'account_ids (atau account_id) wajib diisi minimal 1 akun Repliz/Meta.' };
   }
 
-  const mediaType = args.media_type || 'reels';
   if (['image', 'video', 'reels'].includes(mediaType) && !mediaUrl) {
     return {
       success: false,
@@ -460,13 +512,19 @@ async function dispatchPublishingWithLookup(request, args) {
     };
   }
 
+  const resolvedIsAiGenerated = args.is_ai_generated !== undefined
+    ? Boolean(args.is_ai_generated)
+    : (mediaType === 'carousel' ? false : true);
+
   return request('/api/v2/publishing/jobs', {
     body: {
       content_id: contentId,
       account_ids: accountIds,
       media_type: mediaType,
-      is_ai_generated: args.is_ai_generated !== false,
+      is_ai_generated: resolvedIsAiGenerated,
       ...(mediaUrl ? { media_url: mediaUrl } : {}),
+      ...(mediaUrls ? { media_urls: mediaUrls } : {}),
+      ...(mediaAlts ? { media_alts: mediaAlts } : {}),
       publish_mode: args.publish_mode || 'live',
       scheduled_at: args.scheduled_at || args.scheduled_time || new Date(Date.now() + 5 * 60 * 1000).toISOString(),
       timezone: args.timezone || 'Asia/Jakarta',
@@ -476,7 +534,7 @@ async function dispatchPublishingWithLookup(request, args) {
       ...(args.caption_bio !== undefined ? { caption_bio: args.caption_bio } : {}),
       ...(args.caption_tiktok !== undefined ? { caption_tiktok: args.caption_tiktok } : {}),
       ...(args.tiktok_cta_mode !== undefined ? { tiktok_cta_mode: args.tiktok_cta_mode } : {}),
-      ...(args.platform_captions ? { platform_captions: args.platform_captions } : {}),
+      ...(fallbackPlatformCaptions ? { platform_captions: fallbackPlatformCaptions } : {}),
       ...(args.platform_titles ? { platform_titles: args.platform_titles } : {})
     }
   });
@@ -778,10 +836,11 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_search_catalog',
-    'Find brands, products, and compatible presets in the tenant. Requires automation:read.',
+    'Find brands, products, and compatible presets in the tenant. Optionally filter by product_type (physical_affiliate, digital_product, b2b_catalog, all). Requires automation:read.',
     {
       product: z.string().max(200).optional(),
       brand: z.string().max(200).optional(),
+      product_type: z.enum(['all', 'physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
       limit: z.number().int().min(1).max(50).default(20)
     },
     true,
@@ -800,6 +859,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     {
       product: z.string().max(200).optional(),
       brand: z.string().max(200).optional(),
+      product_type: z.enum(['all', 'physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
       limit: z.number().int().min(1).max(50).default(20)
     },
     true,
@@ -1755,9 +1815,12 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
   // 5. Product Database Tools (Pilar 1: Data Engine)
   register(
     'cf_add_product',
-    'Register a new product into the tenant catalog, optionally uploading a raw product photo (via photo_base64, photo_url, or local photo_file_path) and queuing AI clean photo generation. Pass usp_approved=true when unique_selling_point is user-approved so AI enrichment locks and preserves it (marks raw_response.usp_source="manual").',
+    'Register a new product into the tenant catalog (physical_affiliate, digital_product, or b2b_catalog). Non-physical products automatically skip G-Labs AI Studio Foto, skip Radar marketplace checks, and do not require affiliate_link. Pass usp_approved=true when unique_selling_point is user-approved.',
     {
       product_name: z.string().trim().min(1).max(300),
+      product_type: z.enum(['physical_affiliate', 'digital_product', 'b2b_catalog']).default('physical_affiliate'),
+      product_meta_json: z.record(z.any()).optional(),
+      asset_kit_json: z.record(z.any()).optional(),
       product_description: z.string().max(12000).optional(),
       raw_description: z.string().max(12000).optional(),
       category: z.string().max(100).optional(),
@@ -1781,12 +1844,15 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     false,
     async ({ photo_base64, photo_filename, photo_url, photo_file_path, bypass_radar_check, usp_approved, ...args }) => {
       try {
+        const isAffiliate = !args.product_type || args.product_type === 'physical_affiliate';
+        if (!isAffiliate) {
+          args.auto_enrich_clean_photo = false;
+        }
         if (usp_approved && !args.unique_selling_point?.trim()) {
           return { success: false, error_code: 'USP_REQUIRED', error: 'usp_approved membutuhkan unique_selling_point.' };
         }
-        // Guard Radar Produk: produk hasil riset harus lewat kurasi Radar, bukan jalan pintas manual.
-        // Input manual tanpa source_url, atau URL yang tidak ada di Radar, tetap berjalan seperti biasa.
-        if (args.source_url && !bypass_radar_check) {
+        // Guard Radar Produk hanya berlaku untuk produk physical_affiliate.
+        if (isAffiliate && args.source_url && !bypass_radar_check) {
           const match = await request(
             `/api/operator/v2/product-research/candidates/match-url?url=${encodeURIComponent(args.source_url)}`
           );
@@ -2021,14 +2087,25 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_update_product',
-    'Update existing product information in the catalog.',
+    'Update existing product information in the catalog, including product_type, product_meta_json, and asset_kit_json.',
     {
       product_id: z.string().trim().min(1).max(128),
-      updates: z.record(z.any())
+      product_type: z.enum(['physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
+      product_meta_json: z.record(z.any()).optional(),
+      asset_kit_json: z.record(z.any()).optional(),
+      updates: z.record(z.any()).default({})
     },
     false,
-    ({ product_id, updates }) =>
-      request(`/api/v2/products/${encodeURIComponent(product_id)}`, { method: 'PUT', body: updates })
+    ({ product_id, product_type, product_meta_json, asset_kit_json, updates = {} }) =>
+      request(`/api/v2/products/${encodeURIComponent(product_id)}`, {
+        method: 'PUT',
+        body: {
+          ...updates,
+          ...(product_type !== undefined ? { product_type } : {}),
+          ...(product_meta_json !== undefined ? { product_meta_json } : {}),
+          ...(asset_kit_json !== undefined ? { asset_kit_json } : {})
+        }
+      })
   );
 
   register(
@@ -2339,16 +2416,18 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_create_publishing_job',
-    'Schedule or publish completed content to Repliz/Meta accounts. Accepts content_id (or campaign_id for storyboard auto-lookup), account_ids array, media_type, optional media_url (auto-resolved from ContentFlow if omitted), and scheduled_at ISO.',
+    'Schedule or publish completed content to Repliz/Meta accounts. Accepts content_id (or campaign_id for storyboard auto-lookup), account_ids array, media_type (video, reels, image, text_only, carousel), optional media_url / media_urls (auto-resolved from Carousel Project or ContentFlow if omitted), and scheduled_at ISO. Requires approved status for live carousel publishing.',
     {
       content_id: z.string().trim().min(1).max(128).optional(),
       campaign_id: z.string().trim().min(1).max(128).optional(),
       item_id: z.union([z.number().int(), z.string()]).optional(),
       account_ids: z.array(z.string().trim().min(1)).optional(),
       account_id: z.string().trim().min(1).max(128).optional(),
-      media_type: z.enum(['video', 'reels', 'image', 'text_only']).default('reels'),
-      is_ai_generated: z.boolean().default(true),
+      media_type: z.enum(['video', 'reels', 'image', 'text_only', 'carousel']).default('reels'),
+      is_ai_generated: z.boolean().optional(),
       media_url: z.string().max(2000).optional(),
+      media_urls: z.array(z.string().trim().min(1).max(2000)).min(2).max(5).optional(),
+      media_alts: z.array(z.string().max(500)).max(5).optional(),
       scheduled_at: z.string().optional(),
       scheduled_time: z.string().optional(),
       timezone: z.string().default('Asia/Jakarta'),
@@ -3479,6 +3558,221 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
         clip: decorateTtsClip(res.clip, batch_id)
       };
     }
+  );
+
+  // =========================================================================
+  // Native Carousel Engine (Layer 1 Layout Template x Layer 2 Brand Identity)
+  // =========================================================================
+
+  register(
+    'cf_list_carousel_templates',
+    'List global Carousel Layout Templates (Layer 1) with slide type schemas, aspect ratio, and text length limits. Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/carousels/templates')
+  );
+
+  register(
+    'cf_list_carousel_identities',
+    'List active Carousel Identities (Layer 2) for the active tenant, optionally filtered by brand_id. Requires scope: content:read.',
+    {
+      brand_id: z.string().trim().min(1).max(128).optional(),
+      include_archived: z.boolean().default(false)
+    },
+    true,
+    ({ brand_id, include_archived }) => {
+      const qs = new URLSearchParams();
+      if (brand_id) qs.set('brand_id', brand_id);
+      if (include_archived) qs.set('include_archived', 'true');
+      const qStr = qs.toString();
+      return request(`/api/operator/v2/carousels/identities${qStr ? `?${qStr}` : ''}`);
+    }
+  );
+
+  register(
+    'cf_upsert_carousel_identity',
+    'Create or update a brand Carousel Identity (logo_url, WCAG AA validated palette, tagline, entity/location footer, default CTA, forbidden_phrases, no_price_in_ads, default_vo, safe_zone_profile). Requires scope: automation:write.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      identity_key: z.string().trim().min(1).max(128),
+      label: z.string().trim().min(1).max(200),
+      logo_url: z.string().max(2000).optional(),
+      default_layout_key: z.string().trim().min(1).max(128).default('architectural_editorial_v1'),
+      tagline: z.string().max(300).optional(),
+      entity: z.string().max(300).optional(),
+      location: z.string().max(300).optional(),
+      default_cta_title: z.string().max(300).optional(),
+      default_cta_sub: z.string().max(500).optional(),
+      palette: z.record(z.string()).optional(),
+      forbidden_phrases: z.array(z.string().trim().min(1)).optional(),
+      no_price_in_ads: z.boolean().optional(),
+      default_vo: z.record(z.any()).optional(),
+      safe_zone_profile: z.union([z.string().max(128), z.record(z.any())]).optional(),
+      config_json: z.record(z.any()).optional(),
+      status: z.enum(['active', 'archived']).default('active')
+    },
+    false,
+    body => request('/api/operator/v2/carousels/identities', { method: 'POST', body })
+  );
+
+  register(
+    'cf_create_carousel',
+    'Render a 2-5 slide carousel PNG set + kontak.png contact sheet using a global Layout Template and brand Carousel Identity, enforce Claim Guard & Overflow Guard, sync to ContentFlow Hub, and save as pending_approval. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      layout_template_key: z.string().trim().min(1).max(128).default('architectural_editorial_v1'),
+      title: z.string().trim().min(1).max(300),
+      slides: z.array(z.record(z.any())).min(2).max(5),
+      captions: z.object({
+        default: z.string().max(5000).optional(),
+        instagram: z.string().max(5000).optional(),
+        facebook: z.string().max(5000).optional(),
+        tiktok: z.string().max(5000).optional()
+      }).optional()
+    },
+    false,
+    body => request('/api/operator/v2/carousels', { method: 'POST', timeoutMs: 120000, body })
+  );
+
+  register(
+    'cf_approve_carousel',
+    'Approve or reject a rendered carousel draft (required to unlock live Repliz album publishing). Requires scope: content:approve.',
+    {
+      carousel_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ carousel_id, action, reason }) =>
+      request(`/api/operator/v2/carousels/${encodeURIComponent(carousel_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
+  );
+
+  // 10. Static Ad & Post Engine + Ad Creative Pack Export (Gelombang 2)
+  register(
+    'cf_list_static_templates',
+    'List global Static Image Layout Templates (4:5, 1:1, 9:16) and supported aspect ratios. Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/static-templates')
+  );
+
+  register(
+    'cf_create_static_image',
+    'Render a single static ad or editorial post PNG (4:5, 1:1, 9:16) using a global layout template + Brand Creative Identity + optional product_id auto-pull (mockups & ad_rules), enforce Ad Compliance Guard & Overflow Guard, sync to ContentFlow Hub, and save as pending_approval. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      layout_template_key: z.enum([
+        'ad_hook_mockup_hp_v1',
+        'ad_before_after_split_v1',
+        'ad_hidden_cost_card_v1',
+        'ad_product_spec_hero_v1',
+        'post_editorial_single_v1'
+      ]).default('ad_hook_mockup_hp_v1'),
+      aspect_ratio: z.enum(['4:5', '1:1', '9:16']).default('4:5'),
+      angle_tag: z.string().max(128).optional(),
+      purpose: z.enum(['paid_ad', 'organic_post']).default('paid_ad'),
+      title: z.string().trim().min(1).max(300),
+      payload: z.record(z.any()),
+      caption: z.string().max(5000).optional(),
+      no_price_in_ads: z.boolean().optional()
+    },
+    false,
+    body => request('/api/operator/v2/static-images', { method: 'POST', timeoutMs: 120000, body })
+  );
+
+  register(
+    'cf_approve_static_image',
+    'Approve or reject a rendered static ad/post image draft (required to unlock live publishing and Ad Creative Pack export). Requires scope: content:approve.',
+    {
+      static_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ static_id, action, reason }) =>
+      request(`/api/operator/v2/static-images/${encodeURIComponent(static_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
+  );
+
+  register(
+    'cf_export_ad_pack',
+    'Verify all creative assets are approved, stage files fail-closed to Google Drive (HTTP 200 verified), persist an ad_creative_packs record, and return a Paperclip Advertiser manifest JSON (drive_urls, angle_tag, format, aspect_ratio, lp_url). Requires scope: automation:write.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      pack_name: z.string().trim().min(1).max(200),
+      angle_tag: z.string().max(128).optional(),
+      item_ids: z.array(z.union([z.string().trim().min(1), z.record(z.any())])).optional(),
+      static_ids: z.array(z.string().trim().min(1)).optional(),
+      carousel_ids: z.array(z.string().trim().min(1)).optional(),
+      remotion_ids: z.array(z.string().trim().min(1)).optional()
+    },
+    false,
+    body => request('/api/operator/v2/ad-packs/export', { method: 'POST', timeoutMs: 180000, body })
+  );
+
+  // 11. Mesin Video Remotion Modular v2 (Gelombang 3)
+  register(
+    'cf_list_remotion_templates',
+    'List modular Remotion video compositions (ExplainerModularV1, HybridClipOverlayV1, ProductQuickSpecV1) and supported dual-ratio formats (9:16, 4:5). Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/remotion/templates')
+  );
+
+  register(
+    'cf_create_remotion_video',
+    'Validate storyboard (words/Claim Guard/no_price_in_ads/safe-zone) and queue a FIFO Remotion video render (concurrency: 1) for dual ratios (9:16 & 4:5) in draft (Rp0) or final (TTS Studio + ffprobe AV sync) mode. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      composition_key: z.enum(['ExplainerModularV1', 'HybridClipOverlayV1', 'ProductQuickSpecV1']).default('ExplainerModularV1'),
+      aspect_ratios: z.array(z.enum(['9:16', '4:5'])).min(1).max(2).default(['9:16', '4:5']),
+      angle_tag: z.string().max(128).optional(),
+      purpose: z.enum(['paid_ad', 'organic_post']).default('paid_ad'),
+      title: z.string().trim().min(1).max(300),
+      storyboard: z.record(z.any()),
+      vo_mode: z.enum(['draft', 'final']).default('draft'),
+      vo_config: z.record(z.any()).optional(),
+      no_price_in_ads: z.boolean().optional()
+    },
+    false,
+    body => request('/api/operator/v2/remotion/videos', { method: 'POST', body })
+  );
+
+  register(
+    'cf_get_remotion_job_status',
+    'Read Remotion render progress (queued/rendering/rendered/failed), percentage, output_urls (9:16 & 4:5), kontak-video.png contact_sheet_url, and approval_status. Requires scope: content:read.',
+    {
+      remotion_id: z.string().trim().min(1).max(128)
+    },
+    true,
+    ({ remotion_id }) => request(`/api/operator/v2/remotion/videos/${encodeURIComponent(remotion_id)}`)
+  );
+
+  register(
+    'cf_approve_remotion_video',
+    'Approve or reject a rendered Remotion modular video (required to unlock live publishing and cf_export_ad_pack). Requires scope: content:approve.',
+    {
+      remotion_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ remotion_id, action, reason }) =>
+      request(`/api/operator/v2/remotion/videos/${encodeURIComponent(remotion_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
   );
 
   return server;
