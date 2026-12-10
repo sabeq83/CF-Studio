@@ -9,7 +9,20 @@ import {
   normalizeGlabsVideoModel,
   isGlabsRetiredModelError
 } from '../lib/webhook-client.js';
-import { VIDEO_MODELS, isOmniFlashModel, normalizeUiVideoModel } from '../lib/words-per-clip-presets.js';
+import {
+  VIDEO_MODELS,
+  isOmniFlashModel,
+  normalizeUiVideoModel,
+  mapRetiredVideoModelId,
+  normalizePresetConfigVideoModels
+} from '../lib/words-per-clip-presets.js';
+import {
+  hydrateOperatorPresetCache,
+  getOperatorPresetConfig,
+  listOperatorPresets,
+  resolveOperatorPreset
+} from '../lib/operator-presets.js';
+import { normalizeOperatorContentRequest } from '../lib/operator-content-contract.js';
 import { buildMultiplierStartFrameRequest } from '../lib/multiplier-start-frame-request.js';
 import { mapRetiredVideoModel } from '../lib/schema/migrate-glabs-models.mjs';
 
@@ -85,4 +98,84 @@ test('All Start Frame and Settings defaults avoid nano_banana_pro fallback', () 
       `${rel} must not contain nano_banana_pro fallback or hardcode`
     );
   }
+});
+
+test('normalizePresetConfigVideoModels and operator-presets loader normalize retired video models', () => {
+  const mappedTop = normalizePresetConfigVideoModels({
+    label: 'Legacy Top',
+    video_model: 'veo_31_fast',
+    visual_engine: { video_model: 'omni_flash', clip_duration: 5 }
+  });
+  assert.equal(mappedTop.video_model, 'veo_31_lite');
+  assert.equal(mappedTop.visual_engine.video_model, 'omni_flash_12');
+  assert.equal(mappedTop.visual_engine.clip_duration, 5);
+  assert.equal(mapRetiredVideoModelId('veo_31_fast_relaxed'), 'veo_31_lite_relaxed');
+
+  const testTenant = 'tnt_test_glabs_norm_unit';
+  hydrateOperatorPresetCache(testTenant, {
+    legacy_omni_custom: {
+      label: 'Legacy Omni',
+      schema_version: '2',
+      campaign_kinds: ['product_campaign'],
+      basic_strategy: { narrative_mode: 'Storytelling' },
+      visual_engine: {
+        visual_style: 'Cinematic',
+        visual_mode: 'hybrid_lock',
+        video_model: 'omni_flash',
+        clip_duration: 4
+      },
+      workflow: { enable_glabs: true }
+    },
+    legacy_relaxed_custom: {
+      label: 'Legacy Relaxed',
+      schema_version: '2',
+      visual_engine: { video_model: 'veo_31_fast_relaxed', clip_duration: 8 }
+    }
+  });
+
+  const fetched = getOperatorPresetConfig('legacy_omni_custom', testTenant);
+  assert.equal(fetched.visual_engine.video_model, 'omni_flash_12');
+
+  const listed = listOperatorPresets(testTenant).find((p) => p.key === 'legacy_relaxed_custom');
+  assert.equal(listed.config.visual_engine.video_model, 'veo_31_lite_relaxed');
+
+  const resolvedOverride = resolveOperatorPreset(
+    'product_campaign',
+    { visual_engine: { video_model: 'veo_31_quality' } },
+    testTenant
+  );
+  assert.equal(resolvedOverride.visual_engine.video_model, 'veo_31_lite');
+});
+
+test('normalizeOperatorContentRequest maps veo_31_fast_relaxed to veo_31_lite_relaxed', () => {
+  const { production } = normalizeOperatorContentRequest({
+    planner: {
+      planner_focus: 'brand_editorial',
+      title: 'Dapur Botani Editorial',
+      account_name: 'Dapur Botani',
+      brand_context: 'Peralatan dapur minimalis dan praktis untuk keluarga urban.',
+      content_goal: 'Edukasi dan authority.',
+      target_audience: 'Keluarga muda usia 25-44 tahun.',
+      pillars: ['Smart Kitchen'],
+      planner_count: 1,
+      platform: 'tiktok'
+    },
+    opc: {
+      preset: 'brand_editorial_campaign',
+      visual_engine: { video_model: 'veo_31_fast_relaxed' }
+    }
+  });
+  assert.equal(production.video_model, 'veo_31_lite_relaxed');
+});
+
+test('Paket A preset write endpoints and minor fixes are wired', () => {
+  const apiCreate = fs.readFileSync(path.join(process.cwd(), 'app/api/v2/operator-presets/route.js'), 'utf8');
+  const apiUpdate = fs.readFileSync(path.join(process.cwd(), 'app/api/v2/operator-presets/[key]/route.js'), 'utf8');
+  const plannerModal = fs.readFileSync(path.join(process.cwd(), 'app/components/ImportPlannerModal.js'), 'utf8');
+  const migrateSql = fs.readFileSync(path.join(process.cwd(), 'lib/schema/migrate-glabs-models.mjs'), 'utf8');
+
+  assert.match(apiCreate, /normalizePresetConfigVideoModels/);
+  assert.match(apiUpdate, /normalizePresetConfigVideoModels/);
+  assert.match(plannerModal, /Veo Omni Flash 1\.2 \(\$\{pConfig\.visual_engine\?\.clip_duration \|\| 4\}s\)/);
+  assert.doesNotMatch(migrateSql, /LIKE '%omni_flash%'/);
 });

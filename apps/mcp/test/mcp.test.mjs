@@ -1447,3 +1447,52 @@ test('cf_set_product_affiliate_link uses strict operator endpoint, checks read-b
   assert.equal(unverified.isError, true);
   assert.equal(unverified.structuredContent.error_code, 'BRAND_LINK_NOT_VERIFIED');
 });
+
+test('cf_submit_custom_storyboard schema accepts omni_flash_12 & veo_31_lite_relaxed and rejects retired omni_flash', async t => {
+  const calls = [];
+  const client = await connected(t, async (path, opts) => {
+    calls.push({ path, opts });
+    return { success: true, campaign_id: 'cst_test_1' };
+  });
+
+  const baseScenes = [{
+    visual_action: 'Close up serum bottle on wooden table',
+    voiceover_text: 'Lihat tekstur serum ringan ini!',
+    duration_seconds: 4
+  }];
+  await client.callTool({
+    name: 'cf_submit_custom_storyboard',
+    arguments: {
+      title: 'Test Storyboard Omni 12',
+      brand_id: 'nutribake_id',
+      video_dna: { video_model: 'omni_flash_12', clip_duration: 4 },
+      scenes: baseScenes
+    }
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].opts.body.storyboard.video_dna.video_model, 'omni_flash_12');
+
+  await client.callTool({
+    name: 'cf_submit_custom_storyboard',
+    arguments: {
+      title: 'Test Storyboard Veo Lite Relaxed',
+      brand_id: 'nutribake_id',
+      video_dna: { video_model: 'veo_31_lite_relaxed', clip_duration: 8 },
+      scenes: baseScenes
+    }
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].opts.body.storyboard.video_dna.video_model, 'veo_31_lite_relaxed');
+
+  const rejected = await client.callTool({
+    name: 'cf_submit_custom_storyboard',
+    arguments: {
+      title: 'Test Storyboard Legacy Omni',
+      brand_id: 'nutribake_id',
+      video_dna: { video_model: 'omni_flash', clip_duration: 4 },
+      scenes: baseScenes
+    }
+  });
+  assert.equal(rejected.isError, true);
+  assert.equal(calls.length, 2);
+});

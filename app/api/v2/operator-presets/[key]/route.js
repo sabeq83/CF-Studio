@@ -12,6 +12,7 @@ import {
 import { getSetting, setSetting } from '@/lib/db';
 import { parseFinishingOverrideFields } from '@/lib/finishing-template-registry';
 import { parseVoOverrideFields } from '@/lib/vo-contract-registry';
+import { normalizePresetConfigVideoModels } from '@/lib/words-per-clip-presets';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,11 +78,12 @@ export const PUT = withTenantContext(async (request, { params }, user) => {
   if (config.product_bridging) {
     config.product_bridging = bridgingCheck.product_bridging;
   }
+  const normalizedConfig = normalizePresetConfigVideoModels(config);
   all[key] = {
-    ...config,
-    campaign_kinds: normalizePresetCampaignKinds(config.campaign_kinds),
+    ...normalizedConfig,
+    campaign_kinds: normalizePresetCampaignKinds(normalizedConfig.campaign_kinds),
     schema_version: '2',
-    label: String(body.label || config.label || key).trim(),
+    label: String(body.label || normalizedConfig.label || key).trim(),
     revision: Number(current.revision || 0) + 1
   };
   await setSetting('operator_presets_json', JSON.stringify(all));

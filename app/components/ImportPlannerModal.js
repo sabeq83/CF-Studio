@@ -503,7 +503,9 @@ export default function ImportPlannerModal({
               <div>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600, display: 'block', marginBottom: 2 }}>Video Engine & Format</span>
                 <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  {['omni_flash', 'omni_flash_12'].includes(pConfig.visual_engine?.video_model) ? 'Veo Omni Flash 1.2 (4s)' : 'Veo 3.1 Lite (8s)'} • {pConfig.visual_engine?.aspect_ratio || '9:16'}
+                  {['omni_flash', 'omni_flash_12'].includes(pConfig.visual_engine?.video_model)
+                    ? `Veo Omni Flash 1.2 (${pConfig.visual_engine?.clip_duration || 4}s)`
+                    : `Veo 3.1 Lite (${pConfig.visual_engine?.clip_duration || 8}s)`} • {pConfig.visual_engine?.aspect_ratio || '9:16'}
                 </span>
               </div>
               <div>

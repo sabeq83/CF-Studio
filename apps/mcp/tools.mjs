@@ -1148,7 +1148,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     aspect_ratio: z.enum(['9:16', '16:9', '1:1']).default('9:16'),
     visual_style: z.string().default('Cinematic'),
     visual_mode: z.enum(['hybrid_lock', 'pure_t2v']).default('hybrid_lock'),
-    video_model: z.enum(['veo_31_lite', 'omni_flash']).optional(),
+    video_model: z.enum(['veo_31_lite', 'veo_31_lite_relaxed', 'omni_flash_12']).optional(),
     face_visibility: z.string().optional(),
     narrative_mode: z.string().optional(),
     voice_provider: z.enum(['gemini', 'minimax', 'elevenlabs']).default('gemini'),
