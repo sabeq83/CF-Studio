@@ -81,7 +81,7 @@ assert.equal(JSON.parse(v2.production.visual_overrides_json).wardrobe_style, 'se
 assert.throws(() => normalizeOperatorContentRequest({
   planner: nutribakeRequest.planner,
   opc: { visual_engine: { video_model: 'veo_31_lite', clip_duration: 10 } }
-}), /hanya tersedia untuk omni_flash/);
+}), /hanya tersedia untuk omni_flash_12/);
 
 const sequenceA = resolveWardrobe({ mode: 'sequential', subjectDemographic: 'syari_classic', itemIndex: 0 });
 const sequenceB = resolveWardrobe({ mode: 'sequential', subjectDemographic: 'syari_classic', itemIndex: 1 });

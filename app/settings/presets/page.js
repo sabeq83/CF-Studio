@@ -5,7 +5,7 @@ import Sidebar from '../../components/Sidebar';
 import VisualIdentitySelector from '../../components/VisualIdentitySelector';
 import BridgeSegmentsEditor from '../../components/campaign-forms/BridgeSegmentsEditor';
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
-import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
+import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS, isOmniFlashModel, normalizeUiVideoModel } from '@/lib/words-per-clip-presets';
 import { GEMINI_VOICES, MINIMAX_VOICES, MINIMAX_ENGLISH_VOICES, ELEVENLABS_ID_VOICES, ELEVENLABS_EN_VOICES, ELEVENLABS_MODELS } from '@/lib/voice-constants';
 import { GOOGLE_VOICE_PERSONAS } from '@/lib/veo-native-audio';
 import { FINISHING_TEMPLATE_REGISTRY, getFinishingTemplateMeta, getEffectiveFinishingOverride } from '@/lib/finishing-template-registry';
@@ -139,7 +139,7 @@ function mapPresetToForm(p) {
     // visual_engine
     visual_style: ve.visual_style || 'Cinematic',
     visual_mode: ve.visual_mode || 'hybrid_lock',
-    video_model: ve.video_model || 'veo_31_lite',
+    video_model: normalizeUiVideoModel(ve.video_model || 'veo_31_lite'),
     aspect_ratio: ve.aspect_ratio || '9:16',
     face_visibility: ve.face_visibility || 'Faceless',
     target_clips_count: Number(ve.target_clips_count ?? 4),
@@ -1087,12 +1087,12 @@ export default function PresetsPage() {
                           value={form.video_model}
                           onChange={e => {
                             const mod = e.target.value;
-                            const newDur = (mod !== 'omni_flash' && form.clip_duration === 10) ? 8 : (form.clip_duration || 8);
+                            const newDur = (!isOmniFlashModel(mod) && form.clip_duration === 10) ? 8 : (form.clip_duration || 8);
                             setForm({
                               ...form,
                               video_model: mod,
                               clip_duration: newDur,
-                              words_per_clip: (mod !== 'omni_flash' && form.clip_duration === 10) ? getDefaultWordsPerClip(8) : form.words_per_clip
+                              words_per_clip: (!isOmniFlashModel(mod) && form.clip_duration === 10) ? getDefaultWordsPerClip(8) : form.words_per_clip
                             });
                           }}
                         >
@@ -1118,8 +1118,8 @@ export default function PresetsPage() {
                           <option value={4}>4s per klip</option>
                           <option value={6}>6s per klip</option>
                           <option value={8}>8s per klip (Default)</option>
-                          {form.video_model === 'omni_flash' && (
-                            <option value={10}>10s per klip (Khusus Omni Flash)</option>
+                          {isOmniFlashModel(form.video_model) && (
+                            <option value={10}>10s per klip (Khusus Omni Flash 1.2)</option>
                           )}
                         </select>
                       </label>

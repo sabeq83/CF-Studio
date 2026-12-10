@@ -15,7 +15,7 @@ import {
   clampProductRefStaggerSec,
   validateProductRefLaneSettings
 } from '@/lib/product-ref-lane-settings';
-import { normalizeGlabsImageModel } from '@/lib/webhook-client';
+import { normalizeGlabsImageModel, normalizeGlabsVideoModel } from '@/lib/webhook-client';
 import { DEFAULT_PRODUCT_PHOTO_GLABS_MODEL } from '@/lib/product-photo-providers/glabs';
 
 function requireSettingsAdmin(request) {
@@ -76,8 +76,8 @@ export const GET = withTenantContext(async (request, _context, user) => {
         has_webhook_key: !!webhookKey,
         webhook_host: await getSetting('webhook_host') || '100.64.70.61',
         webhook_port: await getSetting('webhook_port') || '8765',
-        webhook_image_model: await getSetting('webhook_image_model') || 'nano_banana_pro',
-        webhook_video_model: await getSetting('webhook_video_model') || 'veo_31_lite_relaxed',
+        webhook_image_model: normalizeGlabsImageModel(await getSetting('webhook_image_model') || 'nano_banana_2'),
+        webhook_video_model: normalizeGlabsVideoModel(await getSetting('webhook_video_model') || 'veo_31_lite_relaxed'),
         webhook_delay_enabled: await getSetting('webhook_delay_enabled') !== null ? Number(await getSetting('webhook_delay_enabled')) : 1,
         webhook_delay_min: await getSetting('webhook_delay_min') !== null ? Number(await getSetting('webhook_delay_min')) : 10,
         webhook_delay_max: await getSetting('webhook_delay_max') !== null ? Number(await getSetting('webhook_delay_max')) : 20,
@@ -213,8 +213,8 @@ export const POST = withTenantContext(async (request, _context, user) => {
     if (isNewSecret(webhook_api_key)) await setSetting('webhook_api_key', webhook_api_key);
     if (webhook_host !== undefined) await setSetting('webhook_host', webhook_host);
     if (webhook_port !== undefined) await setSetting('webhook_port', webhook_port);
-    if (webhook_image_model !== undefined) await setSetting('webhook_image_model', webhook_image_model);
-    if (webhook_video_model !== undefined) await setSetting('webhook_video_model', webhook_video_model);
+    if (webhook_image_model !== undefined) await setSetting('webhook_image_model', normalizeGlabsImageModel(webhook_image_model));
+    if (webhook_video_model !== undefined) await setSetting('webhook_video_model', normalizeGlabsVideoModel(webhook_video_model));
     if (webhook_delay_enabled !== undefined) await setSetting('webhook_delay_enabled', String(webhook_delay_enabled ? 1 : 0));
     if (webhook_delay_min !== undefined) await setSetting('webhook_delay_min', String(webhook_delay_min));
     if (webhook_delay_max !== undefined) await setSetting('webhook_delay_max', String(webhook_delay_max));

@@ -21,7 +21,7 @@ export const POST = withTenantContext(async (req, { params }) => {
       return NextResponse.json({ success: false, error: "Task tidak ditemukan" }, { status: 404 });
     }
 
-    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_pro';
+    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_2';
     const db = getDb();
     let bridging = {};
     try {

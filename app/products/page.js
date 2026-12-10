@@ -39,6 +39,8 @@ function formatPhotoModelLabel(model) {
   switch (model) {
     case 'gpt_image_2':
       return 'GPT Image 2';
+    case 'nano_banana_3':
+      return 'Nano Banana 3';
     case 'nano_banana_2':
       return 'Nano Banana 2';
     case 'nano_banana_pro':

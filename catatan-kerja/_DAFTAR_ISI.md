@@ -1,11 +1,12 @@
 # Daftar Isi Dokumen Kerja (catatan-kerja)
 
-Terakhir diperbarui: 9 Desember 2026
+Terakhir diperbarui: 10 Desember 2026
 
 ## USULAN
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [USULAN_AUDIT_START_FRAME_MODEL_DAN_KB_GLABS.md](usulan/USULAN_AUDIT_START_FRAME_MODEL_DAN_KB_GLABS.md) | Audit model Start Frame (`nano_banana_pro` vs `nano_banana_2`), temuan retirement G-Labs (`nano_banana_pro` 22 Des 2026 & video `omni_flash`/`veo_31_fast`/`veo_31_quality` 9 Des 2026), serta usulan sinkronisasi KB `WEBHOOK_INTEGRATION.en.md` + aturan `AGENTS.md` |
 | [USULAN_ELEVENLABS_DAN_MCP_TTS_STUDIO.md](usulan/USULAN_ELEVENLABS_DAN_MCP_TTS_STUDIO.md) | Usulan penyempurnaan `/tts-studio`: integrasi ElevenLabs (`ELEVENLABS_ID_VOICES`/`EN_VOICES`, model, stability/similarity, fix `.mp3` & isolasi tenant) serta 5 tool MCP (`cf_tts_*`) & API `/api/v2/tts-studio/*` |
 | [USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md](usulan/USULAN_LABEL_AI_CONTENT_REPLIZ_FB_IG_YOUTUBE.md) | Analisa `api.repliz.com/public-json` (`isAiGenerated` hanya untuk TikTok `video`, YouTube `video`, Facebook `reel`, Pinterest, Threads — belum untuk IG/FB non-reel), akar masalah FB warning di CF Studio (`media_type: 'video'` vs `'reels'`, fallback `false` di MCP/contract), & usulan perbaikan bertahap |
 | [USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md](usulan/USULAN_HOTFIX_START_FRAME_UNSAFE_GENERATION_NUTRIBAKE.md) | Analisa & usulan hotfix `opc_261203_relxk5` dan `opc_261203_x3sswp` di Staging (`PUBLIC_ERROR_UNSAFE_GENERATION` G-Labs `nano_banana_2` dipicu frasa `no rings, no bracelets, no watch` di VI `nutribake_modern_pastry_v5_uji` & `nutribake_everyday_multilatar_v2`, plus perbaikan regex `strictly` di `sanitizeImagePrompt` dan fail-fast worker) |
@@ -149,6 +150,7 @@ Terakhir diperbarui: 9 Desember 2026
 
 | Nama File | Ringkasan / Judul |
 |---|---|
+| [glabs_model_alignment_kb_plan_arsip_20261210.md](rencana/glabs_model_alignment_kb_plan_arsip_20261210.md) | Arsip Implementation Plan: Audit & Penyelarasan Model G-Labs Studio (`nano_banana_2`, `nano_banana_3`, `veo_31_lite`, `omni_flash_12`) + KB Sync |
 | [sidebar_publishing_dan_badge_brand_arsip_20261130.md](rencana/sidebar_publishing_dan_badge_brand_arsip_20261130.md) | Arsip Implementation Plan: Perbaikan Sidebar Publishing (`CF Library`, `CF Scheduling`, `CF Publishing`, `CF Performance`) & Hapus Badge Brand |
 | `analitik_mingguan_implementation_plan.md` | Implementation Plan: Analitik Performa Konten via Repliz (Paket Gold) |
 | `kartu_menu_dan_perapian_folder_implementation_plan.md` | Implementation Plan: Kartu Menu & Perapian Folder (v2.50.1, selesai) |

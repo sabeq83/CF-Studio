@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mockup Pengaturan Model G-Labs &amp; Sinkronisasi Form Kampanye</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #080c14;
+      --surface: #101827;
+      --surface-raised: #162235;
+      --surface-interactive: #1c2a40;
+      --input-bg: #0c1422;
+      --text-primary: #f4f7fb;
+      --text-secondary: #b6c2d2;
+      --text-muted: #8290a5;
+      --border-subtle: #26354a;
+      --border-strong: #3c506b;
+      --action-primary: #2dd4bf;
+      --action-primary-hover: #5eead4;
+      --on-action-primary: #042f2e;
+      --status-info: #60a5fa;
+      --status-info-soft: rgba(96, 165, 250, 0.14);
+      --status-success: #4ade80;
+      --status-success-soft: rgba(74, 222, 128, 0.14);
+      --status-warning: #fbbf24;
+      --status-warning-soft: rgba(251, 191, 36, 0.14);
+      --status-danger: #fb7185;
+      --status-danger-soft: rgba(251, 113, 133, 0.14);
+      --focus-ring: #a78bfa;
+      --shadow-card: 0 12px 34px rgba(0, 0, 0, 0.24);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --canvas: #f4f6fa;
+      --surface: #ffffff;
+      --surface-raised: #f8fafc;
+      --surface-interactive: #eef2f6;
+      --input-bg: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --border-subtle: #cbd5e1;
+      --border-strong: #64748b;
+      --action-primary: #0f766e;
+      --action-primary-hover: #0d9488;
+      --on-action-primary: #ffffff;
+      --status-info: #1d4ed8;
+      --status-info-soft: rgba(29, 78, 216, 0.1);
+      --status-success: #15803d;
+      --status-success-soft: rgba(21, 128, 61, 0.1);
+      --status-warning: #92400e;
+      --status-warning-soft: rgba(217, 119, 6, 0.12);
+      --status-danger: #be123c;
+      --status-danger-soft: rgba(190, 18, 60, 0.1);
+      --focus-ring: #4f46e5;
+      --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      line-height: 1.3;
+    }
+
+    .topbar p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      max-width: 66ch;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--text-primary);
+    }
+
+    .route-tag {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.76rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .select,
+    .input {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+    }
+
+    .help {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+    }
+
+    .banner-warning {
+      border-color: var(--status-warning);
+      background: var(--status-warning-soft);
+      color: var(--status-warning);
+    }
+
+    .banner-info {
+      border-color: var(--status-info);
+      background: var(--status-info-soft);
+      color: var(--status-info);
+    }
+
+    .banner-success {
+      border-color: var(--status-success);
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--surface-interactive);
+    }
+
+    .btn-primary {
+      background: var(--action-primary);
+      border-color: var(--action-primary);
+      color: var(--on-action-primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--action-primary-hover);
+      border-color: var(--action-primary-hover);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+    }
+
+    .badge-info {
+      border-color: var(--status-info);
+      background: var(--status-info-soft);
+      color: var(--status-info);
+    }
+
+    .rule-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.82em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-interactive);
+      color: var(--text-primary);
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div>
+        <h1>Mockup Pembaruan Model G-Labs Studio</h1>
+        <p>Pratinjau perubahan pengaturan Start Frame (<code>nano_banana_2</code> default, <code>nano_banana_3</code> untuk stylized/multi-karakter) dan pembaruan model video aktif (<code>omni_flash_12</code>, <code>veo_31_lite</code>).</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="themeToggleBtn">Mode Terang</button>
+      </div>
+    </header>
+
+    <!-- 1. G-Labs Webhook Settings -->
+    <section class="card" aria-labelledby="settingsHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="settingsHeading">1. Kartu G-Labs Webhook Settings</h2>
+        <span class="route-tag">/settings</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="label" for="webhookImageModel">Image Model (Video / Campaign Start Frame)</label>
+          <select id="webhookImageModel" class="select">
+            <option value="nano_banana_2" selected>Nano Banana 2 (Default)</option>
+            <option value="nano_banana_3">Nano Banana 3 (Native 2K / Pengganti Pro)</option>
+            <option value="nano_banana_2_lite">Nano Banana 2 Lite</option>
+            <option value="nano_banana_pro">Nano Banana Pro (Pensiun 22 Des 2026)</option>
+          </select>
+          <p class="help">Dipakai sebagai default untuk Start Frame Multiplier, RE Campaign, Bridge Injector, dan Recipe Labs.</p>
+        </div>
+
+        <div class="field">
+          <label class="label" for="productPhotoModel">Model Foto Produk G-Labs (Bersih Latar Putih)</label>
+          <select id="productPhotoModel" class="select">
+            <option value="nano_banana_2" selected>Nano Banana 2 (Disarankan untuk Foto Produk)</option>
+            <option value="nano_banana_2_lite">Nano Banana 2 Lite (Cepat)</option>
+            <option value="nano_banana_3">Nano Banana 3</option>
+            <option value="nano_banana_pro">Nano Banana Pro (Pensiun 22 Des 2026)</option>
+          </select>
+          <p class="help">Terpisah dari model Start Frame agar foto katalog Research tetap stabil.</p>
+        </div>
+      </div>
+
+      <div id="imageRetirementNotice" class="banner banner-info" role="status">
+        Aktif: <code>nano_banana_2</code> (default resmi G-Labs Webhook API). Jika opsi <code>nano_banana_pro</code> dipilih dan ditolak G-Labs setelah 22 Des 2026, client otomatis fallback ke <code>nano_banana_2</code>.
+      </div>
+
+      <div class="field">
+        <label class="label" for="webhookVideoModel">Video Model Default</label>
+        <select id="webhookVideoModel" class="select">
+          <option value="veo_31_lite">Veo 3.1 Lite</option>
+          <option value="veo_31_lite_relaxed" selected>Veo 3.1 Lite Relaxed (Ultra)</option>
+          <option value="omni_flash_12">Veo Omni Flash 1.2 (Support 3s-15s)</option>
+        </select>
+        <p class="help">Model yang sudah dipensiunkan per 9 Des 2026 (<code>omni_flash</code>, <code>veo_31_fast</code>, <code>veo_31_quality</code>) dihapus dari pilihan dan dipetakan otomatis di backend.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="saveSettingsBtn">Simpan Pengaturan</button>
+        <span id="saveSettingsFeedback" class="help" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <!-- 2. Preset Manager & Campaign Form -->
+    <section class="card" aria-labelledby="presetHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="presetHeading">2. Pemilih Video Model &amp; Durasi (Preset &amp; Form Kampanye)</h2>
+        <span class="route-tag">/settings/presets &amp; Campaign Forms</span>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label class="label" for="presetVideoModel">Video Model</label>
+          <select id="presetVideoModel" class="select">
+            <option value="veo_31_lite">Google Veo 3.1 Lite (Standar Cepat)</option>
+            <option value="veo_31_lite_relaxed">Google Veo 3.1 Lite Relaxed (Ultra)</option>
+            <option value="omni_flash_12" selected>Google Veo Omni Flash 1.2 (Support 4s/6s/8s/10s)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="label" for="presetClipDuration">Durasi per Klip</label>
+          <select id="presetClipDuration" class="select">
+            <option value="4" selected>4s per klip</option>
+            <option value="6">6s per klip</option>
+            <option value="8">8s per klip (Default)</option>
+            <option value="10" id="option10s">10s per klip (Khusus Omni Flash 1.2)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="label" for="legacyPresetInput">Simulasi Load Preset Lama</label>
+          <select id="legacyPresetInput" class="select">
+            <option value="">-- Pilih simulasi ID lama --</option>
+            <option value="omni_flash">Preset lama: omni_flash</option>
+            <option value="veo_31_fast">Preset lama: veo_31_fast</option>
+            <option value="veo_31_quality">Preset lama: veo_31_quality</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="presetCompatNotice" class="banner" role="status">
+        Model aktif: <code>omni_flash_12</code>. Opsi durasi 10s tersedia.
+      </div>
+    </section>
+
+    <!-- 3. Ringkasan Perilaku Otomatis & Label Produk -->
+    <section class="card" aria-labelledby="summaryHeading">
+      <div class="card-header">
+        <h2 class="card-title" id="summaryHeading">3. Aturan Start Frame OPC, Recipe Labs &amp; Label Katalog</h2>
+        <span class="route-tag">/pillar-campaigns · /recipe-labs · /products</span>
+      </div>
+
+      <ul class="rule-list">
+        <li><strong>Start Frame Pillar/OPC standar:</strong> memakai <code>nano_banana_2</code>; untuk <em>stylized 3D / cartoon</em> atau <em>multi-character</em> (&ge; 2 karakter / <code>lineup_*</code>) otomatis memilih <code>nano_banana_3</code> (pengganti <code>nano_banana_pro</code>).</li>
+        <li><strong>Panduan Recipe Labs:</strong> teks informasi diperbarui dari <code>nano_banana_pro</code> menjadi <code>nano_banana_2</code> (mengikuti pengaturan G-Labs).</li>
+        <li><strong>Badge Model Foto di Product Database:</strong> mendukung label <span class="badge badge-info">Nano Banana 3</span> di samping <code>Nano Banana 2</code> dan <code>GPT Image 2</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const themeBtn = document.getElementById('themeToggleBtn');
+    themeBtn.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'dark' ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    const webhookImageModel = document.getElementById('webhookImageModel');
+    const imageNotice = document.getElementById('imageRetirementNotice');
+    webhookImageModel.addEventListener('change', () => {
+      const val = webhookImageModel.value;
+      if (val === 'nano_banana_pro') {
+        imageNotice.className = 'banner banner-warning';
+        imageNotice.innerHTML = 'Peringatan: <code>nano_banana_pro</code> dipensiunkan Google pada <strong>22 Des 2026</strong>. Disarankan beralih ke <code>nano_banana_2</code> atau <code>nano_banana_3</code>.';
+      } else if (val === 'nano_banana_3') {
+        imageNotice.className = 'banner banner-info';
+        imageNotice.innerHTML = 'Aktif: <code>nano_banana_3</code> (pengganti Nano Banana Pro; mendukung native 1K/2K dan fallback otomatis ke <code>nano_banana_2</code> bila kuota habis).';
+      } else {
+        imageNotice.className = 'banner banner-info';
+        imageNotice.innerHTML = 'Aktif: <code>' + val + '</code> (model default yang direkomendasikan untuk Start Frame).';
+      }
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      const img = webhookImageModel.value;
+      const prod = document.getElementById('productPhotoModel').value;
+      const vid = document.getElementById('webhookVideoModel').value;
+      document.getElementById('saveSettingsFeedback').textContent =
+        'Tersimpan (simulasi): image=' + img + ', foto_produk=' + prod + ', video=' + vid;
+    });
+
+    const presetVideoModel = document.getElementById('presetVideoModel');
+    const presetClipDuration = document.getElementById('presetClipDuration');
+    const option10s = document.getElementById('option10s');
+    const legacyPresetInput = document.getElementById('legacyPresetInput');
+    const presetCompatNotice = document.getElementById('presetCompatNotice');
+
+    function syncDurationForModel(modelVal, notePrefix) {
+      const isOmni = modelVal === 'omni_flash_12';
+      option10s.hidden = !isOmni;
+      option10s.disabled = !isOmni;
+      if (!isOmni && presetClipDuration.value === '10') {
+        presetClipDuration.value = '8';
+      }
+      presetCompatNotice.className = notePrefix ? 'banner banner-success' : 'banner';
+      presetCompatNotice.innerHTML = (notePrefix ? notePrefix + ' ' : '') +
+        'Model aktif: <code>' + modelVal + '</code>. ' +
+        (isOmni ? 'Opsi durasi 10s tersedia.' : 'Opsi durasi: 4s, 6s, 8s.');
+    }
+
+    presetVideoModel.addEventListener('change', () => {
+      syncDurationForModel(presetVideoModel.value, '');
+    });
+
+    legacyPresetInput.addEventListener('change', () => {
+      const raw = legacyPresetInput.value;
+      if (!raw) return;
+      const normalized = raw === 'omni_flash' ? 'omni_flash_12' : 'veo_31_lite';
+      presetVideoModel.value = normalized;
+      syncDurationForModel(normalized, 'ID lama <code>' + raw + '</code> dinormalkan ke');
+    });
+  </script>
+</body>
+</html>

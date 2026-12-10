@@ -50,7 +50,7 @@ test('listVisualIdentityPresetsForBrand dynamically filters presets per brand', 
 test('resolveBrandRecipePreset resolves brand defaults and respects chosen VI preset dropdown', async () => {
   // Habitfolk resolution
   const habitConfig = await resolveBrandRecipePreset('habitfolk');
-  assert.equal(habitConfig.video_model, 'omni_flash');
+  assert.equal(habitConfig.video_model, 'omni_flash_12');
   assert.equal(habitConfig.target_clips_count, 8);
   assert.equal(habitConfig.clip_duration, 4);
   assert.equal(habitConfig.target_language, 'en-US');

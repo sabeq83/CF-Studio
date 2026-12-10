@@ -17,7 +17,7 @@ test('T7: recipe_warm_home_asmr_omni4 system preset has complete warm home ASMR 
   assert.equal(preset.basic_strategy.audio_engine_mode, 'no_vo');
   assert.equal(preset.basic_strategy.no_vo_audio_bed, 'native_sfx_ambience');
   assert.equal(preset.basic_strategy.on_screen_text_mode, 'short_caption_overlay');
-  assert.equal(preset.visual_engine.video_model, 'omni_flash');
+  assert.equal(preset.visual_engine.video_model, 'omni_flash_12');
   assert.equal(preset.visual_engine.clip_duration, 4);
   assert.equal(preset.visual_engine.target_clips_count, 8);
   assert.equal(preset.visual_engine.recipe_visual_style, 'warm_home_close_sequential');
@@ -57,7 +57,7 @@ test('MT5: multiplier_warm_home_asmr_omni4 system preset and MultiplierConfigura
   assert.deepEqual(mulPreset.campaign_kinds, ['multiplier_campaign']);
   assert.equal(mulPreset.basic_strategy.audio_engine_mode, 'no_vo');
   assert.equal(mulPreset.basic_strategy.generate_recipe, true);
-  assert.equal(mulPreset.visual_engine.video_model, 'omni_flash');
+  assert.equal(mulPreset.visual_engine.video_model, 'omni_flash_12');
   assert.equal(mulPreset.visual_engine.clip_duration, 4);
   assert.equal(mulPreset.visual_engine.target_clips_count, 8);
   assert.equal(mulPreset.visual_engine.recipe_visual_style, 'warm_home_close_sequential');

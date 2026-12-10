@@ -39,7 +39,7 @@ export default function SettingsPage() {
   const [editingWebhookKey, setEditingWebhookKey] = useState(false);
   const [webhookHost, setWebhookHost] = useState('100.117.59.92');
   const [webhookPort, setWebhookPort] = useState('8765');
-  const [webhookImageModel, setWebhookImageModel] = useState('nano_banana_pro');
+  const [webhookImageModel, setWebhookImageModel] = useState('nano_banana_2');
   const [productPhotoGlabsModel, setProductPhotoGlabsModel] = useState('nano_banana_2');
   const [webhookVideoModel, setWebhookVideoModel] = useState('veo_31_lite_relaxed');
   const [webhookDelayEnabled, setWebhookDelayEnabled] = useState(true);
@@ -306,7 +306,7 @@ export default function SettingsPage() {
       setHasWebhookKey(data.data.has_webhook_key);
       setWebhookHost(data.data.webhook_host || '100.117.59.92');
       setWebhookPort(data.data.webhook_port || '8765');
-      setWebhookImageModel(data.data.webhook_image_model || 'nano_banana_pro');
+      setWebhookImageModel(data.data.webhook_image_model || 'nano_banana_2');
       setProductPhotoGlabsModel(data.data.product_photo_glabs_model || 'nano_banana_2');
       setWebhookVideoModel(data.data.webhook_video_model || 'veo_31_lite_relaxed');
       setWebhookDelayEnabled(data.data.webhook_delay_enabled === 1);
@@ -2561,11 +2561,16 @@ export default function SettingsPage() {
               <div className="form-group" style={{ marginBottom: '12px' }}>
                 <label className="form-label" htmlFor="webhook-image-model">Image Model (Video / Campaign Start Frame)</label>
                 <select id="webhook-image-model" className="form-input" value={webhookImageModel} onChange={e => setWebhookImageModel(e.target.value)}>
-                  <option value="nano_banana_pro">Nano Banana Pro</option>
-                  <option value="nano_banana_2">Nano Banana 2</option>
+                  <option value="nano_banana_2">Nano Banana 2 (Default)</option>
+                  <option value="nano_banana_3">Nano Banana 3 (Native 2K / Pengganti Pro)</option>
                   <option value="nano_banana_2_lite">Nano Banana 2 Lite</option>
-                  <option value="nano_banana_3">Nano Banana 3</option>
+                  <option value="nano_banana_pro">Nano Banana Pro (Pensiun 22 Des 2026)</option>
                 </select>
+                {webhookImageModel === 'nano_banana_pro' && (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--status-warning)', marginTop: '4px' }}>
+                    Google memensiunkan Nano Banana Pro pada 22 Des 2026; permintaan akan otomatis fallback ke Nano Banana 2 bila ditolak.
+                  </div>
+                )}
               </div>
               <div className="form-group" style={{ marginBottom: '12px' }}>
                 <label className="form-label" htmlFor="product-photo-glabs-model">Model Foto Produk G-Labs (Bersih Latar Putih)</label>
@@ -2579,7 +2584,7 @@ export default function SettingsPage() {
                   <option value="nano_banana_2">Nano Banana 2 (Disarankan untuk Foto Produk)</option>
                   <option value="nano_banana_2_lite">Nano Banana 2 Lite (Cepat)</option>
                   <option value="nano_banana_3">Nano Banana 3</option>
-                  <option value="nano_banana_pro">Nano Banana Pro</option>
+                  <option value="nano_banana_pro">Nano Banana Pro (Pensiun 22 Des 2026)</option>
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                   Terpisah dari Image Model video/campaign agar edit foto produk Research &amp; Katalog tetap stabil di model non-Pro.
@@ -2588,12 +2593,9 @@ export default function SettingsPage() {
               <div className="form-group" style={{ marginBottom: '16px' }}>
                 <label className="form-label">Video Model</label>
                 <select className="form-input" value={webhookVideoModel} onChange={e => setWebhookVideoModel(e.target.value)}>
-                  <option value="veo_31_lite">Veo 3.1 Lite (10 Credit)</option>
-                  <option value="veo_31_fast">Veo 3.1 Fast (20 Credit)</option>
-                  <option value="veo_31_quality">Veo 3.1 Quality (100 Credit)</option>
+                  <option value="veo_31_lite">Veo 3.1 Lite</option>
                   <option value="veo_31_lite_relaxed">Veo 3.1 Lite Relaxed (Ultra)</option>
-                  <option value="veo_31_fast_relaxed">Veo 3.1 Fast Relaxed (Ultra)</option>
-                  <option value="omni_flash">⚡ Veo Omni Flash (Support 4s/6s/8s/10s)</option>
+                  <option value="omni_flash_12">⚡ Veo Omni Flash 1.2 (Support 3s-15s)</option>
                 </select>
               </div>
 

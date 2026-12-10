@@ -55,7 +55,7 @@ test('Auto Pipeline Preset Integration Suite', async (t) => {
     const resolved = await resolveBrandRecipePreset('HabitFolk', 'habitfolk_6clips_quick', null, 'default_tenant');
     assert.equal(resolved.target_clips_count, 6, 'Jumlah klip harus 6');
     assert.equal(resolved.clip_duration, 4, 'Durasi per klip harus 4s');
-    assert.equal(resolved.video_model, 'omni_flash');
+    assert.equal(resolved.video_model, 'omni_flash_12');
     assert.equal(resolved.video_transition, 'slideleft', 'Transisi harus slideleft');
     assert.equal(resolved.transition_duration, 0.5);
     assert.equal(resolved.motion_text_style, 'floating_white_yellow');

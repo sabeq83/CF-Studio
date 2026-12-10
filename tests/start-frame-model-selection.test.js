@@ -12,7 +12,7 @@ import { fileToBase64 } from '../lib/cartoon-reference-resolver.js';
 
 const TINY_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW0QAAAAASUVORK5CYII=';
 
-test('Stylized 3D VI selects nano_banana_pro automatically for Start Frame', async () => {
+test('Stylized 3D VI selects nano_banana_3 automatically for Start Frame', async () => {
   const campaign = {
     id: 'camp_stylized_1',
     aspect_ratio: '9:16',
@@ -32,19 +32,19 @@ test('Stylized 3D VI selects nano_banana_pro automatically for Start Frame', asy
     prompt: 'Si Wajan and Sponge chatting by the sink',
     contextReferences: []
   });
-  assert.equal(req.providerRequest.model, 'nano_banana_pro');
-  assert.equal(req.audit.requested_model, 'nano_banana_pro');
-  assert.equal(req.audit.effective_model, 'nano_banana_pro');
+  assert.equal(req.providerRequest.model, 'nano_banana_3');
+  assert.equal(req.audit.requested_model, 'nano_banana_3');
+  assert.equal(req.audit.effective_model, 'nano_banana_3');
 });
 
-test('Multi-character cast or character/lineup references select nano_banana_pro', () => {
+test('Multi-character cast or character/lineup references select nano_banana_3', () => {
   assert.equal(
     resolveOpcStartFrameModel({
       campaign: {
         voice_cast_json: JSON.stringify({ characters: [{ id: 'a' }, { id: 'b' }] })
       }
     }),
-    'nano_banana_pro'
+    'nano_banana_3'
   );
   assert.equal(
     resolveOpcStartFrameModel({
@@ -54,14 +54,14 @@ test('Multi-character cast or character/lineup references select nano_banana_pro
         { name: 'char_b.jpg', data: TINY_PNG_DATA_URL }
       ]
     }),
-    'nano_banana_pro'
+    'nano_banana_3'
   );
   assert.equal(
     resolveOpcStartFrameModel({
       campaign: {},
       references: [{ name: 'lineup_trio.jpg', data: TINY_PNG_DATA_URL }]
     }),
-    'nano_banana_pro'
+    'nano_banana_3'
   );
 });
 

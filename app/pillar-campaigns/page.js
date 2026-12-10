@@ -7,7 +7,7 @@ import BridgeSegmentsEditor from '../components/campaign-forms/BridgeSegmentsEdi
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
-import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
+import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS, isOmniFlashModel, normalizeUiVideoModel } from '@/lib/words-per-clip-presets';
 import { MINIMAX_ENGLISH_VOICES } from '@/lib/voice-constants';
 import { GOOGLE_VOICE_PERSONAS, buildVeoSpeakerDescriptor } from '@/lib/veo-native-audio';
 import { formatWibDateTime, formatWibTime } from '@/lib/date-wib';
@@ -238,7 +238,7 @@ export default function OrganicPillarPage() {
     if (config.visual_engine) {
       setVisualStyle(config.visual_engine.visual_style || 'Cinematic');
       setVisualMode(config.visual_engine.visual_mode || 'hybrid_lock');
-      setVideoModel(config.visual_engine.video_model || 'veo_31_lite');
+      setVideoModel(normalizeUiVideoModel(config.visual_engine.video_model || 'veo_31_lite'));
       const dur = Number(config.visual_engine.clip_duration ?? 8);
       setClipDuration(dur);
       setFaceVisibility(config.visual_engine.face_visibility || 'Faceless');
@@ -1186,7 +1186,7 @@ export default function OrganicPillarPage() {
       setNarrativeMode(c.narrative_mode || 'Storytelling');
       setVisualStyle(c.visual_style || 'Cinematic');
       setTargetAi(c.target_ai || 'Google Veo (8s)');
-      setVideoModel(c.video_model || 'veo_31_lite');
+      setVideoModel(normalizeUiVideoModel(c.video_model || 'veo_31_lite'));
       setAspectRatio(c.aspect_ratio || '9:16');
       setFaceVisibility(c.face_visibility || 'Faceless');
       setWordsPerClip(c.words_per_clip || '17-19 kata');
@@ -1946,7 +1946,7 @@ export default function OrganicPillarPage() {
                           onChange={e => {
                             const mod = e.target.value;
                             setVideoModel(mod);
-                            if (mod !== 'omni_flash' && clipDuration === 10) {
+                            if (!isOmniFlashModel(mod) && clipDuration === 10) {
                               setClipDuration(8);
                               setWordsPerClip(getDefaultWordsPerClip(8));
                             }
@@ -1971,8 +1971,8 @@ export default function OrganicPillarPage() {
                           <option value={4}>4s per klip</option>
                           <option value={6}>6s per klip</option>
                           <option value={8}>8s per klip (Default)</option>
-                          {videoModel === 'omni_flash' && (
-                            <option value={10}>10s per klip (Khusus Omni Flash)</option>
+                          {isOmniFlashModel(videoModel) && (
+                            <option value={10}>10s per klip (Khusus Omni Flash 1.2)</option>
                           )}
                         </select>
                       </div>

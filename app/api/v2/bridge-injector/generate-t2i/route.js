@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
+import { getDb, getSetting } from '@/lib/db';
 import { generateImage } from '@/lib/webhook-client';
 import { logToBridgeInjector } from '@/lib/bridge-injector-logger';
 import fs from 'fs';
@@ -84,10 +84,11 @@ export const POST = withTenantContext(async (request) => {
 
     logToBridgeInjector(`[${campaignId}] Memulai pemicuan Image Generation (T2I) ke G-Labs dengan prompt: "${finalPrompt}"`);
     
+    const imageModel = (await getSetting('webhook_image_model')) || 'nano_banana_2';
     // Submit prompt ke G-Labs
     const res = await generateImage({
       prompt: finalPrompt,
-      model: 'nano_banana_pro',
+      model: imageModel,
       aspect_ratio: '9:16',
       reference_images
     });

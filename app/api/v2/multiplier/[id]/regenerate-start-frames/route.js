@@ -56,7 +56,7 @@ export const POST = withTenantContext(async (req, { params }) => {
 
 async function runTaskRegenerateStartFramesBackground(taskId, task, prompts) {
   try {
-    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_pro';
+    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_2';
     const db = getDb();
     let bridging = {};
     try {

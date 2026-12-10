@@ -31,7 +31,7 @@ export const RECIPE_OPERATOR_PRESETS = {
     visual_engine: {
       visual_style: 'photorealistic_culinary',
       visual_mode: 'hybrid_lock',
-      video_model: 'omni_flash',
+      video_model: 'omni_flash_12',
       clip_duration: 4,
       face_visibility: 'Faceless',
       target_clips_count: 6,
@@ -103,7 +103,7 @@ export const RECIPE_OPERATOR_PRESETS = {
     visual_engine: {
       visual_style: 'photorealistic_culinary',
       visual_mode: 'hybrid_lock',
-      video_model: 'omni_flash',
+      video_model: 'omni_flash_12',
       clip_duration: 4,
       face_visibility: 'Faceless',
       target_clips_count: 8,
