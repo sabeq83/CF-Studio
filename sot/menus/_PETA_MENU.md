@@ -1,6 +1,6 @@
 # Peta Menu CF Studio
 
-Terakhir dicek: 25 November 2026 · Versi aplikasi: v2.64.0
+Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.82.0
 Sumber daftar menu: `lib/sidebar-nav.js`
 
 **Cara pakai (untuk agent):** cari menu yang dibahas di tabel, buka kartunya saja. Dokumen lengkap hanya dibuka jika kartu tidak cukup.
@@ -25,6 +25,7 @@ Sumber daftar menu: `lib/sidebar-nav.js`
 | Menu | Alamat | Fungsi singkat | Kartu | Dokumen lengkap |
 |---|---|---|---|---|
 | Auto Pipeline | `/auto-pipeline` | Produksi video otomatis sekali klik atau terjadwal | ✅ [kartu](kartu/auto-pipeline.md) | `docs/cf-studio-mcp-autopipeline-runbook.md` |
+| Carousel Studio | `/carousel-studio` | Studio carousel editorial, gambar statis iklan, Ad Pack, dan video Remotion Modular v2 | ✅ [kartu](kartu/carousel-studio.md) | — |
 | Threads Labs | `/threads-labs` | Radar peluang percakapan, balasan organik, dan seri utas | ✅ [kartu](kartu/threads-labs.md) | — |
 | RE Campaign | `/re-campaigns` | Kampanye video produk dari reverse engineering blueprint | ✅ [kartu](kartu/re-campaigns.md) | `re-campaigns.md` |
 | Pillar Campaign | `/pillar-campaigns` | Kampanye video strategis berbasis pilar konten edukatif/nilai | ✅ [kartu](kartu/pillar-campaigns.md) | `pillar-campaigns.md`, `STRATEGIC_PILLAR_CAMPAIGN.md` |
