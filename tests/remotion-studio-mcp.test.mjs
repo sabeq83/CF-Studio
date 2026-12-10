@@ -16,11 +16,13 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   listRemotionTemplates,
   validateRemotionStoryboard,
-  computeRemotionTimeline
+  computeRemotionTimeline,
+  ALLOWED_MEDIA_MODES
 } from '../lib/remotion-guard.js';
 import { claimNextQueuedRemotionProject } from '../lib/remotion-repository.js';
 import {
   generateVideoContactSheet,
+  getRemotionBundle,
   renderModularRemotionVideo
 } from '../lib/remotion-engine.js';
 import { runRemotionWorkerTick } from '../lib/remotion-worker.js';
@@ -507,6 +509,197 @@ test('MCP Wave 3 Tools Registration, Catalog Preview & Dispatch', async () => {
     assert.ok(calls.some(c => c.path === '/api/operator/v2/remotion/videos/rem_abc_1/approve' && c.opts.body.action === 'approve'));
   } finally {
     await close();
+  }
+});
+
+test('HybridClipOverlayV1 phone_frame guard: metadata, media_mode validation, and top_chip Claim Guard', () => {
+  assert.deepEqual(ALLOWED_MEDIA_MODES, ['fullscreen', 'phone_frame']);
+  const tplList = listRemotionTemplates();
+  const hybrid = tplList.templates.find(item => item.key === 'HybridClipOverlayV1');
+  assert.ok(hybrid);
+  assert.deepEqual(hybrid.supported_media_modes, ['fullscreen', 'phone_frame']);
+  assert.deepEqual(hybrid.scene_schema_hint?.required, ['voText']);
+  assert.ok(hybrid.scene_schema_hint?.optional.includes('media_mode'));
+  assert.ok(hybrid.scene_schema_hint?.optional.includes('backdrop_clip_url'));
+  assert.ok(hybrid.scene_schema_hint?.optional.includes('top_chip'));
+
+  const baseIdentity = {
+    ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0],
+    config_json: {
+      ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0].config_json,
+      no_price_in_ads: true,
+      forbidden_phrases: ['dijamin kerja', '100% lolos', 'solusi terbaik #1']
+    }
+  };
+
+  const valid = validateRemotionStoryboard({
+    title: 'Demo Phone Frame Valid',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['4:5', '9:16'],
+    purpose: 'paid_ad',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          media_mode: 'phone_frame',
+          clip_url: 'https://example.com/screen.mp4',
+          backdrop_clip_url: 'https://example.com/backdrop.mp4',
+          top_chip: 'Tampilan Stok Real-Time',
+          top_chip_tone: 'danger',
+          voText: 'Lihat stok langsung dari dashboard harian.'
+        },
+        {
+          media_mode: 'phone_frame',
+          clip_url: 'https://example.com/screen-2.png',
+          overlay_type: 'brand_cta',
+          title: 'Mulai Rapikan Stok',
+          ctaText: 'Pelajari sekarang',
+          voText: 'Semua tercatat rapi per transaksi.'
+        }
+      ]
+    }
+  });
+  assert.equal(valid.passed, true, JSON.stringify(valid.issues));
+
+  const invalidMode = validateRemotionStoryboard({
+    title: 'Demo Invalid Media Mode',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['9:16'],
+    purpose: 'organic',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          media_mode: 'floating_tablet',
+          voText: 'Mode media tidak valid harus ditolak.'
+        }
+      ]
+    }
+  });
+  assert.equal(invalidMode.passed, false);
+  assert.ok(invalidMode.issues.some(i => i.rule === 'REMOTION_MEDIA_MODE_INVALID'));
+
+  const priceChip = validateRemotionStoryboard({
+    title: 'Demo Price In Chip',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['4:5'],
+    purpose: 'paid_ad',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          media_mode: 'phone_frame',
+          top_chip: 'Cuma Rp49rb per bulan',
+          voText: 'Pantau usaha harian lebih praktis.'
+        }
+      ]
+    }
+  });
+  assert.equal(priceChip.passed, false);
+  assert.ok(priceChip.issues.some(i => i.rule === 'NO_PRICE_IN_ADS'));
+
+  const forbiddenChip = validateRemotionStoryboard({
+    title: 'Demo Forbidden Chip',
+    compositionKey: 'HybridClipOverlayV1',
+    aspectRatios: ['9:16'],
+    purpose: 'organic',
+    identity: baseIdentity,
+    storyboard: {
+      scenes: [
+        {
+          media_mode: 'phone_frame',
+          top_chip: 'Solusi terbaik #1',
+          voText: 'Catat arus kas harian tanpa repot.'
+        }
+      ]
+    }
+  });
+  assert.equal(forbiddenChip.passed, false);
+  assert.ok(forbiddenChip.issues.some(i => i.rule === 'FORBIDDEN_PHRASE'));
+});
+
+test('HybridClipOverlayV1 phone_frame renders cleanly in 4:5 and 9:16 via Remotion bundle', async (t) => {
+  const execFileAsync = promisify(execFile);
+  const ffmpegProbe = await execFileAsync('ffmpeg', ['-version']).catch(() => null);
+  if (!ffmpegProbe) {
+    t.skip('ffmpeg unavailable in environment');
+    return;
+  }
+
+  const bundleUrl = await getRemotionBundle(true);
+  assert.ok(typeof bundleUrl === 'string' && bundleUrl.length > 0);
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'cf-remotion-phone-frame-'));
+  const tinyPngDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP8z4ADMDKQCQA9QgH/V3kE6QAAAABJRU5ErkJggg==';
+  const baseIdentity = {
+    ...LOCAL_STAGING_CAROUSEL_IDENTITY_SEEDS[0],
+    logo_url: tinyPngDataUri
+  };
+
+  try {
+    const rawScenes = [
+      {
+        id: 'scene-1',
+        media_mode: 'phone_frame',
+        clip_url: tinyPngDataUri,
+        backdrop_clip_url: tinyPngDataUri,
+        top_chip: 'Pantau Stok Harian',
+        top_chip_tone: 'primary',
+        voText: 'Pantau stok usaha lebih rapi setiap hari.',
+        durationSec: 1.0
+      },
+      {
+        id: 'scene-2',
+        media_mode: 'phone_frame',
+        clip_url: tinyPngDataUri,
+        overlay_type: 'brand_cta',
+        top_chip: 'Catatan Otomatis',
+        top_chip_tone: 'danger',
+        title: 'Rapikan Pencatatan',
+        ctaText: 'Coba Sekarang',
+        voText: 'Laporan harian langsung tersusun otomatis.',
+        durationSec: 1.0
+      }
+    ];
+    const timeline = computeRemotionTimeline({ scenes: rawScenes, voMode: 'draft', fps: 30 });
+
+    const ratios = [
+      { key: '4:5', width: 1080, height: 1350, file: 'phone-frame-45.mp4' },
+      { key: '9:16', width: 1080, height: 1920, file: 'phone-frame-916.mp4' }
+    ];
+
+    for (const ratio of ratios) {
+      const outPath = path.join(tmpDir, ratio.file);
+      const renderRes = await renderModularRemotionVideo({
+        compositionId: 'HybridClipOverlayV1',
+        aspectRatio: ratio.key,
+        outputPath: outPath,
+        inputProps: {
+          brandIdentity: baseIdentity,
+          aspectRatio: ratio.key,
+          fps: timeline.fps,
+          totalFrames: timeline.totalFrames,
+          captionMode: 'keyword_only',
+          scenes: timeline.timelineScenes
+        }
+      });
+      assert.equal(renderRes.success, true);
+      assert.equal(renderRes.width, ratio.width);
+      assert.equal(renderRes.height, ratio.height);
+      assert.equal(fs.existsSync(outPath), true, `${ratio.key} output should exist`);
+      const { stdout } = await execFileAsync('ffprobe', [
+        '-v', 'error',
+        '-select_streams', 'v:0',
+        '-show_entries', 'stream=width,height',
+        '-of', 'json',
+        outPath
+      ]);
+      const parsed = JSON.parse(stdout);
+      assert.equal(parsed.streams?.[0]?.width, ratio.width);
+      assert.equal(parsed.streams?.[0]?.height, ratio.height);
+    }
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 });
 
