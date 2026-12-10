@@ -1,5 +1,9 @@
 # Changelog
 
+## V2.83.0 — Remotion Pro Polish v1 (11/11 Motion Skills) (10/12/2026)
+- Integrasi penuh 11 skill motion graphics profesional ke ExplainerModularV1, HybridClipOverlayV1, dan ProductQuickSpecV1 tanpa breaking change
+- Tambah Google Fonts PlusJakartaSans & Inter, BrandBackdrop 4 varian, CameraRig, KineticText, VectorIcon SVG draw, AnimatedCounter, UiMicroComponents, SFX WAV + AudioReactiveBars, auto-caption @remotion/captions + Whisper, dan aturan QA
+
 ## V2.82.1 — HybridClipOverlayV1 Phone Frame Mode & Top Chip (10/12/2026)
 - Tambah dukungan media_mode phone_frame, backdrop_clip_url, dan top_chip (4:5 & 9:16) di HybridClipOverlayV1
 - Tambah ALLOWED_MEDIA_MODES, validasi REMOTION_MEDIA_MODE_INVALID, audit Claim Guard top_chip, dan unit test render dual-ratio
