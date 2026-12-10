@@ -7,7 +7,7 @@ Alamat: `/carousel-studio` · Kelompok: WORKFLOW · Kunci izin menu: `carousel_s
 Pusat produksi aset kreatif 2-lapis berbasis **Global Layout/Composition Template x Per-Brand Creative Identity** untuk tiga format:
 1. **Carousel Editorial (`architectural_editorial_v1`)**: render PNG `2-5` slide (`1080x1350`) + `kontak.png` untuk publikasi Repliz `album` (`instagram`, `facebook`, `tiktok`).
 2. **Gambar Statis & Iklan (`4:5`, `1:1`, `9:16`)**: 5 layout global (`ad_hook_mockup_hp_v1`, `ad_before_after_split_v1`, `ad_hidden_cost_card_v1`, `ad_product_spec_hero_v1`, `post_editorial_single_v1`) dengan auto-pull `asset_kit_json.mockups` & `product_meta_json.ad_rules`.
-3. **Video Remotion Modular v2 (`9:16` & `4:5`)**: 3 komposisi (`ExplainerModularV1`, `HybridClipOverlayV1`, `ProductQuickSpecV1`) dengan antrean worker FIFO (`concurrency: 1`), mode VO `draft` (Rp0) maupun `final` (TTS Studio + `ffprobe` sync), serta `kontak-video.png`.
+3. **Video Remotion Modular v2 (`9:16` & `4:5`)**: 3 komposisi (`ExplainerModularV1`, `HybridClipOverlayV1` termasuk `media_mode: 'fullscreen' | 'phone_frame'` + `backdrop_clip_url` + `top_chip`, dan `ProductQuickSpecV1`) dengan antrean worker FIFO (`concurrency: 1`), mode VO `draft` (Rp0) maupun `final` (TTS Studio + `ffprobe` sync), serta `kontak-video.png`.
 
 ## Alur pakai
 1. Atur **Carousel Identities** per brand (logo tile putih, palet tervalidasi WCAG AA >= `4.5:1`, pita 3 warna, `forbidden_phrases`, `no_price_in_ads`, `default_vo`, `safe_zone_profile`).

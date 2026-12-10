@@ -5,7 +5,192 @@ import { SubtitlePill } from '../components/SubtitlePill';
 
 const FONT_STACK = '"Plus Jakarta Sans", "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-const ClipMediaLayer = ({ clipUrl, theme }) => {
+const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, theme, safeZone }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const { palette } = theme;
+
+  const cleanUrl = String(clipUrl || '').trim();
+  const isClipImage = /\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(cleanUrl) || cleanUrl.startsWith('data:image/');
+
+  const cleanBackdrop = String(backdropClipUrl || '').trim();
+  const isBackdropImage = /\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(cleanBackdrop) || cleanBackdrop.startsWith('data:image/');
+
+  const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
+  const scale = interpolate(pop, [0, 1], [0.94, 1]);
+
+  const isShort = Boolean(safeZone?.isShort);
+  const pw = isShort ? 492 : 420;
+  const vh = isShort ? 960 : 832;
+  const py = isShort ? 266 : 142;
+
+  const chipBg = topChipTone === 'danger'
+    ? '#A33F2B'
+    : (topChipTone === 'accent' ? palette.dark_accent : palette.dark_bg);
+  const chipFg = topChipTone === 'accent' ? (palette.dark_accent_ink || '#071426') : '#FFFFFF';
+  const inkColor = palette.ink || '#0F172A';
+
+  return (
+    <AbsoluteFill>
+      {cleanBackdrop ? (
+        <AbsoluteFill style={{ backgroundColor: palette.dark_bg, overflow: 'hidden' }}>
+          {isBackdropImage ? (
+            <Img
+              src={cleanBackdrop}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                filter: 'blur(8px) brightness(0.42)',
+                transform: 'scale(1.06)'
+              }}
+            />
+          ) : (
+            <OffthreadVideo
+              src={cleanBackdrop}
+              muted
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                filter: 'blur(8px) brightness(0.42)',
+                transform: 'scale(1.06)'
+              }}
+            />
+          )}
+        </AbsoluteFill>
+      ) : (
+        <BrandBackdrop theme={theme} />
+      )}
+
+      {topChip ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: 44,
+            right: 44,
+            top: isShort ? 180 : 68,
+            display: 'flex',
+            justifyContent: 'center',
+            zIndex: 25
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: chipBg,
+              color: chipFg,
+              border: `2px solid ${palette.dark_accent}`,
+              padding: '11px 24px',
+              borderRadius: 999,
+              fontSize: isShort ? 24 : 21,
+              fontWeight: 800,
+              boxShadow: '0 10px 24px rgba(0,0,0,0.32)'
+            }}
+          >
+            {topChip}
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: py,
+          display: 'flex',
+          justifyContent: 'center',
+          zIndex: 15,
+          opacity: pop,
+          transform: `scale(${scale})`
+        }}
+      >
+        <div
+          style={{
+            width: pw,
+            padding: 12,
+            borderRadius: 46,
+            background: 'linear-gradient(155deg,#253B33,#111D18)',
+            boxShadow: '0 24px 52px rgba(0,0,0,0.42)'
+          }}
+        >
+          <div
+            style={{
+              borderRadius: 36,
+              overflow: 'hidden',
+              border: '1px solid rgba(255,255,255,0.2)',
+              backgroundColor: '#0B1320'
+            }}
+          >
+            <div
+              style={{
+                height: 30,
+                backgroundColor: '#FFFDF8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 18px'
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 700, color: inkColor }}>09.45</span>
+              <div style={{ width: 74, height: 16, borderRadius: 99, backgroundColor: '#111D18' }} />
+              <span style={{ fontSize: 11, fontWeight: 700, color: inkColor }}>5G</span>
+            </div>
+
+            <div style={{ width: '100%', height: vh, overflow: 'hidden', backgroundColor: '#000000' }}>
+              {!cleanUrl ? (
+                <BrandBackdrop theme={theme} />
+              ) : isClipImage ? (
+                <Img
+                  src={cleanUrl}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
+                />
+              ) : (
+                <OffthreadVideo
+                  src={cleanUrl}
+                  muted
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
+                />
+              )}
+            </div>
+
+            <div
+              style={{
+                height: 16,
+                backgroundColor: '#FFFDF8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <div style={{ width: 94, height: 4, borderRadius: 99, backgroundColor: inkColor, opacity: 0.35 }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const ClipMediaLayer = ({ scene = {}, clipUrl, theme, safeZone }) => {
+  const mediaMode = String(scene.media_mode || scene.mediaMode || 'fullscreen').trim().toLowerCase();
+  const backdropClipUrl = String(scene.backdrop_clip_url || scene.backdropClipUrl || '').trim();
+  const topChip = String(scene.top_chip || scene.topChip || '').trim();
+  const topChipTone = String(scene.top_chip_tone || scene.topChipTone || 'primary').trim().toLowerCase();
+
+  if (mediaMode === 'phone_frame') {
+    return (
+      <PhoneFrameMediaLayer
+        clipUrl={clipUrl}
+        backdropClipUrl={backdropClipUrl}
+        topChip={topChip}
+        topChipTone={topChipTone}
+        theme={theme}
+        safeZone={safeZone}
+      />
+    );
+  }
+
   const cleanUrl = String(clipUrl || '').trim();
   const isImage = /\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(cleanUrl) || cleanUrl.startsWith('data:image/');
   if (!cleanUrl) {
@@ -36,7 +221,13 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
   const { fps } = useVideoConfig();
   const { palette, brandName, logoUrl, defaultCtaTitle } = theme;
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
-  const overlayType = String(scene.overlay_type || scene.type || 'hook_card').trim();
+  const mediaMode = String(scene.media_mode || scene.mediaMode || 'fullscreen').trim().toLowerCase();
+  const explicitOverlay = scene.overlay_type !== undefined && scene.overlay_type !== null && String(scene.overlay_type).trim() !== ''
+    ? String(scene.overlay_type).trim()
+    : (scene.overlayType !== undefined && scene.overlayType !== null && String(scene.overlayType).trim() !== ''
+      ? String(scene.overlayType).trim()
+      : '');
+  const overlayType = explicitOverlay || (mediaMode === 'phone_frame' ? 'none' : (scene.type || 'hook_card'));
 
   if (overlayType === 'none') return null;
 
@@ -255,7 +446,7 @@ export const HybridClipOverlayV1 = ({
       {timeline.map((sc) => (
         <Sequence key={sc.id} from={sc.startFrame} durationInFrames={sc.durationFrames}>
           {sc.audioUrl ? <Audio src={sc.audioUrl} /> : null}
-          <ClipMediaLayer clipUrl={sc.clip_url || sc.clipUrl} theme={theme} />
+          <ClipMediaLayer scene={sc} clipUrl={sc.clip_url || sc.clipUrl} theme={theme} safeZone={safeZone} />
           <OverlayCard scene={sc} theme={theme} safeZone={safeZone} />
           {Array.isArray(sc.words) && sc.words.length > 0 ? (
             <AbsoluteFill style={{ zIndex: 40, pointerEvents: 'none' }}>
