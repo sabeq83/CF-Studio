@@ -26,6 +26,7 @@ export async function POST(request) {
         itemIds: body.item_ids || body.items || [],
         staticIds: body.static_ids || [],
         carouselIds: body.carousel_ids || [],
+        remotionIds: body.remotion_ids || [],
         createdBy: identity.actor || identity.name || 'operator'
       })
     );

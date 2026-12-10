@@ -60,6 +60,7 @@ export const POST = withTenantContext(async (request, _context, user) => {
       itemIds: body.item_ids || body.items || [],
       staticIds: body.static_ids || [],
       carouselIds: body.carousel_ids || [],
+      remotionIds: body.remotion_ids || [],
       createdBy: user?.username || user?.id || 'web_user'
     });
     return NextResponse.json({ success: true, ...result }, { status: 201 });

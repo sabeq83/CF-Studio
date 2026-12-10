@@ -443,6 +443,17 @@ async function dispatchPublishingWithLookup(request, args) {
     }
   }
 
+  if (contentId && !mediaUrl && (contentId.startsWith('rem_') || contentId.startsWith('cf_rem_'))) {
+    const remRes = await request(`/api/operator/v2/remotion/videos/${encodeURIComponent(contentId)}`);
+    const rem = remRes?.remotion_project || null;
+    if (rem) {
+      const urls = rem.output_urls_json && typeof rem.output_urls_json === 'object' ? rem.output_urls_json : {};
+      mediaUrl = (mediaType === 'video' && urls['4:5']) ? urls['4:5'] : (urls['9:16'] || urls['4:5'] || Object.values(urls)[0] || null);
+      fallbackTitle = fallbackTitle || rem.title;
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (rem.storyboard_json?.caption || '');
+    }
+  }
+
   let needsContentFlowLookup = Boolean(contentId && !mediaUrl && !mediaUrls);
 
   if (!contentId && args.campaign_id) {
@@ -3701,10 +3712,67 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       angle_tag: z.string().max(128).optional(),
       item_ids: z.array(z.union([z.string().trim().min(1), z.record(z.any())])).optional(),
       static_ids: z.array(z.string().trim().min(1)).optional(),
-      carousel_ids: z.array(z.string().trim().min(1)).optional()
+      carousel_ids: z.array(z.string().trim().min(1)).optional(),
+      remotion_ids: z.array(z.string().trim().min(1)).optional()
     },
     false,
     body => request('/api/operator/v2/ad-packs/export', { method: 'POST', timeoutMs: 180000, body })
+  );
+
+  // 11. Mesin Video Remotion Modular v2 (Gelombang 3)
+  register(
+    'cf_list_remotion_templates',
+    'List modular Remotion video compositions (ExplainerModularV1, HybridClipOverlayV1, ProductQuickSpecV1) and supported dual-ratio formats (9:16, 4:5). Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/remotion/templates')
+  );
+
+  register(
+    'cf_create_remotion_video',
+    'Validate storyboard (words/Claim Guard/no_price_in_ads/safe-zone) and queue a FIFO Remotion video render (concurrency: 1) for dual ratios (9:16 & 4:5) in draft (Rp0) or final (TTS Studio + ffprobe AV sync) mode. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      composition_key: z.enum(['ExplainerModularV1', 'HybridClipOverlayV1', 'ProductQuickSpecV1']).default('ExplainerModularV1'),
+      aspect_ratios: z.array(z.enum(['9:16', '4:5'])).min(1).max(2).default(['9:16', '4:5']),
+      angle_tag: z.string().max(128).optional(),
+      purpose: z.enum(['paid_ad', 'organic_post']).default('paid_ad'),
+      title: z.string().trim().min(1).max(300),
+      storyboard: z.record(z.any()),
+      vo_mode: z.enum(['draft', 'final']).default('draft'),
+      vo_config: z.record(z.any()).optional(),
+      no_price_in_ads: z.boolean().optional()
+    },
+    false,
+    body => request('/api/operator/v2/remotion/videos', { method: 'POST', body })
+  );
+
+  register(
+    'cf_get_remotion_job_status',
+    'Read Remotion render progress (queued/rendering/rendered/failed), percentage, output_urls (9:16 & 4:5), kontak-video.png contact_sheet_url, and approval_status. Requires scope: content:read.',
+    {
+      remotion_id: z.string().trim().min(1).max(128)
+    },
+    true,
+    ({ remotion_id }) => request(`/api/operator/v2/remotion/videos/${encodeURIComponent(remotion_id)}`)
+  );
+
+  register(
+    'cf_approve_remotion_video',
+    'Approve or reject a rendered Remotion modular video (required to unlock live publishing and cf_export_ad_pack). Requires scope: content:approve.',
+    {
+      remotion_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ remotion_id, action, reason }) =>
+      request(`/api/operator/v2/remotion/videos/${encodeURIComponent(remotion_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
   );
 
   return server;

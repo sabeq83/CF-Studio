@@ -132,7 +132,10 @@ export default function CarouselStudioPage() {
   const [projects, setProjects] = useState([]);
   const [staticProjects, setStaticProjects] = useState([]);
   const [selectedStaticId, setSelectedStaticId] = useState(null);
-  const [rejectTargetType, setRejectTargetType] = useState('carousel'); // 'carousel' | 'static'
+  const [remotionProjects, setRemotionProjects] = useState([]);
+  const [selectedRemotionId, setSelectedRemotionId] = useState(null);
+  const [remotionPreviewRatio, setRemotionPreviewRatio] = useState('9:16');
+  const [rejectTargetType, setRejectTargetType] = useState('carousel'); // 'carousel' | 'static' | 'remotion'
 
   // Approval tab states
   const [filterBrand, setFilterBrand] = useState('all');
@@ -171,12 +174,13 @@ export default function CarouselStudioPage() {
     setLoading(true);
     setError('');
     try {
-      const [brandsRes, tplRes, idRes, projRes, staticRes] = await Promise.all([
+      const [brandsRes, tplRes, idRes, projRes, staticRes, remotionRes] = await Promise.all([
         fetch('/api/v2/brand-profiles').then((r) => r.json()),
         fetch('/api/v2/carousels/templates').then((r) => r.json()),
         fetch('/api/v2/carousels/identities').then((r) => r.json()),
         fetch('/api/v2/carousels?limit=50').then((r) => r.json()),
-        fetch('/api/v2/static-images?limit=50').then((r) => r.json()).catch(() => ({ success: true, items: [] }))
+        fetch('/api/v2/static-images?limit=50').then((r) => r.json()).catch(() => ({ success: true, items: [] })),
+        fetch('/api/v2/remotion/videos?limit=50').then((r) => r.json()).catch(() => ({ success: true, items: [] }))
       ]);
 
       const loadedBrands = brandsRes?.brands || brandsRes?.data || [];
@@ -184,6 +188,7 @@ export default function CarouselStudioPage() {
       const loadedIdentities = idRes?.identities || [];
       const loadedProjects = projRes?.items || [];
       const loadedStatics = staticRes?.items || [];
+      const loadedRemotions = remotionRes?.items || [];
 
       if (idRes?.success === false) throw new Error(idRes.error || 'Gagal memuat Carousel Identities.');
       if (projRes?.success === false) throw new Error(projRes.error || 'Gagal memuat antrean carousel.');
@@ -193,12 +198,16 @@ export default function CarouselStudioPage() {
       setIdentities(loadedIdentities);
       setProjects(loadedProjects);
       setStaticProjects(loadedStatics);
+      setRemotionProjects(loadedRemotions);
 
       if (loadedProjects.length > 0 && !selectedProjectId) {
         setSelectedProjectId(loadedProjects[0].id);
       }
       if (loadedStatics.length > 0 && !selectedStaticId) {
         setSelectedStaticId(loadedStatics[0].id);
+      }
+      if (loadedRemotions.length > 0 && !selectedRemotionId) {
+        setSelectedRemotionId(loadedRemotions[0].id);
       }
       if (loadedIdentities.length > 0 && !selectedIdentityId) {
         setSelectedIdentityId(loadedIdentities[0].id);
@@ -211,7 +220,7 @@ export default function CarouselStudioPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedIdentityId, selectedProjectId, selectedStaticId]);
+  }, [selectedIdentityId, selectedProjectId, selectedStaticId, selectedRemotionId]);
 
   useEffect(() => {
     loadData();
@@ -256,6 +265,23 @@ export default function CarouselStudioPage() {
   const pendingStaticCount = useMemo(
     () => staticProjects.filter((p) => p.approval_status === 'pending_approval').length,
     [staticProjects]
+  );
+
+  const filteredRemotions = useMemo(() => {
+    return remotionProjects.filter((p) => {
+      if (filterBrand !== 'all' && p.brand_id !== filterBrand) return false;
+      if (filterStatus !== 'all' && p.approval_status !== filterStatus) return false;
+      return true;
+    });
+  }, [remotionProjects, filterBrand, filterStatus]);
+
+  const currentRemotion = useMemo(() => {
+    return filteredRemotions.find((p) => p.id === selectedRemotionId) || filteredRemotions[0] || null;
+  }, [filteredRemotions, selectedRemotionId]);
+
+  const pendingRemotionCount = useMemo(
+    () => remotionProjects.filter((p) => p.approval_status === 'pending_approval').length,
+    [remotionProjects]
   );
 
   const pendingCount = useMemo(
@@ -319,6 +345,36 @@ export default function CarouselStudioPage() {
       showToast(err.message);
     } finally {
       setCreatingCarousel(false);
+    }
+  };
+
+  const handleApproveOrRejectRemotion = async (action, reason = '') => {
+    if (!currentRemotion) return;
+    setApproving(true);
+    try {
+      const res = await fetch(`/api/v2/remotion/videos/${encodeURIComponent(currentRemotion.id)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...(reason ? { reason } : {}) })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui status approval video Remotion.');
+      }
+      setRemotionProjects((prev) =>
+        prev.map((item) => (item.id === currentRemotion.id ? { ...item, ...json.remotion_project } : item))
+      );
+      setRejectModalOpen(false);
+      setRejectReason('');
+      showToast(
+        action === 'approve'
+          ? 'Video Remotion disetujui. Siap untuk publikasi live atau ekspor Ad Creative Pack.'
+          : 'Draf video Remotion ditolak beserta catatan revisi.'
+      );
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -515,6 +571,16 @@ export default function CarouselStudioPage() {
             >
               <span>Gambar Statis &amp; Iklan</span>
               <span className={styles.tabCount}>{pendingStaticCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'remotion_approval'}
+              className={`${styles.tabBtn} ${activeTab === 'remotion_approval' ? styles.tabBtnActive : ''}`}
+              onClick={() => setActiveTab('remotion_approval')}
+            >
+              <span>Video Remotion</span>
+              <span className={styles.tabCount}>{pendingRemotionCount}</span>
             </button>
             <button
               type="button"
@@ -922,6 +988,223 @@ export default function CarouselStudioPage() {
                       </div>
                     </article>
                   )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {!loading && !error && activeTab === 'remotion_approval' && (
+            <section aria-label="Antrean Approval Video Remotion" className={styles.verticalStack}>
+              <div className={styles.filterBar}>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterRemotionBrand">Brand</label>
+                  <select
+                    id="filterRemotionBrand"
+                    className="form-select"
+                    value={filterBrand}
+                    onChange={(e) => setFilterBrand(e.target.value)}
+                  >
+                    <option value="all">Semua Brand</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.brand_name || b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterRemotionStatus">Status Approval</label>
+                  <select
+                    id="filterRemotionStatus"
+                    className="form-select"
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                  >
+                    <option value="all">Semua Status</option>
+                    <option value="pending_approval">Menunggu Approval</option>
+                    <option value="approved">Disetujui</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredRemotions.length === 0 ? (
+                <div className={styles.stateCard}>
+                  <h2>Belum ada proyek video Remotion untuk filter ini</h2>
+                  <p>
+                    Antrekan render video melalui MCP (<code>cf_create_remotion_video</code>) untuk melihat progres FIFO, contact sheet <code>kontak-video.png</code>, preview MP4 9:16 &amp; 4:5, dan approval di sini.
+                  </p>
+                </div>
+              ) : (
+                <div className={styles.verticalStack}>
+                  <section className={styles.panel} aria-label="Daftar antrean video Remotion">
+                    <div className={styles.panelHead}>
+                      <h2>1. Antrean Render &amp; Approval Remotion ({filteredRemotions.length})</h2>
+                    </div>
+                    <div className={styles.queueListVertical}>
+                      {filteredRemotions.map((item) => {
+                        const badge = getStatusBadge(item.approval_status);
+                        const selected = currentRemotion?.id === item.id;
+                        const ratios = Array.isArray(item.aspect_ratios_json) ? item.aspect_ratios_json.join(' + ') : '9:16';
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedRemotionId(item.id);
+                              const firstRatio = Array.isArray(item.aspect_ratios_json) && item.aspect_ratios_json[0]
+                                ? item.aspect_ratios_json[0]
+                                : '9:16';
+                              setRemotionPreviewRatio(firstRatio);
+                            }}
+                            className={`${styles.queueRowCard} ${selected ? styles.queueRowCardActive : ''}`}
+                          >
+                            <span className={styles.queueRowMain}>
+                              <span className={styles.queueRowTitle}>{item.title}</span>
+                              <span className={styles.queueRowBrand}>
+                                {item.brand_name || item.brand_id} · {item.composition_key} · {ratios} · vo:{item.vo_mode}
+                              </span>
+                            </span>
+                            <span className={styles.queueRowRight}>
+                              <span className={styles.badge}>
+                                {item.render_status === 'rendering'
+                                  ? `Rendering ${item.render_progress_pct || 0}%`
+                                  : item.render_status}
+                              </span>
+                              <span className={`${styles.badge} ${badge.cls}`}>{badge.label}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {currentRemotion && (() => {
+                    const outUrls = currentRemotion.output_urls_json && typeof currentRemotion.output_urls_json === 'object'
+                      ? currentRemotion.output_urls_json
+                      : {};
+                    const availableRatios = Object.keys(outUrls);
+                    const activeRatio = availableRatios.includes(remotionPreviewRatio)
+                      ? remotionPreviewRatio
+                      : (availableRatios[0] || '9:16');
+                    const activeVideoUrl = outUrls[activeRatio] || '';
+
+                    return (
+                      <article className={`${styles.panel} ${styles.panelElevated}`} aria-label="Detail preview dan approval video Remotion">
+                        <div className={styles.panelHead}>
+                          <div>
+                            <h2>2. {currentRemotion.title}</h2>
+                            <div className={styles.metaText}>
+                              {currentRemotion.id} · {currentRemotion.composition_key} · render: {currentRemotion.render_status} ({currentRemotion.render_progress_pct || 0}%)
+                              {currentRemotion.product_name ? ` · Produk: ${currentRemotion.product_name}` : ''}
+                            </div>
+                          </div>
+                          <span className={`${styles.badge} ${getStatusBadge(currentRemotion.approval_status).cls}`}>
+                            {getStatusBadge(currentRemotion.approval_status).label}
+                          </span>
+                        </div>
+
+                        <div className={styles.previewBody}>
+                          {currentRemotion.render_status === 'failed' && currentRemotion.render_error && (
+                            <div className={styles.stateCard} role="alert">
+                              <strong>Render Gagal:</strong> {currentRemotion.render_error}
+                            </div>
+                          )}
+
+                          {availableRatios.length > 0 ? (
+                            <>
+                              <div className={styles.tabBar} style={{ marginBottom: 14 }}>
+                                {availableRatios.map((rKey) => (
+                                  <button
+                                    key={rKey}
+                                    type="button"
+                                    className={`${styles.tabBtn} ${activeRatio === rKey ? styles.tabBtnActive : ''}`}
+                                    onClick={() => setRemotionPreviewRatio(rKey)}
+                                  >
+                                    Rasio {rKey}
+                                  </button>
+                                ))}
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                                <video
+                                  key={activeVideoUrl}
+                                  src={activeVideoUrl}
+                                  controls
+                                  playsInline
+                                  style={{
+                                    maxWidth: '100%',
+                                    maxHeight: '580px',
+                                    borderRadius: 'var(--radius-sm, 8px)',
+                                    border: '1px solid var(--border-subtle)',
+                                    background: 'var(--surface-raised)'
+                                  }}
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <div className={styles.stateCard}>
+                              <p>
+                                {currentRemotion.render_status === 'rendered'
+                                  ? 'File MP4 belum tersedia.'
+                                  : `Status antrean FIFO: ${currentRemotion.render_status} (${currentRemotion.render_progress_pct || 0}%). Klik Muat Ulang untuk memantau progres.`}
+                              </p>
+                            </div>
+                          )}
+
+                          {currentRemotion.contact_sheet_url && (
+                            <div style={{ marginTop: 18 }}>
+                              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                                Contact Sheet Adegan (kontak-video.png)
+                              </div>
+                              <img
+                                src={currentRemotion.contact_sheet_url}
+                                alt={`Contact sheet ${currentRemotion.title}`}
+                                style={{
+                                  maxWidth: '100%',
+                                  height: 'auto',
+                                  borderRadius: 'var(--radius-sm, 8px)',
+                                  border: '1px solid var(--border-subtle)'
+                                }}
+                              />
+                            </div>
+                          )}
+
+                          {currentRemotion.rejection_reason && currentRemotion.approval_status === 'rejected' && (
+                            <div className={styles.stateCard} role="alert" style={{ marginTop: 14 }}>
+                              <strong>Alasan Penolakan:</strong> {currentRemotion.rejection_reason}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className={styles.actionBar}>
+                          <span className={styles.gateNote}>
+                            Wajib berstatus Disetujui sebelum publikasi live atau ekspor Ad Creative Pack (`cf_export_ad_pack`).
+                          </span>
+                          <div className={styles.actionButtons}>
+                            <button
+                              type="button"
+                              className={`btn ${styles.btnReject}`}
+                              disabled={approving}
+                              onClick={() => {
+                                setRejectTargetType('remotion');
+                                setRejectModalOpen(true);
+                              }}
+                            >
+                              Tolak
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn ${styles.btnApprove}`}
+                              disabled={approving || currentRemotion.render_status !== 'rendered' || currentRemotion.approval_status === 'approved'}
+                              onClick={() => handleApproveOrRejectRemotion('approve')}
+                            >
+                              {currentRemotion.approval_status === 'approved' ? 'Sudah Disetujui' : 'Setujui'}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })()}
                 </div>
               )}
             </section>
@@ -1473,7 +1756,9 @@ export default function CarouselStudioPage() {
           <div className={styles.modalDialog}>
             <div className={styles.modalHead}>
               <h2 id="rejectDialogTitle">
-                {rejectTargetType === 'static' ? 'Tolak Draf Gambar Statis' : 'Tolak Draf Carousel'}
+                {rejectTargetType === 'static'
+                  ? 'Tolak Draf Gambar Statis'
+                  : (rejectTargetType === 'remotion' ? 'Tolak Video Remotion' : 'Tolak Draf Carousel')}
               </h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRejectModalOpen(false)}>
                 Tutup
@@ -1485,6 +1770,8 @@ export default function CarouselStudioPage() {
                 if (rejectReason.trim()) {
                   if (rejectTargetType === 'static') {
                     handleApproveOrRejectStatic('reject', rejectReason.trim());
+                  } else if (rejectTargetType === 'remotion') {
+                    handleApproveOrRejectRemotion('reject', rejectReason.trim());
                   } else {
                     handleApproveOrReject('reject', rejectReason.trim());
                   }

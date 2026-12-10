@@ -141,5 +141,14 @@ export async function register() {
     } else {
       console.log('ℹ️  MAKNA Meta Publishing Worker disabled by environment.');
     }
+
+    if (backgroundServicesEnabled && process.env.ENABLE_REMOTION_WORKER !== 'false') {
+      try {
+        const { startRemotionWorker } = await import('./lib/remotion-worker.js');
+        startRemotionWorker();
+      } catch (err) {
+        console.error('❌ Failed to start Remotion Modular Worker:', err.message);
+      }
+    }
   }
 }
