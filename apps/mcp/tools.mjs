@@ -408,11 +408,32 @@ async function fetchPillarStoryboardSummary(request, campaignId, { includeItems 
 async function dispatchPublishingWithLookup(request, args) {
   let contentId = args.content_id || null;
   let mediaUrl = args.media_url || null;
+  let mediaUrls = Array.isArray(args.media_urls) && args.media_urls.length > 0 ? args.media_urls : null;
+  const mediaAlts = Array.isArray(args.media_alts) ? args.media_alts : undefined;
   let itemId = args.item_id || null;
   let fallbackTitle = args.title;
   let fallbackCaption = args.caption;
+  let fallbackPlatformCaptions = args.platform_captions;
+  const mediaType = args.media_type || 'reels';
 
-  let needsContentFlowLookup = Boolean(contentId && !mediaUrl);
+  if (mediaType === 'carousel' && contentId && !mediaUrls) {
+    const carRes = await request(`/api/operator/v2/carousels/${encodeURIComponent(contentId)}`);
+    const car = carRes?.carousel || null;
+    if (car) {
+      if (Array.isArray(car.media_urls_json) && car.media_urls_json.length > 0) {
+        mediaUrls = car.media_urls_json;
+        mediaUrl = mediaUrl || mediaUrls[0];
+      }
+      fallbackTitle = fallbackTitle || car.title;
+      const caps = car.captions_json && typeof car.captions_json === 'object' ? car.captions_json : {};
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (caps.default || caps.instagram || '');
+      if (!fallbackPlatformCaptions && Object.keys(caps).length > 0) {
+        fallbackPlatformCaptions = caps;
+      }
+    }
+  }
+
+  let needsContentFlowLookup = Boolean(contentId && !mediaUrl && !mediaUrls);
 
   if (!contentId && args.campaign_id) {
     const statusRes = await fetchPillarStoryboardSummary(request, args.campaign_id);
@@ -438,6 +459,17 @@ async function dispatchPublishingWithLookup(request, args) {
       mediaUrl = mediaUrl || cfItem.url_asset || cfItem.nextcloud_url || cfItem.drive_link || null;
       fallbackTitle = fallbackTitle || cfItem.hook || cfItem.campaign_title;
       fallbackCaption = fallbackCaption || cfItem.caption;
+      if (mediaType === 'carousel' && !mediaUrls && cfItem.social_media_package_json) {
+        try {
+          const pkg = typeof cfItem.social_media_package_json === 'string'
+            ? JSON.parse(cfItem.social_media_package_json)
+            : cfItem.social_media_package_json;
+          if (Array.isArray(pkg?.media_urls) && pkg.media_urls.length > 0) {
+            mediaUrls = pkg.media_urls;
+            mediaUrl = mediaUrl || mediaUrls[0];
+          }
+        } catch {}
+      }
     }
   }
 
@@ -452,7 +484,6 @@ async function dispatchPublishingWithLookup(request, args) {
     return { success: false, error: 'account_ids (atau account_id) wajib diisi minimal 1 akun Repliz/Meta.' };
   }
 
-  const mediaType = args.media_type || 'reels';
   if (['image', 'video', 'reels'].includes(mediaType) && !mediaUrl) {
     return {
       success: false,
@@ -460,13 +491,19 @@ async function dispatchPublishingWithLookup(request, args) {
     };
   }
 
+  const resolvedIsAiGenerated = args.is_ai_generated !== undefined
+    ? Boolean(args.is_ai_generated)
+    : (mediaType === 'carousel' ? false : true);
+
   return request('/api/v2/publishing/jobs', {
     body: {
       content_id: contentId,
       account_ids: accountIds,
       media_type: mediaType,
-      is_ai_generated: args.is_ai_generated !== false,
+      is_ai_generated: resolvedIsAiGenerated,
       ...(mediaUrl ? { media_url: mediaUrl } : {}),
+      ...(mediaUrls ? { media_urls: mediaUrls } : {}),
+      ...(mediaAlts ? { media_alts: mediaAlts } : {}),
       publish_mode: args.publish_mode || 'live',
       scheduled_at: args.scheduled_at || args.scheduled_time || new Date(Date.now() + 5 * 60 * 1000).toISOString(),
       timezone: args.timezone || 'Asia/Jakarta',
@@ -476,7 +513,7 @@ async function dispatchPublishingWithLookup(request, args) {
       ...(args.caption_bio !== undefined ? { caption_bio: args.caption_bio } : {}),
       ...(args.caption_tiktok !== undefined ? { caption_tiktok: args.caption_tiktok } : {}),
       ...(args.tiktok_cta_mode !== undefined ? { tiktok_cta_mode: args.tiktok_cta_mode } : {}),
-      ...(args.platform_captions ? { platform_captions: args.platform_captions } : {}),
+      ...(fallbackPlatformCaptions ? { platform_captions: fallbackPlatformCaptions } : {}),
       ...(args.platform_titles ? { platform_titles: args.platform_titles } : {})
     }
   });
@@ -2339,16 +2376,18 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_create_publishing_job',
-    'Schedule or publish completed content to Repliz/Meta accounts. Accepts content_id (or campaign_id for storyboard auto-lookup), account_ids array, media_type, optional media_url (auto-resolved from ContentFlow if omitted), and scheduled_at ISO.',
+    'Schedule or publish completed content to Repliz/Meta accounts. Accepts content_id (or campaign_id for storyboard auto-lookup), account_ids array, media_type (video, reels, image, text_only, carousel), optional media_url / media_urls (auto-resolved from Carousel Project or ContentFlow if omitted), and scheduled_at ISO. Requires approved status for live carousel publishing.',
     {
       content_id: z.string().trim().min(1).max(128).optional(),
       campaign_id: z.string().trim().min(1).max(128).optional(),
       item_id: z.union([z.number().int(), z.string()]).optional(),
       account_ids: z.array(z.string().trim().min(1)).optional(),
       account_id: z.string().trim().min(1).max(128).optional(),
-      media_type: z.enum(['video', 'reels', 'image', 'text_only']).default('reels'),
-      is_ai_generated: z.boolean().default(true),
+      media_type: z.enum(['video', 'reels', 'image', 'text_only', 'carousel']).default('reels'),
+      is_ai_generated: z.boolean().optional(),
       media_url: z.string().max(2000).optional(),
+      media_urls: z.array(z.string().trim().min(1).max(2000)).min(2).max(5).optional(),
+      media_alts: z.array(z.string().max(500)).max(5).optional(),
       scheduled_at: z.string().optional(),
       scheduled_time: z.string().optional(),
       timezone: z.string().default('Asia/Jakarta'),
@@ -3479,6 +3518,94 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
         clip: decorateTtsClip(res.clip, batch_id)
       };
     }
+  );
+
+  // =========================================================================
+  // Native Carousel Engine (Layer 1 Layout Template x Layer 2 Brand Identity)
+  // =========================================================================
+
+  register(
+    'cf_list_carousel_templates',
+    'List global Carousel Layout Templates (Layer 1) with slide type schemas, aspect ratio, and text length limits. Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/carousels/templates')
+  );
+
+  register(
+    'cf_list_carousel_identities',
+    'List active Carousel Identities (Layer 2) for the active tenant, optionally filtered by brand_id. Requires scope: content:read.',
+    {
+      brand_id: z.string().trim().min(1).max(128).optional(),
+      include_archived: z.boolean().default(false)
+    },
+    true,
+    ({ brand_id, include_archived }) => {
+      const qs = new URLSearchParams();
+      if (brand_id) qs.set('brand_id', brand_id);
+      if (include_archived) qs.set('include_archived', 'true');
+      const qStr = qs.toString();
+      return request(`/api/operator/v2/carousels/identities${qStr ? `?${qStr}` : ''}`);
+    }
+  );
+
+  register(
+    'cf_upsert_carousel_identity',
+    'Create or update a brand Carousel Identity (logo_url, WCAG AA validated palette, tagline, entity/location footer, default CTA, and forbidden_phrases). Requires scope: automation:write.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      identity_key: z.string().trim().min(1).max(128),
+      label: z.string().trim().min(1).max(200),
+      logo_url: z.string().max(2000).optional(),
+      default_layout_key: z.string().trim().min(1).max(128).default('architectural_editorial_v1'),
+      tagline: z.string().max(300).optional(),
+      entity: z.string().max(300).optional(),
+      location: z.string().max(300).optional(),
+      default_cta_title: z.string().max(300).optional(),
+      default_cta_sub: z.string().max(500).optional(),
+      palette: z.record(z.string()).optional(),
+      forbidden_phrases: z.array(z.string().trim().min(1)).optional(),
+      config_json: z.record(z.any()).optional(),
+      status: z.enum(['active', 'archived']).default('active')
+    },
+    false,
+    body => request('/api/operator/v2/carousels/identities', { method: 'POST', body })
+  );
+
+  register(
+    'cf_create_carousel',
+    'Render a 2-5 slide carousel PNG set + kontak.png contact sheet using a global Layout Template and brand Carousel Identity, enforce Claim Guard & Overflow Guard, sync to ContentFlow Hub, and save as pending_approval. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      layout_template_key: z.string().trim().min(1).max(128).default('architectural_editorial_v1'),
+      title: z.string().trim().min(1).max(300),
+      slides: z.array(z.record(z.any())).min(2).max(5),
+      captions: z.object({
+        default: z.string().max(5000).optional(),
+        instagram: z.string().max(5000).optional(),
+        facebook: z.string().max(5000).optional(),
+        tiktok: z.string().max(5000).optional()
+      }).optional()
+    },
+    false,
+    body => request('/api/operator/v2/carousels', { method: 'POST', timeoutMs: 120000, body })
+  );
+
+  register(
+    'cf_approve_carousel',
+    'Approve or reject a rendered carousel draft (required to unlock live Repliz album publishing). Requires scope: content:approve.',
+    {
+      carousel_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ carousel_id, action, reason }) =>
+      request(`/api/operator/v2/carousels/${encodeURIComponent(carousel_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
   );
 
   return server;
