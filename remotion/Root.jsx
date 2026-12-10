@@ -70,7 +70,8 @@ export const RemotionRoot = () => {
           scenes: [],
           audioUrl: null,
           defaultMockupUrl: null,
-          totalFrames: 450
+          totalFrames: 450,
+          sfxEnabled: true
         }}
       />
 
@@ -89,7 +90,8 @@ export const RemotionRoot = () => {
           scenes: [],
           clips: [],
           audioUrl: null,
-          totalFrames: 450
+          totalFrames: 450,
+          sfxEnabled: true
         }}
       />
 
@@ -108,7 +110,8 @@ export const RemotionRoot = () => {
           scenes: [],
           audioUrl: null,
           defaultMockupUrl: null,
-          totalFrames: 450
+          totalFrames: 450,
+          sfxEnabled: true
         }}
       />
     </>

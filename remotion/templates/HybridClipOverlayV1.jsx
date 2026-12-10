@@ -1,11 +1,21 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { BrandBackdrop, BrandHeaderBar, extractBrandTheme, resolveSafeZone } from '../components/BrandChrome';
+import {
+  BODY_FONT_FAMILY,
+  BrandBackdrop,
+  BrandHeaderBar,
+  HEADING_FONT_FAMILY,
+  extractBrandTheme,
+  resolveSafeZone
+} from '../components/BrandChrome';
+import { CameraRig } from '../components/CameraRig';
+import { KineticText } from '../components/KineticText';
 import { SubtitlePill } from '../components/SubtitlePill';
+import { AudioReactiveBars, SceneSfx } from '../components/SceneSfx';
+import { GlassCard, MetricCounterCard } from '../components/UiMicroComponents';
+import { VectorIcon } from '../components/VectorIcon';
 
-const FONT_STACK = '"Plus Jakarta Sans", "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-
-const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, theme, safeZone }) => {
+const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, backdropVariant, topChip, topChipTone, theme, safeZone }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const { palette } = theme;
@@ -17,7 +27,10 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
   const isBackdropImage = /\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(cleanBackdrop) || cleanBackdrop.startsWith('data:image/');
 
   const pop = spring({ frame, fps, config: { damping: 14, stiffness: 150 } });
-  const scale = interpolate(pop, [0, 1], [0.94, 1]);
+  const scale = interpolate(pop, [0, 1], [0.94, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp'
+  });
 
   const isShort = Boolean(safeZone?.isShort);
   const pw = isShort ? 492 : 420;
@@ -60,7 +73,7 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
           )}
         </AbsoluteFill>
       ) : (
-        <BrandBackdrop theme={theme} />
+        <BrandBackdrop theme={theme} variant={backdropVariant || 'minimal'} />
       )}
 
       {topChip ? (
@@ -84,6 +97,7 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
               borderRadius: 999,
               fontSize: isShort ? 24 : 21,
               fontWeight: 800,
+              fontFamily: HEADING_FONT_FAMILY,
               boxShadow: '0 10px 24px rgba(0,0,0,0.32)'
             }}
           >
@@ -129,7 +143,8 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0 18px'
+                padding: '0 18px',
+                fontFamily: BODY_FONT_FAMILY
               }}
             >
               <span style={{ fontSize: 12, fontWeight: 700, color: inkColor }}>09.45</span>
@@ -139,7 +154,7 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
 
             <div style={{ width: '100%', height: vh, overflow: 'hidden', backgroundColor: '#000000' }}>
               {!cleanUrl ? (
-                <BrandBackdrop theme={theme} />
+                <BrandBackdrop theme={theme} variant={backdropVariant || 'minimal'} />
               ) : isClipImage ? (
                 <Img
                   src={cleanUrl}
@@ -172,9 +187,10 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, topChip, topChipTone, 
   );
 };
 
-const ClipMediaLayer = ({ scene = {}, clipUrl, theme, safeZone }) => {
+const ClipMediaLayer = ({ scene = {}, clipUrl, theme, safeZone, fallbackBackdropVariant }) => {
   const mediaMode = String(scene.media_mode || scene.mediaMode || 'fullscreen').trim().toLowerCase();
   const backdropClipUrl = String(scene.backdrop_clip_url || scene.backdropClipUrl || '').trim();
+  const backdropVariant = scene.backdrop_variant || scene.backdropVariant || fallbackBackdropVariant;
   const topChip = String(scene.top_chip || scene.topChip || '').trim();
   const topChipTone = String(scene.top_chip_tone || scene.topChipTone || 'primary').trim().toLowerCase();
 
@@ -183,6 +199,7 @@ const ClipMediaLayer = ({ scene = {}, clipUrl, theme, safeZone }) => {
       <PhoneFrameMediaLayer
         clipUrl={clipUrl}
         backdropClipUrl={backdropClipUrl}
+        backdropVariant={backdropVariant}
         topChip={topChip}
         topChipTone={topChipTone}
         theme={theme}
@@ -194,7 +211,7 @@ const ClipMediaLayer = ({ scene = {}, clipUrl, theme, safeZone }) => {
   const cleanUrl = String(clipUrl || '').trim();
   const isImage = /\.(png|jpg|jpeg|webp|svg)(\?|$)/i.test(cleanUrl) || cleanUrl.startsWith('data:image/');
   if (!cleanUrl) {
-    return <BrandBackdrop theme={theme} />;
+    return <BrandBackdrop theme={theme} variant={backdropVariant || 'grid_glow'} />;
   }
   if (isImage) {
     return (
@@ -227,9 +244,31 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
     : (scene.overlayType !== undefined && scene.overlayType !== null && String(scene.overlayType).trim() !== ''
       ? String(scene.overlayType).trim()
       : '');
-  const overlayType = explicitOverlay || (mediaMode === 'phone_frame' ? 'none' : (scene.type || 'hook_card'));
+  const overlayType = explicitOverlay || (mediaMode === 'phone_frame' ? 'none' : (scene.counter ? 'counter_card' : (scene.type || 'hook_card')));
 
   if (overlayType === 'none') return null;
+
+  if (overlayType === 'counter_card') {
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          top: safeZone.top + 104,
+          left: safeZone.side,
+          right: safeZone.side
+        }}
+      >
+        <MetricCounterCard
+          counter={scene.counter || { label: scene.title || 'METRIK', from: scene.from ?? 0, to: scene.to ?? 100, format: scene.format || 'number' }}
+          icon={scene.icon || scene.counter?.icon || 'trending-up'}
+          progressPct={scene.progress_pct ?? scene.counter?.progress_pct}
+          bars={scene.bars || scene.counter?.bars}
+          theme={theme}
+          isShort={safeZone.isShort}
+        />
+      </div>
+    );
+  }
 
   if (overlayType === 'brand_cta' || overlayType === 'outro_cta') {
     return (
@@ -261,7 +300,7 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
               <Img src={logoUrl} style={{ height: 84, width: 'auto', objectFit: 'contain' }} />
             </div>
           ) : null}
-          <div style={{ fontSize: 44, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.15 }}>
+          <div style={{ fontSize: 44, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, color: '#FFFFFF', lineHeight: 1.15 }}>
             {scene.title || scene.headline || brandName}
           </div>
           <div
@@ -271,10 +310,15 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
               padding: '18px 34px',
               borderRadius: 16,
               fontSize: 30,
-              fontWeight: 800
+              fontWeight: 800,
+              fontFamily: HEADING_FONT_FAMILY,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12
             }}
           >
-            {scene.ctaText || scene.cta_text || defaultCtaTitle} -&gt;
+            <span>{scene.ctaText || scene.cta_text || defaultCtaTitle}</span>
+            <VectorIcon name="arrow-right" size={26} color={palette.dark_accent_ink} strokeWidth={2.8} />
           </div>
         </div>
       </AbsoluteFill>
@@ -293,7 +337,7 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
           display: 'flex',
           flexWrap: 'wrap',
           gap: 12,
-          transform: `translateY(${interpolate(pop, [0, 1], [18, 0])}px)`,
+          transform: `translateY(${interpolate(pop, [0, 1], [18, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}px)`,
           opacity: pop
         }}
       >
@@ -308,10 +352,15 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
               borderRadius: 999,
               fontSize: 24,
               fontWeight: 800,
+              fontFamily: HEADING_FONT_FAMILY,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
               boxShadow: '0 10px 24px rgba(0,0,0,0.3)'
             }}
           >
-            {String(c)}
+            {scene.icon ? <VectorIcon name={scene.icon} size={20} color={palette.dark_accent} /> : null}
+            <span>{String(c)}</span>
           </div>
         ))}
       </div>
@@ -340,13 +389,14 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
             padding: '22px 28px',
             maxWidth: 820,
             boxShadow: '0 20px 44px rgba(0,0,0,0.35)',
-            borderLeft: `8px solid ${palette.dark_accent}`
+            borderLeft: `8px solid ${palette.dark_accent}`,
+            fontFamily: BODY_FONT_FAMILY
           }}
         >
-          <div style={{ fontSize: 18, fontWeight: 800, color: palette.light_accent, marginBottom: 6 }}>
+          <div style={{ fontSize: 18, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, color: palette.light_accent, marginBottom: 6 }}>
             {scene.eyebrow || scene.sender || 'Pesan Penting'}
           </div>
-          <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.25 }}>
+          <div style={{ fontSize: 32, fontWeight: 800, fontFamily: HEADING_FONT_FAMILY, lineHeight: 1.25 }}>
             {scene.title || scene.headline || scene.overlay_text || ''}
           </div>
         </div>
@@ -371,17 +421,29 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
             padding: '14px 26px',
             borderRadius: 16,
             fontSize: 28,
-            fontWeight: 900,
+            fontWeight: 800,
+            fontFamily: HEADING_FONT_FAMILY,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 10,
             boxShadow: '0 14px 32px rgba(0,0,0,0.35)'
           }}
         >
-          {scene.title || scene.badge_text || scene.headline || 'Highlight'}
+          {scene.icon ? <VectorIcon name={scene.icon} size={24} color={palette.dark_accent_ink} /> : null}
+          <span>{scene.title || scene.badge_text || scene.headline || 'Highlight'}</span>
         </div>
       </div>
     );
   }
 
   // Default: hook_card
+  const highlightWords = [
+    ...(Array.isArray(scene.highlight_words) ? scene.highlight_words : []),
+    ...(Array.isArray(scene.highlightWords) ? scene.highlightWords : []),
+    scene.highlightWord,
+    scene.highlight_word
+  ].filter(Boolean);
+
   return (
     <div
       style={{
@@ -390,27 +452,44 @@ const OverlayCard = ({ scene, theme, safeZone }) => {
         left: safeZone.side,
         right: safeZone.side,
         opacity: pop,
-        transform: `translateY(${interpolate(pop, [0, 1], [24, 0])}px)`
+        transform: `translateY(${interpolate(pop, [0, 1], [24, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}px)`
       }}
     >
-      <div
-        style={{
-          backgroundColor: `${palette.dark_bg}DC`,
-          border: `2px solid ${palette.dark_accent}`,
-          borderRadius: 22,
-          padding: '24px 28px',
-          boxShadow: '0 18px 40px rgba(0,0,0,0.4)'
-        }}
+      <GlassCard
+        theme={theme}
+        borderColor={palette.dark_accent}
+        padding="24px 28px"
+        style={{ backgroundColor: `${palette.dark_bg}DC` }}
       >
         {scene.eyebrow ? (
-          <div style={{ fontSize: 18, fontWeight: 800, color: palette.dark_accent, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-            {scene.eyebrow}
+          <div
+            style={{
+              fontSize: 18,
+              fontWeight: 800,
+              fontFamily: HEADING_FONT_FAMILY,
+              color: palette.dark_accent,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              marginBottom: 8,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            {scene.icon ? <VectorIcon name={scene.icon} size={18} color={palette.dark_accent} /> : null}
+            <span>{scene.eyebrow}</span>
           </div>
         ) : null}
-        <div style={{ fontSize: safeZone.isShort ? 44 : 38, fontWeight: 900, color: '#FFFFFF', lineHeight: 1.18 }}>
-          {scene.title || scene.headline || ''}
-        </div>
-      </div>
+        <KineticText
+          text={scene.title || scene.headline || ''}
+          highlightWords={highlightWords}
+          fontSize={safeZone.isShort ? 44 : 38}
+          lineHeight={1.18}
+          color="#FFFFFF"
+          accentBg={palette.dark_accent}
+          accentInk={palette.dark_accent_ink}
+        />
+      </GlassCard>
     </div>
   );
 };
@@ -421,7 +500,11 @@ export const HybridClipOverlayV1 = ({
   captionMode = 'keyword_only',
   scenes = [],
   clips = [],
-  audioUrl = null
+  audioUrl = null,
+  sfxEnabled = true,
+  sfxAssets = undefined,
+  backdropVariant = 'grid_glow',
+  showAudioWave = false
 }) => {
   const { fps } = useVideoConfig();
   const theme = extractBrandTheme(brandIdentity);
@@ -439,29 +522,61 @@ export const HybridClipOverlayV1 = ({
   const hasPerSceneAudio = timeline.some(sc => Boolean(sc.audioUrl));
 
   return (
-    <AbsoluteFill style={{ fontFamily: FONT_STACK }}>
-      <BrandBackdrop theme={theme} />
+    <AbsoluteFill style={{ fontFamily: BODY_FONT_FAMILY }}>
+      <BrandBackdrop theme={theme} variant={backdropVariant} />
       {!hasPerSceneAudio && audioUrl ? <Audio src={audioUrl} /> : null}
 
-      {timeline.map((sc) => (
-        <Sequence key={sc.id} from={sc.startFrame} durationInFrames={sc.durationFrames}>
-          {sc.audioUrl ? <Audio src={sc.audioUrl} /> : null}
-          <ClipMediaLayer scene={sc} clipUrl={sc.clip_url || sc.clipUrl} theme={theme} safeZone={safeZone} />
-          <OverlayCard scene={sc} theme={theme} safeZone={safeZone} />
-          {Array.isArray(sc.words) && sc.words.length > 0 ? (
-            <AbsoluteFill style={{ zIndex: 40, pointerEvents: 'none' }}>
-              <SubtitlePill
-                words={sc.words}
-                sceneStartSec={sc.startFrame / fps}
-                safeZone={safeZone}
+      {timeline.map((sc, idx) => {
+        const mediaMode = String(sc.media_mode || sc.mediaMode || 'fullscreen').trim().toLowerCase();
+        return (
+          <Sequence key={sc.id} from={sc.startFrame} durationInFrames={sc.durationFrames}>
+            {sc.audioUrl ? <Audio src={sc.audioUrl} /> : null}
+            <SceneSfx
+              scene={sc}
+              sceneIndex={idx}
+              durationFrames={sc.durationFrames}
+              sfxEnabled={sfxEnabled}
+              sfxAssets={sfxAssets}
+            />
+            <CameraRig
+              motion={sc.camera_motion || sc.cameraMotion}
+              mediaMode={mediaMode}
+              durationFrames={sc.durationFrames}
+            >
+              <ClipMediaLayer
+                scene={sc}
+                clipUrl={sc.clip_url || sc.clipUrl}
                 theme={theme}
-                captionMode={sc.captionMode || captionMode}
-                displayKeywords={sc.displayKeywords}
+                safeZone={safeZone}
+                fallbackBackdropVariant={backdropVariant}
               />
-            </AbsoluteFill>
-          ) : null}
-        </Sequence>
-      ))}
+            </CameraRig>
+            <OverlayCard scene={sc} theme={theme} safeZone={safeZone} />
+            {(sc.showAudioWave ?? showAudioWave) && (sc.audioUrl || audioUrl) ? (
+              <div style={{ position: 'absolute', left: safeZone.side, right: safeZone.side, bottom: (safeZone.bottom || 120) + 96, zIndex: 35, pointerEvents: 'none' }}>
+                <AudioReactiveBars
+                  audioUrl={sc.audioUrl || audioUrl}
+                  showAudioWave
+                  barColor={theme.palette.dark_accent}
+                />
+              </div>
+            ) : null}
+            {(Array.isArray(sc.captions) && sc.captions.length > 0) || (Array.isArray(sc.words) && sc.words.length > 0) ? (
+              <AbsoluteFill style={{ zIndex: 40, pointerEvents: 'none' }}>
+                <SubtitlePill
+                  words={sc.words}
+                  captions={sc.captions}
+                  sceneStartSec={sc.startFrame / fps}
+                  safeZone={safeZone}
+                  theme={theme}
+                  captionMode={sc.captionMode || captionMode}
+                  displayKeywords={sc.displayKeywords}
+                />
+              </AbsoluteFill>
+            ) : null}
+          </Sequence>
+        );
+      })}
 
       <BrandHeaderBar theme={theme} safeZone={safeZone} />
     </AbsoluteFill>
