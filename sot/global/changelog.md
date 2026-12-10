@@ -1,5 +1,11 @@
 # Changelog
 
+## V2.82.0 — Mesin Carousel, Multi-Type Catalog, Static Ads & Remotion Modular v2 (10/12/2026)
+- Tambah Mesin Carousel 2 Lapis (architectural_editorial_v1 x carousel_identities), dukungan Repliz album, Claim Guard, WCAG AA, dan Hard Approval Gate
+- Tambah Multi-Type Product Catalog (physical_affiliate, digital_product, b2b_catalog) dengan guard lintas divisi serta Mesin Gambar Statis 4:5/1:1/9:16 dan ekspor Ad Creative Pack Drive
+- Tambah Mesin Video Remotion Modular v2 (ExplainerModularV1, HybridClipOverlayV1, ProductQuickSpecV1) dual-ratio 9:16 & 4:5, integrasi TTS Studio, kontak-video.png, dan worker FIFO concurrency 1
+- Tambah endpoint Operator/Web v2, UI Carousel & Studio di /carousel-studio, filter tipe produk di /products, kartu menu SOT, serta 13 MCP tools baru
+
 ## V2.81.4 — Hardening Operator Presets & MCP Model Normalization (10/12/2026)
 - Normalisasi otomatis model video G-Labs pensiun pada API POST/PUT /api/v2/operator-presets, loader operator-presets, dan kontrak OPC termasuk veo_31_fast_relaxed
 - Perbarui skema MCP cf_submit_custom_storyboard menjadi veo_31_lite, veo_31_lite_relaxed, dan omni_flash_12
