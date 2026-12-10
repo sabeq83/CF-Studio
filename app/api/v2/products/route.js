@@ -13,6 +13,11 @@ import { pgQuery } from '@/lib/db-pg';
 import { listProductCatalog } from '@/lib/product-catalog-service';
 import { isRetryableGeminiError } from '@/lib/gemini';
 import { classifyProductPromoRole } from '@/lib/blueprint-product-matcher-shared';
+import {
+  normalizeProductJsonObject,
+  normalizeProductType,
+  resolveProductPipelineFlags
+} from '@/lib/product-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +29,7 @@ export const GET = withTenantContext(async (request) => {
     const affiliateStatus = searchParams.get('affiliate_status') || 'all';
     const photoStatus = searchParams.get('photo_status') || 'all';
     const promoRole = searchParams.get('promo_role') || 'all';
+    const productType = searchParams.get('product_type') || 'all';
     const brandId = searchParams.get('brand_id') || 'all';
     const sort = searchParams.get('sort') || 'newest';
 
@@ -33,6 +39,7 @@ export const GET = withTenantContext(async (request) => {
       affiliateStatus,
       photoStatus,
       promoRole,
+      productType,
       brandId,
       cursor: searchParams.get('cursor'),
       limit: searchParams.get('limit') || 100,
@@ -177,10 +184,21 @@ export const POST = withTenantContext(async (req) => {
       rawPhotoSha256 = saved.sha256;
     }
 
-    const shouldAutoClean = Boolean(rawPhotoRelPath && body.auto_enrich_clean_photo === true);
+    const normalizedType = normalizeProductType(body.product_type);
+    const productMetaJson = normalizeProductJsonObject(body.product_meta_json, 'product_meta_json') || {};
+    const assetKitJson = normalizeProductJsonObject(body.asset_kit_json, 'asset_kit_json') || {};
+    const pipelineFlags = resolveProductPipelineFlags({
+      productType: normalizedType,
+      rawPhotoRelPath,
+      requestedAutoEnrichCleanPhoto: body.auto_enrich_clean_photo === true
+    });
+    const shouldAutoClean = pipelineFlags.autoEnrichCleanPhoto;
 
     const data = {
       id: productId,
+      product_type: normalizedType,
+      product_meta_json: productMetaJson,
+      asset_kit_json: assetKitJson,
       input_source: body.source_url || 'Manual',
       is_url: body.source_url ? 1 : 0,
       product_name: body.product_name,
@@ -212,10 +230,10 @@ export const POST = withTenantContext(async (req) => {
       clean_photo_t2i_prompt: body.clean_photo_t2i_prompt || null,
       product_truth: body.product_truth || null,
       geometric_truth: body.geometric_truth || null,
-      enrichment_status: 'pending',
-      photo_status: shouldAutoClean ? 'pending' : 'approved',
+      enrichment_status: pipelineFlags.isAffiliate ? 'pending' : 'completed',
+      photo_status: pipelineFlags.photoStatus,
       import_status: 'completed',
-      extraction_status: 'pending',
+      extraction_status: pipelineFlags.isAffiliate ? 'pending' : 'completed',
       promo_role: classifyProductPromoRole({
         promo_role: body.promo_role,
         product_name: body.product_name,
@@ -231,7 +249,8 @@ export const POST = withTenantContext(async (req) => {
       id: product.id,
       data: product,
       photo_uploaded: Boolean(rawPhotoRelPath),
-      clean_photo_queued: shouldAutoClean
+      clean_photo_queued: shouldAutoClean,
+      skipped_glabs_studio_foto: pipelineFlags.skipGlabsStudioFoto
     }, { status: 201 });
   } catch (error) {
     console.error('Products POST Error:', error);

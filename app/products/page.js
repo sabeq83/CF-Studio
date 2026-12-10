@@ -136,6 +136,7 @@ export default function ProductDatabasePage() {
   // Photo Review & Replace Modals (Revisi 01)
   const [photoStatusFilter, setPhotoStatusFilter] = useState('all');
   const [promoRoleFilter, setPromoRoleFilter] = useState('all');
+  const [productTypeFilter, setProductTypeFilter] = useState('all'); // 'all' | 'physical_affiliate' | 'digital_product' | 'b2b_catalog'
   const [reviewModalProduct, setReviewModalProduct] = useState(null);
   const [reviewLeftTab, setReviewLeftTab] = useState('previous'); // 'previous' | 'raw'
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
@@ -148,18 +149,22 @@ export default function ProductDatabasePage() {
   const [isSubmittingReplace, setIsSubmittingReplace] = useState(false);
 
   // Fetch products and active queue status
-  async function fetchProducts(overrideAffiliateStatus = null, overrideBrandId = null, overridePhotoStatus = null, overridePromoRole = null) {
+  async function fetchProducts(overrideAffiliateStatus = null, overrideBrandId = null, overridePhotoStatus = null, overridePromoRole = null, overrideProductType = null) {
     try {
       const effStatus = overrideAffiliateStatus !== null ? overrideAffiliateStatus : affiliateStatus;
       const effBrand = overrideBrandId !== null ? overrideBrandId : selectedBrandId;
       const effPhoto = overridePhotoStatus !== null ? overridePhotoStatus : photoStatusFilter;
       const effRole = overridePromoRole !== null ? overridePromoRole : promoRoleFilter;
+      const effProductType = overrideProductType !== null ? overrideProductType : productTypeFilter;
       let url = `/api/v2/products?search=${encodeURIComponent(search)}&category=${encodeURIComponent(selectedCategory)}&affiliate_status=${encodeURIComponent(effStatus)}&brand_id=${encodeURIComponent(effBrand)}`;
       if (effPhoto && effPhoto !== 'all') {
         url += `&photo_status=${encodeURIComponent(effPhoto)}`;
       }
       if (effRole && effRole !== 'all') {
         url += `&promo_role=${encodeURIComponent(effRole)}`;
+      }
+      if (effProductType && effProductType !== 'all') {
+        url += `&product_type=${encodeURIComponent(effProductType)}`;
       }
       const res = await fetch(url);
       const data = await res.json();
@@ -186,7 +191,7 @@ export default function ProductDatabasePage() {
 
   useEffect(() => {
     fetchProducts();
-  }, [selectedCategory, affiliateStatus, selectedBrandId, photoStatusFilter, promoRoleFilter]);
+  }, [selectedCategory, affiliateStatus, selectedBrandId, photoStatusFilter, promoRoleFilter, productTypeFilter]);
 
   async function handleApprovePhoto(product) {
     if (!product) return;
@@ -1085,6 +1090,63 @@ export default function ProductDatabasePage() {
             )}
           </div>
 
+          {/* Multi-Type Product Catalog Filter Tabs */}
+          <div
+            role="tablist"
+            aria-label="Filter Tipe Produk"
+            style={{
+              display: 'flex',
+              gap: '8px',
+              marginBottom: '12px',
+              flexWrap: 'wrap'
+            }}
+          >
+            {[
+              { key: 'all', label: 'Semua', count: affiliateCounts.total || 0 },
+              { key: 'physical_affiliate', label: 'Affiliate', count: affiliateCounts.physical_affiliate ?? 0 },
+              { key: 'digital_product', label: 'Produk Digital', count: affiliateCounts.digital_product ?? 0 },
+              { key: 'b2b_catalog', label: 'Katalog B2B', count: affiliateCounts.b2b_catalog ?? 0 }
+            ].map(tab => {
+              const active = productTypeFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setProductTypeFilter(tab.key)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '8px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: `1px solid ${active ? 'var(--action-primary)' : 'var(--border-subtle)'}`,
+                    background: active ? 'var(--action-primary)' : 'var(--surface)',
+                    color: active ? 'var(--on-action-primary)' : 'var(--text-primary)',
+                    fontSize: '13px',
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span>{tab.label}</span>
+                  <span style={{
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    background: active ? 'var(--surface-raised)' : 'var(--surface-interactive)',
+                    color: 'var(--text-primary)'
+                  }}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Quick Status Filter Pills (Sesuai Mockup) */}
           <div style={{
             display: 'flex',
@@ -1335,7 +1397,7 @@ export default function ProductDatabasePage() {
               <button className="btn btn-secondary" onClick={() => fetchProducts()} style={{ height: '40px' }}>
                 Search
               </button>
-              {(search || selectedCategory || affiliateStatus !== 'all' || selectedBrandId !== 'all') && (
+              {(search || selectedCategory || affiliateStatus !== 'all' || selectedBrandId !== 'all' || productTypeFilter !== 'all') && (
                 <button
                   className="btn"
                   style={{ background: 'transparent', color: 'var(--text-muted)', border: 'none', height: '40px', cursor: 'pointer' }}
@@ -1344,7 +1406,8 @@ export default function ProductDatabasePage() {
                     setSelectedCategory('');
                     setAffiliateStatus('all');
                     setSelectedBrandId('all');
-                    fetchProducts('all', 'all');
+                    setProductTypeFilter('all');
+                    fetchProducts('all', 'all', null, null, 'all');
                   }}
                 >
                   Reset Filter
@@ -1735,6 +1798,21 @@ export default function ProductDatabasePage() {
                                 whiteSpace: 'nowrap'
                               }}>
                                 📦 Murni Non-Afiliasi
+                              </span>
+                            )}
+
+                            {p.product_type && p.product_type !== 'physical_affiliate' && (
+                              <span style={{
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                color: p.product_type === 'digital_product' ? 'var(--status-info)' : 'var(--status-purple)',
+                                background: p.product_type === 'digital_product' ? 'var(--status-info-soft)' : 'var(--status-purple-soft)',
+                                padding: '2px 7px',
+                                borderRadius: 'var(--radius-xs)',
+                                border: '1px solid var(--border-subtle)',
+                                whiteSpace: 'nowrap'
+                              }}>
+                                {p.product_type === 'digital_product' ? 'Produk Digital' : 'Katalog B2B'}
                               </span>
                             )}
 

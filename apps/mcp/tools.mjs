@@ -433,6 +433,16 @@ async function dispatchPublishingWithLookup(request, args) {
     }
   }
 
+  if (mediaType === 'image' && contentId && !mediaUrl && (contentId.startsWith('stc_') || contentId.startsWith('cf_stc_'))) {
+    const stcRes = await request(`/api/operator/v2/static-images/${encodeURIComponent(contentId)}`);
+    const stc = stcRes?.static_image || null;
+    if (stc) {
+      if (stc.media_url) mediaUrl = stc.media_url;
+      fallbackTitle = fallbackTitle || stc.title;
+      fallbackCaption = fallbackCaption !== undefined ? fallbackCaption : (stc.caption || '');
+    }
+  }
+
   let needsContentFlowLookup = Boolean(contentId && !mediaUrl && !mediaUrls);
 
   if (!contentId && args.campaign_id) {
@@ -815,10 +825,11 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_search_catalog',
-    'Find brands, products, and compatible presets in the tenant. Requires automation:read.',
+    'Find brands, products, and compatible presets in the tenant. Optionally filter by product_type (physical_affiliate, digital_product, b2b_catalog, all). Requires automation:read.',
     {
       product: z.string().max(200).optional(),
       brand: z.string().max(200).optional(),
+      product_type: z.enum(['all', 'physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
       limit: z.number().int().min(1).max(50).default(20)
     },
     true,
@@ -837,6 +848,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     {
       product: z.string().max(200).optional(),
       brand: z.string().max(200).optional(),
+      product_type: z.enum(['all', 'physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
       limit: z.number().int().min(1).max(50).default(20)
     },
     true,
@@ -1792,9 +1804,12 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
   // 5. Product Database Tools (Pilar 1: Data Engine)
   register(
     'cf_add_product',
-    'Register a new product into the tenant catalog, optionally uploading a raw product photo (via photo_base64, photo_url, or local photo_file_path) and queuing AI clean photo generation. Pass usp_approved=true when unique_selling_point is user-approved so AI enrichment locks and preserves it (marks raw_response.usp_source="manual").',
+    'Register a new product into the tenant catalog (physical_affiliate, digital_product, or b2b_catalog). Non-physical products automatically skip G-Labs AI Studio Foto, skip Radar marketplace checks, and do not require affiliate_link. Pass usp_approved=true when unique_selling_point is user-approved.',
     {
       product_name: z.string().trim().min(1).max(300),
+      product_type: z.enum(['physical_affiliate', 'digital_product', 'b2b_catalog']).default('physical_affiliate'),
+      product_meta_json: z.record(z.any()).optional(),
+      asset_kit_json: z.record(z.any()).optional(),
       product_description: z.string().max(12000).optional(),
       raw_description: z.string().max(12000).optional(),
       category: z.string().max(100).optional(),
@@ -1818,12 +1833,15 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
     false,
     async ({ photo_base64, photo_filename, photo_url, photo_file_path, bypass_radar_check, usp_approved, ...args }) => {
       try {
+        const isAffiliate = !args.product_type || args.product_type === 'physical_affiliate';
+        if (!isAffiliate) {
+          args.auto_enrich_clean_photo = false;
+        }
         if (usp_approved && !args.unique_selling_point?.trim()) {
           return { success: false, error_code: 'USP_REQUIRED', error: 'usp_approved membutuhkan unique_selling_point.' };
         }
-        // Guard Radar Produk: produk hasil riset harus lewat kurasi Radar, bukan jalan pintas manual.
-        // Input manual tanpa source_url, atau URL yang tidak ada di Radar, tetap berjalan seperti biasa.
-        if (args.source_url && !bypass_radar_check) {
+        // Guard Radar Produk hanya berlaku untuk produk physical_affiliate.
+        if (isAffiliate && args.source_url && !bypass_radar_check) {
           const match = await request(
             `/api/operator/v2/product-research/candidates/match-url?url=${encodeURIComponent(args.source_url)}`
           );
@@ -2058,14 +2076,25 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_update_product',
-    'Update existing product information in the catalog.',
+    'Update existing product information in the catalog, including product_type, product_meta_json, and asset_kit_json.',
     {
       product_id: z.string().trim().min(1).max(128),
-      updates: z.record(z.any())
+      product_type: z.enum(['physical_affiliate', 'digital_product', 'b2b_catalog']).optional(),
+      product_meta_json: z.record(z.any()).optional(),
+      asset_kit_json: z.record(z.any()).optional(),
+      updates: z.record(z.any()).default({})
     },
     false,
-    ({ product_id, updates }) =>
-      request(`/api/v2/products/${encodeURIComponent(product_id)}`, { method: 'PUT', body: updates })
+    ({ product_id, product_type, product_meta_json, asset_kit_json, updates = {} }) =>
+      request(`/api/v2/products/${encodeURIComponent(product_id)}`, {
+        method: 'PUT',
+        body: {
+          ...updates,
+          ...(product_type !== undefined ? { product_type } : {}),
+          ...(product_meta_json !== undefined ? { product_meta_json } : {}),
+          ...(asset_kit_json !== undefined ? { asset_kit_json } : {})
+        }
+      })
   );
 
   register(
@@ -3551,7 +3580,7 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
 
   register(
     'cf_upsert_carousel_identity',
-    'Create or update a brand Carousel Identity (logo_url, WCAG AA validated palette, tagline, entity/location footer, default CTA, and forbidden_phrases). Requires scope: automation:write.',
+    'Create or update a brand Carousel Identity (logo_url, WCAG AA validated palette, tagline, entity/location footer, default CTA, forbidden_phrases, no_price_in_ads, default_vo, safe_zone_profile). Requires scope: automation:write.',
     {
       brand_id: z.string().trim().min(1).max(128),
       identity_key: z.string().trim().min(1).max(128),
@@ -3565,6 +3594,9 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
       default_cta_sub: z.string().max(500).optional(),
       palette: z.record(z.string()).optional(),
       forbidden_phrases: z.array(z.string().trim().min(1)).optional(),
+      no_price_in_ads: z.boolean().optional(),
+      default_vo: z.record(z.any()).optional(),
+      safe_zone_profile: z.union([z.string().max(128), z.record(z.any())]).optional(),
       config_json: z.record(z.any()).optional(),
       status: z.enum(['active', 'archived']).default('active')
     },
@@ -3606,6 +3638,73 @@ export function createCfStudioServer(rawRequest, { isRemoteHttp = false, allowed
         method: 'POST',
         body: { action, ...(reason ? { reason } : {}) }
       })
+  );
+
+  // 10. Static Ad & Post Engine + Ad Creative Pack Export (Gelombang 2)
+  register(
+    'cf_list_static_templates',
+    'List global Static Image Layout Templates (4:5, 1:1, 9:16) and supported aspect ratios. Requires scope: content:read.',
+    {},
+    true,
+    () => request('/api/operator/v2/static-templates')
+  );
+
+  register(
+    'cf_create_static_image',
+    'Render a single static ad or editorial post PNG (4:5, 1:1, 9:16) using a global layout template + Brand Creative Identity + optional product_id auto-pull (mockups & ad_rules), enforce Ad Compliance Guard & Overflow Guard, sync to ContentFlow Hub, and save as pending_approval. Requires scope: content:create.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      carousel_identity_id: z.string().trim().min(1).max(128).optional(),
+      layout_template_key: z.enum([
+        'ad_hook_mockup_hp_v1',
+        'ad_before_after_split_v1',
+        'ad_hidden_cost_card_v1',
+        'ad_product_spec_hero_v1',
+        'post_editorial_single_v1'
+      ]).default('ad_hook_mockup_hp_v1'),
+      aspect_ratio: z.enum(['4:5', '1:1', '9:16']).default('4:5'),
+      angle_tag: z.string().max(128).optional(),
+      purpose: z.enum(['paid_ad', 'organic_post']).default('paid_ad'),
+      title: z.string().trim().min(1).max(300),
+      payload: z.record(z.any()),
+      caption: z.string().max(5000).optional(),
+      no_price_in_ads: z.boolean().optional()
+    },
+    false,
+    body => request('/api/operator/v2/static-images', { method: 'POST', timeoutMs: 120000, body })
+  );
+
+  register(
+    'cf_approve_static_image',
+    'Approve or reject a rendered static ad/post image draft (required to unlock live publishing and Ad Creative Pack export). Requires scope: content:approve.',
+    {
+      static_id: z.string().trim().min(1).max(128),
+      action: z.enum(['approve', 'reject']),
+      reason: z.string().max(1000).optional()
+    },
+    false,
+    ({ static_id, action, reason }) =>
+      request(`/api/operator/v2/static-images/${encodeURIComponent(static_id)}/approve`, {
+        method: 'POST',
+        body: { action, ...(reason ? { reason } : {}) }
+      })
+  );
+
+  register(
+    'cf_export_ad_pack',
+    'Verify all creative assets are approved, stage files fail-closed to Google Drive (HTTP 200 verified), persist an ad_creative_packs record, and return a Paperclip Advertiser manifest JSON (drive_urls, angle_tag, format, aspect_ratio, lp_url). Requires scope: automation:write.',
+    {
+      brand_id: z.string().trim().min(1).max(128),
+      product_id: z.string().trim().min(1).max(128).optional(),
+      pack_name: z.string().trim().min(1).max(200),
+      angle_tag: z.string().max(128).optional(),
+      item_ids: z.array(z.union([z.string().trim().min(1), z.record(z.any())])).optional(),
+      static_ids: z.array(z.string().trim().min(1)).optional(),
+      carousel_ids: z.array(z.string().trim().min(1)).optional()
+    },
+    false,
+    body => request('/api/operator/v2/ad-packs/export', { method: 'POST', timeoutMs: 180000, body })
   );
 
   return server;

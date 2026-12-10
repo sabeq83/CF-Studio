@@ -88,7 +88,10 @@ function buildEmptyIdentityForm(defaultBrandId = '') {
     default_cta_title: 'Konsultasi Gratis via WA di Bio',
     default_cta_sub: '',
     palette: { ...DEFAULT_CAROUSEL_PALETTE },
-    forbidden_phrases: ['dijamin', '100%']
+    forbidden_phrases: ['dijamin', '100%'],
+    no_price_in_ads: false,
+    safe_zone_profile: 'meta_default',
+    default_vo: {}
   };
 }
 
@@ -110,7 +113,10 @@ function identityToForm(idObj) {
       ...DEFAULT_CAROUSEL_PALETTE,
       ...(cfg.palette && typeof cfg.palette === 'object' ? cfg.palette : {})
     },
-    forbidden_phrases: Array.isArray(cfg.forbidden_phrases) ? [...cfg.forbidden_phrases] : []
+    forbidden_phrases: Array.isArray(cfg.forbidden_phrases) ? [...cfg.forbidden_phrases] : [],
+    no_price_in_ads: Boolean(cfg.no_price_in_ads),
+    safe_zone_profile: cfg.safe_zone_profile || 'meta_default',
+    default_vo: cfg.default_vo && typeof cfg.default_vo === 'object' ? cfg.default_vo : {}
   };
 }
 
@@ -124,6 +130,9 @@ export default function CarouselStudioPage() {
   const [templates, setTemplates] = useState([]);
   const [identities, setIdentities] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [staticProjects, setStaticProjects] = useState([]);
+  const [selectedStaticId, setSelectedStaticId] = useState(null);
+  const [rejectTargetType, setRejectTargetType] = useState('carousel'); // 'carousel' | 'static'
 
   // Approval tab states
   const [filterBrand, setFilterBrand] = useState('all');
@@ -162,17 +171,19 @@ export default function CarouselStudioPage() {
     setLoading(true);
     setError('');
     try {
-      const [brandsRes, tplRes, idRes, projRes] = await Promise.all([
+      const [brandsRes, tplRes, idRes, projRes, staticRes] = await Promise.all([
         fetch('/api/v2/brand-profiles').then((r) => r.json()),
         fetch('/api/v2/carousels/templates').then((r) => r.json()),
         fetch('/api/v2/carousels/identities').then((r) => r.json()),
-        fetch('/api/v2/carousels?limit=50').then((r) => r.json())
+        fetch('/api/v2/carousels?limit=50').then((r) => r.json()),
+        fetch('/api/v2/static-images?limit=50').then((r) => r.json()).catch(() => ({ success: true, items: [] }))
       ]);
 
       const loadedBrands = brandsRes?.brands || brandsRes?.data || [];
       const loadedTemplates = tplRes?.templates || [];
       const loadedIdentities = idRes?.identities || [];
       const loadedProjects = projRes?.items || [];
+      const loadedStatics = staticRes?.items || [];
 
       if (idRes?.success === false) throw new Error(idRes.error || 'Gagal memuat Carousel Identities.');
       if (projRes?.success === false) throw new Error(projRes.error || 'Gagal memuat antrean carousel.');
@@ -181,9 +192,13 @@ export default function CarouselStudioPage() {
       setTemplates(loadedTemplates);
       setIdentities(loadedIdentities);
       setProjects(loadedProjects);
+      setStaticProjects(loadedStatics);
 
       if (loadedProjects.length > 0 && !selectedProjectId) {
         setSelectedProjectId(loadedProjects[0].id);
+      }
+      if (loadedStatics.length > 0 && !selectedStaticId) {
+        setSelectedStaticId(loadedStatics[0].id);
       }
       if (loadedIdentities.length > 0 && !selectedIdentityId) {
         setSelectedIdentityId(loadedIdentities[0].id);
@@ -196,7 +211,7 @@ export default function CarouselStudioPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedIdentityId, selectedProjectId]);
+  }, [selectedIdentityId, selectedProjectId, selectedStaticId]);
 
   useEffect(() => {
     loadData();
@@ -225,6 +240,23 @@ export default function CarouselStudioPage() {
   const currentProject = useMemo(() => {
     return filteredProjects.find((p) => p.id === selectedProjectId) || filteredProjects[0] || null;
   }, [filteredProjects, selectedProjectId]);
+
+  const filteredStatics = useMemo(() => {
+    return staticProjects.filter((p) => {
+      if (filterBrand !== 'all' && p.brand_id !== filterBrand) return false;
+      if (filterStatus !== 'all' && p.approval_status !== filterStatus) return false;
+      return true;
+    });
+  }, [staticProjects, filterBrand, filterStatus]);
+
+  const currentStatic = useMemo(() => {
+    return filteredStatics.find((p) => p.id === selectedStaticId) || filteredStatics[0] || null;
+  }, [filteredStatics, selectedStaticId]);
+
+  const pendingStaticCount = useMemo(
+    () => staticProjects.filter((p) => p.approval_status === 'pending_approval').length,
+    [staticProjects]
+  );
 
   const pendingCount = useMemo(
     () => projects.filter((p) => p.approval_status === 'pending_approval').length,
@@ -290,6 +322,36 @@ export default function CarouselStudioPage() {
     }
   };
 
+  const handleApproveOrRejectStatic = async (action, reason = '') => {
+    if (!currentStatic) return;
+    setApproving(true);
+    try {
+      const res = await fetch(`/api/v2/static-images/${encodeURIComponent(currentStatic.id)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...(reason ? { reason } : {}) })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal memperbarui status approval gambar statis.');
+      }
+      setStaticProjects((prev) =>
+        prev.map((item) => (item.id === currentStatic.id ? { ...item, ...json.static_image } : item))
+      );
+      setRejectModalOpen(false);
+      setRejectReason('');
+      showToast(
+        action === 'approve'
+          ? 'Gambar statis disetujui. Siap untuk publikasi atau ekspor Ad Creative Pack.'
+          : 'Draf gambar statis ditolak beserta catatan revisi.'
+      );
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setApproving(false);
+    }
+  };
+
   const handleApproveOrReject = async (action, reason = '') => {
     if (!currentProject) return;
     setApproving(true);
@@ -343,7 +405,10 @@ export default function CarouselStudioPage() {
           default_cta_title: identityForm.default_cta_title,
           default_cta_sub: identityForm.default_cta_sub,
           palette: identityForm.palette,
-          forbidden_phrases: identityForm.forbidden_phrases
+          forbidden_phrases: identityForm.forbidden_phrases,
+          no_price_in_ads: Boolean(identityForm.no_price_in_ads),
+          safe_zone_profile: identityForm.safe_zone_profile || 'meta_default',
+          ...(identityForm.default_vo && Object.keys(identityForm.default_vo).length > 0 ? { default_vo: identityForm.default_vo } : {})
         })
       });
       const json = await res.json();
@@ -440,6 +505,16 @@ export default function CarouselStudioPage() {
             >
               <span>Antrean Approval</span>
               <span className={styles.tabCount}>{pendingCount}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'static_approval'}
+              className={`${styles.tabBtn} ${activeTab === 'static_approval' ? styles.tabBtnActive : ''}`}
+              onClick={() => setActiveTab('static_approval')}
+            >
+              <span>Gambar Statis &amp; Iklan</span>
+              <span className={styles.tabCount}>{pendingStaticCount}</span>
             </button>
             <button
               type="button"
@@ -669,7 +744,10 @@ export default function CarouselStudioPage() {
                             type="button"
                             className={`btn ${styles.btnReject}`}
                             disabled={approving}
-                            onClick={() => setRejectModalOpen(true)}
+                            onClick={() => {
+                              setRejectTargetType('carousel');
+                              setRejectModalOpen(true);
+                            }}
                           >
                             Tolak dengan Catatan
                           </button>
@@ -680,6 +758,165 @@ export default function CarouselStudioPage() {
                             onClick={() => handleApproveOrReject('approve')}
                           >
                             {currentProject.approval_status === 'approved' ? 'Sudah Disetujui' : 'Setujui Carousel'}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {!loading && !error && activeTab === 'static_approval' && (
+            <section aria-label="Antrean Approval Gambar Statis" className={styles.verticalStack}>
+              <div className={styles.filterBar}>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterStaticBrand">Brand</label>
+                  <select
+                    id="filterStaticBrand"
+                    className="form-select"
+                    value={filterBrand}
+                    onChange={(e) => setFilterBrand(e.target.value)}
+                  >
+                    <option value="all">Semua Brand</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.brand_name || b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className={`${styles.field} ${styles.filterField}`}>
+                  <label htmlFor="filterStaticStatus">Status Approval</label>
+                  <select
+                    id="filterStaticStatus"
+                    className="form-select"
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                  >
+                    <option value="all">Semua Status</option>
+                    <option value="pending_approval">Menunggu Approval</option>
+                    <option value="approved">Disetujui</option>
+                    <option value="rejected">Ditolak</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredStatics.length === 0 ? (
+                <div className={styles.stateCard}>
+                  <h2>Belum ada draf gambar statis untuk filter ini</h2>
+                  <p>
+                    Render gambar iklan atau post tunggal melalui MCP (<code>cf_create_static_image</code>) untuk ditinjau di sini sebelum diekspor atau dipublikasikan.
+                  </p>
+                </div>
+              ) : (
+                <div className={styles.verticalStack}>
+                  <section className={styles.panel} aria-label="Daftar antrean gambar statis">
+                    <div className={styles.panelHead}>
+                      <h2>1. Daftar Draf Gambar Statis ({filteredStatics.length})</h2>
+                    </div>
+                    <div className={styles.queueListVertical}>
+                      {filteredStatics.map((item) => {
+                        const badge = getStatusBadge(item.approval_status);
+                        const selected = currentStatic?.id === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedStaticId(item.id)}
+                            className={`${styles.queueRowCard} ${selected ? styles.queueRowCardActive : ''}`}
+                          >
+                            <span className={styles.queueRowMain}>
+                              <span className={styles.queueRowTitle}>{item.title}</span>
+                              <span className={styles.queueRowBrand}>
+                                {item.brand_name || item.brand_id} · {item.layout_template_key} · {item.aspect_ratio} · {item.purpose}
+                              </span>
+                            </span>
+                            <span className={styles.queueRowRight}>
+                              {item.angle_tag && <span>{item.angle_tag}</span>}
+                              <span className={`${styles.badge} ${badge.cls}`}>{badge.label}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {currentStatic && (
+                    <article className={`${styles.panel} ${styles.panelElevated}`} aria-label="Detail preview dan approval gambar statis">
+                      <div className={styles.panelHead}>
+                        <div>
+                          <h2>2. {currentStatic.title}</h2>
+                          <div className={styles.metaText}>
+                            {currentStatic.id} · {currentStatic.layout_template_key} · {currentStatic.aspect_ratio} · {currentStatic.purpose}
+                            {currentStatic.product_name ? ` · Produk: ${currentStatic.product_name}` : ''}
+                          </div>
+                        </div>
+                        <span className={`${styles.badge} ${getStatusBadge(currentStatic.approval_status).cls}`}>
+                          {getStatusBadge(currentStatic.approval_status).label}
+                        </span>
+                      </div>
+
+                      <div className={styles.previewBody}>
+                        {currentStatic.media_url ? (
+                          <div style={{ display: 'flex', justifyContent: 'center' }}>
+                            <img
+                              src={currentStatic.media_url}
+                              alt={`Preview ${currentStatic.title}`}
+                              style={{
+                                maxWidth: '100%',
+                                maxHeight: '640px',
+                                width: 'auto',
+                                height: 'auto',
+                                borderRadius: 'var(--radius-sm, 8px)',
+                                border: '1px solid var(--border-subtle)',
+                                objectFit: 'contain'
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <div className={styles.stateCard}>
+                            <p>File gambar belum tersedia untuk item ini.</p>
+                          </div>
+                        )}
+
+                        {currentStatic.caption && (
+                          <div className={styles.captionBox}>
+                            <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{currentStatic.caption}</p>
+                          </div>
+                        )}
+
+                        {currentStatic.rejection_reason && currentStatic.approval_status === 'rejected' && (
+                          <div className={styles.stateCard} role="alert">
+                            <strong>Alasan Penolakan:</strong> {currentStatic.rejection_reason}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={styles.actionBar}>
+                        <span className={styles.gateNote}>
+                          Wajib berstatus Disetujui sebelum publikasi live atau ekspor Ad Creative Pack (`cf_export_ad_pack`).
+                        </span>
+                        <div className={styles.actionButtons}>
+                          <button
+                            type="button"
+                            className={`btn ${styles.btnReject}`}
+                            disabled={approving}
+                            onClick={() => {
+                              setRejectTargetType('static');
+                              setRejectModalOpen(true);
+                            }}
+                          >
+                            Tolak
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn ${styles.btnApprove}`}
+                            disabled={approving || currentStatic.approval_status === 'approved'}
+                            onClick={() => handleApproveOrRejectStatic('approve')}
+                          >
+                            {currentStatic.approval_status === 'approved' ? 'Sudah Disetujui' : 'Setujui'}
                           </button>
                         </div>
                       </div>
@@ -941,6 +1178,46 @@ export default function CarouselStudioPage() {
                       </button>
                     </div>
                   </div>
+
+                  <div className={styles.formGrid2}>
+                    <div className={styles.field}>
+                      <label htmlFor="idSafeZoneSelect">Profil Safe-Zone (9:16 &amp; Ads)</label>
+                      <select
+                        id="idSafeZoneSelect"
+                        className="form-select"
+                        value={identityForm.safe_zone_profile || 'meta_default'}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, safe_zone_profile: e.target.value }))}
+                      >
+                        <option value="meta_default">Meta Default Safe Zone</option>
+                        <option value="strict_reels">Strict Reels / Story Safe Zone</option>
+                      </select>
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="idNoPriceCheckbox">Aturan Iklan Berbayar</label>
+                      <label
+                        htmlFor="idNoPriceCheckbox"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          minHeight: '44px',
+                          padding: '8px 12px',
+                          borderRadius: 'var(--radius-sm, 8px)',
+                          border: '1px solid var(--border-subtle)',
+                          background: 'var(--surface-raised)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <input
+                          id="idNoPriceCheckbox"
+                          type="checkbox"
+                          checked={Boolean(identityForm.no_price_in_ads)}
+                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, no_price_in_ads: e.target.checked }))}
+                        />
+                        <span>Larang nominal harga di gambar iklan (`no_price_in_ads`)</span>
+                      </label>
+                    </div>
+                  </div>
                 </div>
 
                 <div className={styles.actionBar}>
@@ -1195,7 +1472,9 @@ export default function CarouselStudioPage() {
         <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="rejectDialogTitle">
           <div className={styles.modalDialog}>
             <div className={styles.modalHead}>
-              <h2 id="rejectDialogTitle">Tolak Draf Carousel</h2>
+              <h2 id="rejectDialogTitle">
+                {rejectTargetType === 'static' ? 'Tolak Draf Gambar Statis' : 'Tolak Draf Carousel'}
+              </h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRejectModalOpen(false)}>
                 Tutup
               </button>
@@ -1203,7 +1482,13 @@ export default function CarouselStudioPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (rejectReason.trim()) handleApproveOrReject('reject', rejectReason.trim());
+                if (rejectReason.trim()) {
+                  if (rejectTargetType === 'static') {
+                    handleApproveOrRejectStatic('reject', rejectReason.trim());
+                  } else {
+                    handleApproveOrReject('reject', rejectReason.trim());
+                  }
+                }
               }}
             >
               <div className={styles.modalBody}>

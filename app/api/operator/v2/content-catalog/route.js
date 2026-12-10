@@ -17,6 +17,7 @@ export async function GET(request) {
     const brandFilter = String(query.get('brand') || '').trim().toLowerCase();
     const productFilter = String(query.get('product') || query.get('search') || '').trim().toLowerCase();
     const presetFilter = String(query.get('preset') || '').trim().toLowerCase();
+    const productTypeFilter = String(query.get('product_type') || 'all').trim();
     const campaignKind = String(query.get('campaign_kind') || 'product_campaign').trim();
     const limit = Math.min(50, Math.max(1, Number(query.get('limit') || 20)));
 
@@ -26,7 +27,7 @@ export async function GET(request) {
 
       const [allBrands, allCatalog] = await Promise.all([
         getAllBrandProfiles(),
-        listProductCatalog({ search: productFilter, limit })
+        listProductCatalog({ search: productFilter, productType: productTypeFilter, limit })
       ]);
 
       const restrictedBrands = !identity.isMaster && Array.isArray(identity.allowedBrandIds)
@@ -74,6 +75,7 @@ export async function GET(request) {
       let filteredProducts = catalogItems.map(item => ({
         id: item.id,
         name: item.product_name || item.name || '',
+        product_type: item.product_type || 'physical_affiliate',
         target_audience: item.target_audience || null
       }));
 
