@@ -1,5 +1,10 @@
 # Changelog
 
+## V2.81.3 — G-Labs Model Alignment & KB Webhook Sync (10/12/2026)
+- Jadikan nano_banana_2 default Start Frame dan fallback otomatis saat MODEL_RETIRED atau quota habis
+- Tambahkan dukungan nano_banana_3 untuk stylized 3D dan multi-karakter menggantikan nano_banana_pro serta selaraskan model video ke veo_31_lite dan omni_flash_12
+- Sinkronkan sot/global/WEBHOOK_INTEGRATION.en.md sebagai KB resmi G-Labs dan tambahkan migrasi data database idempoten
+
 ## V2.81.2 — Narrow Product Affiliate Link MCP Scope & Endpoint (09/12/2026)
 - Tambahkan scope sempit product_research:link_affiliate ke preset paperclip_affiliate dan master_superadmin
 - Tambahkan endpoint ketat POST /api/operator/v2/products/affiliate-link dan tool MCP cf_set_product_affiliate_link

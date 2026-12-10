@@ -1,6 +1,6 @@
 # Kartu Menu: Settings
 
-Terakhir dicek: 10 Desember 2026 · Versi aplikasi: fitur/glabs-model-alignment-kb
+Terakhir dicek: 10 Desember 2026 · Versi aplikasi: v2.81.3
 Alamat: `/settings` · Kelompok: SYSTEM · Kunci izin menu: `system_settings`
 
 ## Fungsi
