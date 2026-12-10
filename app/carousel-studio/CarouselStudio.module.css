@@ -1,4 +1,4 @@
-/* Carousel Studio UI styles: aligned with CF Studio app-layout & app/theme.css tokens */
+/* Carousel Studio UI styles: 1-column vertical layout aligned with app-layout & app/theme.css tokens */
 
 .headerRow {
   display: flex;
@@ -31,14 +31,14 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--radius-sm, 8px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--transition), color var(--transition), border-color var(--transition);
@@ -59,16 +59,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
   border-radius: var(--radius-xs, 6px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 700;
+}
+
+.verticalStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
 }
 
 .filterBar {
@@ -80,7 +87,6 @@
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md, 12px);
-  margin-bottom: 20px;
 }
 
 .field {
@@ -91,8 +97,8 @@
 }
 
 .filterField {
-  min-width: 190px;
-  flex: 1 1 190px;
+  min-width: 200px;
+  flex: 1 1 200px;
   max-width: 280px;
 }
 
@@ -107,32 +113,12 @@
   text-transform: uppercase;
 }
 
-.approvalGrid {
-  display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.identitiesLayout {
-  display: grid;
-  grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.identityWorkspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(270px, 0.9fr);
-  gap: 18px;
-  align-items: start;
-}
-
 .panel {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md, 12px);
   overflow: hidden;
+  width: 100%;
 }
 
 .panelElevated {
@@ -153,62 +139,58 @@
 .panelHead h2,
 .panelHead h3 {
   margin: 0;
-  font-size: 0.96rem;
-  font-weight: 700;
+  font-size: 0.98rem;
+  font-weight: 750;
   color: var(--text-primary);
 }
 
-.queueList {
+.queueListVertical {
   display: flex;
   flex-direction: column;
-  padding: 10px;
-  gap: 8px;
+  padding: 12px;
+  gap: 10px;
 }
 
-.queueCard {
+.queueRowCard {
   width: 100%;
   text-align: left;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: var(--radius-sm, 8px);
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   transition: background-color var(--transition), border-color var(--transition);
 }
 
-.queueCard:hover {
+.queueRowCard:hover {
   background: var(--surface-hover);
   border-color: var(--border-strong);
 }
 
-.queueCardActive {
+.queueRowCardActive {
   background: var(--surface-interactive);
   border-color: var(--action-primary);
-  box-shadow: inset 3px 0 0 var(--action-primary);
+  box-shadow: inset 4px 0 0 var(--action-primary);
 }
 
-.queueTop {
+.queueRowLeft {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.brandMini {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
+  flex: 1 1 320px;
 }
 
-.logoTileSm {
-  width: 30px;
-  height: 30px;
-  padding: 3px;
-  border-radius: 7px;
+.logoTileMd {
+  width: 42px;
+  height: 42px;
+  padding: 4px;
+  border-radius: 9px;
   background: #ffffff;
   border: 1px solid var(--border-subtle);
   display: inline-flex;
@@ -217,35 +199,40 @@
   flex: none;
 }
 
-.logoTileSm img {
+.logoTileMd img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
 }
 
-.brandMiniName {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.queueRowText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.queueTitle {
-  font-size: 0.92rem;
+.queueRowBrand {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.queueRowTitle {
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.35;
 }
 
-.queueMeta {
+.queueRowRight {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
 }
 
@@ -256,6 +243,7 @@
   padding: 4px 10px;
   border-radius: var(--radius-xs, 6px);
   border: 1px solid transparent;
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
@@ -286,7 +274,7 @@
 }
 
 .reviewBody {
-  padding: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -294,7 +282,7 @@
 
 .reviewTitle {
   margin: 0;
-  font-size: 1.18rem;
+  font-size: 1.2rem;
   font-weight: 750;
   line-height: 1.3;
   color: var(--text-primary);
@@ -311,7 +299,7 @@
 }
 
 .metaPill {
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-xs, 6px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
@@ -359,7 +347,7 @@
 .slideGrid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .slideThumbBtn {
@@ -412,13 +400,13 @@
 }
 
 .captionTabBtn {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 6px 14px;
   border-radius: var(--radius-xs, 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -433,7 +421,7 @@
   margin: 0;
   padding: 14px 16px;
   white-space: pre-wrap;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   line-height: 1.55;
   color: var(--text-primary);
 }
@@ -483,16 +471,16 @@
 }
 
 .formSection {
-  padding: 18px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .formGrid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .colorRow {
@@ -503,7 +491,7 @@
 
 .colorPicker {
   width: 44px;
-  height: 40px;
+  height: 42px;
   padding: 3px;
   border-radius: var(--radius-xs, 6px);
   border: 1px solid var(--border-strong);
@@ -516,15 +504,15 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px;
+  padding: 14px;
   border-radius: var(--radius-sm, 8px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
 }
 
 .logoTileLg {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   padding: 6px;
   border-radius: 12px;
   background: #ffffff;
@@ -541,10 +529,10 @@
   object-fit: contain;
 }
 
-.wcagList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.wcagGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .wcagRow {
@@ -552,7 +540,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-xs, 6px);
   border: 1px solid var(--border-subtle);
   background: var(--surface-raised);
@@ -591,6 +579,127 @@
 
 .wcagFail {
   color: var(--status-danger);
+}
+
+.livePreviewRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 240px));
+  gap: 16px;
+}
+
+.miniSlide {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 18px 12px 14px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.miniRibbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  display: flex;
+}
+
+.miniRibbon span {
+  flex: 1;
+}
+
+.miniTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.miniBrandRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.miniLogoTile {
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 5px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.miniLogoTile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.miniWordmark {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.miniContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.miniKicker {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.miniTitle {
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.miniCta {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.miniCard {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 600;
+}
+
+.miniFoot {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.35);
+  font-size: 0.56rem;
+  font-weight: 700;
 }
 
 .phraseList {
@@ -745,15 +854,13 @@
   z-index: 240;
 }
 
-@media (max-width: 1080px) {
-  .approvalGrid,
-  .identitiesLayout,
-  .identityWorkspace {
-    grid-template-columns: 1fr;
-  }
-
+@media (max-width: 1024px) {
   .slideGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wcagGrid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -767,7 +874,8 @@
     gap: 8px;
   }
 
-  .formGrid2 {
+  .formGrid2,
+  .livePreviewRow {
     grid-template-columns: 1fr;
   }
 

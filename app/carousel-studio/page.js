@@ -141,7 +141,7 @@ export default function CarouselStudioPage() {
   const [newPhrase, setNewPhrase] = useState('');
   const [savingIdentity, setSavingIdentity] = useState(false);
 
-  // Test render / create carousel modal states
+  // Create carousel modal states
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [creatingCarousel, setCreatingCarousel] = useState(false);
   const [createBrandId, setCreateBrandId] = useState('');
@@ -403,11 +403,16 @@ export default function CarouselStudioPage() {
     [identities, createBrandId]
   );
 
+  const previewPalette = identityForm.palette || DEFAULT_CAROUSEL_PALETTE;
+  const stripe1 = previewPalette.stripe_1 || previewPalette.dark_accent;
+  const stripe2 = previewPalette.stripe_2 || previewPalette.dark_accent_2 || previewPalette.dark_bg;
+  const stripe3 = previewPalette.stripe_3 || previewPalette.dark_bg;
+
   return (
     <div className="app-layout">
       <Sidebar />
       <main className="main-content page-content-responsive">
-        <div className="page-container" style={{ maxWidth: '1440px' }}>
+        <div className="page-container" style={{ maxWidth: '1120px' }}>
           <div className={`page-header ${styles.headerRow}`}>
             <div>
               <h2>Carousel Studio</h2>
@@ -466,7 +471,7 @@ export default function CarouselStudioPage() {
           )}
 
           {!loading && !error && activeTab === 'approval' && (
-            <section aria-label="Antrean Approval Carousel">
+            <section aria-label="Antrean Approval Carousel" className={styles.verticalStack}>
               <div className={styles.filterBar}>
                 <div className={`${styles.field} ${styles.filterField}`}>
                   <label htmlFor="filterCarouselBrand">Brand</label>
@@ -511,13 +516,14 @@ export default function CarouselStudioPage() {
                   </button>
                 </div>
               ) : (
-                <div className={styles.approvalGrid}>
-                  <aside className={styles.panel} aria-label="Daftar draf carousel">
+                <div className={styles.verticalStack}>
+                  {/* BLOK 1: DAFTAR DRAF VERTIKAL */}
+                  <section className={styles.panel} aria-label="Daftar draf carousel">
                     <div className={styles.panelHead}>
-                      <h3>Daftar Draf</h3>
+                      <h3>1. Pilih Draf Carousel</h3>
                       <span className={`${styles.badge} ${styles.badgeInfo}`}>{filteredProjects.length} draf</span>
                     </div>
-                    <div className={styles.queueList}>
+                    <div className={styles.queueListVertical}>
                       {filteredProjects.map((proj) => {
                         const st = getStatusBadge(proj.approval_status);
                         const isActive = currentProject?.id === proj.id;
@@ -527,42 +533,43 @@ export default function CarouselStudioPage() {
                             key={proj.id}
                             type="button"
                             aria-pressed={isActive}
-                            className={`${styles.queueCard} ${isActive ? styles.queueCardActive : ''}`}
+                            className={`${styles.queueRowCard} ${isActive ? styles.queueRowCardActive : ''}`}
                             onClick={() => setSelectedProjectId(proj.id)}
                           >
-                            <div className={styles.queueTop}>
-                              <span className={styles.brandMini}>
-                                {proj.identity_logo_url && (
-                                  <span className={styles.logoTileSm}>
-                                    <img
-                                      src={proj.identity_logo_url}
-                                      width={24}
-                                      height={24}
-                                      alt={`Logo ${proj.identity_label || proj.brand_name || 'Brand'}`}
-                                    />
-                                  </span>
-                                )}
-                                <span className={styles.brandMiniName}>
+                            <span className={styles.queueRowLeft}>
+                              {proj.identity_logo_url && (
+                                <span className={styles.logoTileMd}>
+                                  <img
+                                    src={proj.identity_logo_url}
+                                    width={32}
+                                    height={32}
+                                    alt={`Logo ${proj.identity_label || proj.brand_name || 'Brand'}`}
+                                  />
+                                </span>
+                              )}
+                              <span className={styles.queueRowText}>
+                                <span className={styles.queueRowBrand}>
                                   {proj.identity_label || proj.brand_name || proj.brand_id}
                                 </span>
+                                <span className={styles.queueRowTitle}>{proj.title}</span>
                               </span>
-                              <span className={`${styles.badge} ${st.cls}`}>{st.label}</span>
-                            </div>
-                            <div className={styles.queueTitle}>{proj.title}</div>
-                            <div className={styles.queueMeta}>
+                            </span>
+                            <span className={styles.queueRowRight}>
                               <span>{slideCount} slide</span>
                               <span>{proj.layout_template_key}</span>
-                            </div>
+                              <span className={`${styles.badge} ${st.cls}`}>{st.label}</span>
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                  </aside>
+                  </section>
 
+                  {/* BLOK 2: PREVIEW & KEPUTUSAN PUBLIKASI */}
                   {currentProject && (
                     <article className={`${styles.panel} ${styles.panelElevated}`}>
                       <div className={styles.panelHead}>
-                        <h3>Preview &amp; Keputusan Publikasi</h3>
+                        <h3>2. Preview Contact Sheet &amp; Keputusan Publikasi</h3>
                         <span className={`${styles.badge} ${getStatusBadge(currentProject.approval_status).cls}`}>
                           {getStatusBadge(currentProject.approval_status).label}
                         </span>
@@ -684,10 +691,11 @@ export default function CarouselStudioPage() {
           )}
 
           {!loading && !error && activeTab === 'identities' && (
-            <section aria-label="Kelola Carousel Identities" className={styles.identitiesLayout}>
-              <aside className={styles.panel}>
+            <section aria-label="Kelola Carousel Identities" className={styles.verticalStack}>
+              {/* BLOK 1: PILIH IDENTITAS BRAND */}
+              <section className={styles.panel}>
                 <div className={styles.panelHead}>
-                  <h3>Identitas Brand</h3>
+                  <h3>1. Pilih Identitas Brand</h3>
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -696,10 +704,10 @@ export default function CarouselStudioPage() {
                       setIdentityForm(buildEmptyIdentityForm(brands[0]?.id || ''));
                     }}
                   >
-                    + Baru
+                    + Tambah Identitas Baru
                   </button>
                 </div>
-                <div className={styles.queueList}>
+                <div className={styles.queueListVertical}>
                   {identities.length === 0 ? (
                     <p style={{ padding: 12, margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
                       Belum ada Carousel Identity di tenant ini.
@@ -708,265 +716,360 @@ export default function CarouselStudioPage() {
                     identities.map((idObj) => {
                       const isSelected = selectedIdentityId === idObj.id;
                       const pass = idObj.wcag_audit?.passed !== false;
+                      const phraseCount = Array.isArray(idObj.config_json?.forbidden_phrases)
+                        ? idObj.config_json.forbidden_phrases.length
+                        : 0;
                       return (
                         <button
                           key={idObj.id}
                           type="button"
                           aria-pressed={isSelected}
-                          className={`${styles.queueCard} ${isSelected ? styles.queueCardActive : ''}`}
+                          className={`${styles.queueRowCard} ${isSelected ? styles.queueRowCardActive : ''}`}
                           onClick={() => {
                             setSelectedIdentityId(idObj.id);
                             setIdentityForm(identityToForm(idObj));
                           }}
                         >
-                          <div className={styles.queueTop}>
-                            <span className={styles.brandMini}>
-                              {idObj.logo_url && (
-                                <span className={styles.logoTileSm}>
-                                  <img src={idObj.logo_url} width={24} height={24} alt={`Logo ${idObj.label}`} />
-                                </span>
-                              )}
-                              <span className={styles.brandMiniName}>{idObj.label}</span>
+                          <span className={styles.queueRowLeft}>
+                            {idObj.logo_url && (
+                              <span className={styles.logoTileMd}>
+                                <img src={idObj.logo_url} width={32} height={32} alt={`Logo ${idObj.label}`} />
+                              </span>
+                            )}
+                            <span className={styles.queueRowText}>
+                              <span className={styles.queueRowBrand}>{idObj.identity_key}</span>
+                              <span className={styles.queueRowTitle}>
+                                {idObj.label}
+                                {idObj.config_json?.tagline ? ` · ${idObj.config_json.tagline}` : ''}
+                              </span>
                             </span>
+                          </span>
+                          <span className={styles.queueRowRight}>
+                            <span>{phraseCount} frasa terlarang</span>
+                            <span>v{idObj.version || 1}</span>
                             <span className={`${styles.badge} ${pass ? styles.badgeApproved : styles.badgeRejected}`}>
                               {pass ? 'AA Lulus' : 'Cek Kontras'}
                             </span>
-                          </div>
-                          <div className={styles.queueMeta}>
-                            <span>{idObj.identity_key}</span>
-                            <span>v{idObj.version || 1}</span>
-                          </div>
+                          </span>
                         </button>
                       );
                     })
                   )}
                 </div>
-              </aside>
+              </section>
 
-              <div className={styles.identityWorkspace}>
-                <form className={`${styles.panel} ${styles.panelElevated}`} onSubmit={handleSaveIdentity}>
-                  <div className={styles.panelHead}>
-                    <h3>{identityForm.id ? 'Sunting Carousel Identity' : 'Buat Carousel Identity Baru'}</h3>
-                    <span className={`${styles.badge} ${wcagAudit.passed ? styles.badgeApproved : styles.badgeRejected}`}>
-                      {wcagAudit.passed ? 'WCAG AA Lulus' : 'WCAG AA Gagal'}
-                    </span>
+              {/* BLOK 2: FORM PENGATURAN CAROUSEL IDENTITY */}
+              <form className={`${styles.panel} ${styles.panelElevated}`} onSubmit={handleSaveIdentity}>
+                <div className={styles.panelHead}>
+                  <h3>2. {identityForm.id ? 'Pengaturan Logo, Palet & Pagar Klaim' : 'Buat Carousel Identity Baru'}</h3>
+                  <span className={`${styles.badge} ${wcagAudit.passed ? styles.badgeApproved : styles.badgeRejected}`}>
+                    {wcagAudit.passed ? 'WCAG AA Lulus' : 'WCAG AA Gagal'}
+                  </span>
+                </div>
+
+                <div className={styles.formSection}>
+                  <div className={styles.logoPreviewBox}>
+                    <div className={styles.logoTileLg}>
+                      {identityForm.logo_url ? (
+                        <img src={identityForm.logo_url} width={48} height={48} alt="Preview logo dalam emblem tile putih" />
+                      ) : (
+                        <span style={{ color: '#0F2F56', fontWeight: 800, fontSize: '0.78rem' }}>LOGO</span>
+                      )}
+                    </div>
+                    <div className={styles.field} style={{ flex: 1 }}>
+                      <label htmlFor="idLogoUrlInput">URL Logo Resmi (emblem tile putih otomatis)</label>
+                      <input
+                        id="idLogoUrlInput"
+                        type="text"
+                        className="form-input"
+                        value={identityForm.logo_url}
+                        placeholder="/assets/carousel-logos/logo-brand.png"
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, logo_url: e.target.value }))}
+                      />
+                    </div>
                   </div>
 
-                  <div className={styles.formSection}>
-                    <div className={styles.logoPreviewBox}>
-                      <div className={styles.logoTileLg}>
-                        {identityForm.logo_url ? (
-                          <img src={identityForm.logo_url} width={48} height={48} alt="Preview logo dalam emblem tile putih" />
-                        ) : (
-                          <span style={{ color: '#0F2F56', fontWeight: 800, fontSize: '0.78rem' }}>LOGO</span>
-                        )}
-                      </div>
-                      <div className={styles.field} style={{ flex: 1 }}>
-                        <label htmlFor="idLogoUrlInput">URL Logo Resmi (emblem tile putih otomatis)</label>
-                        <input
-                          id="idLogoUrlInput"
-                          type="text"
-                          className="form-input"
-                          value={identityForm.logo_url}
-                          placeholder="/assets/carousel-logos/logo-brand.png"
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, logo_url: e.target.value }))}
-                        />
-                      </div>
-                    </div>
-
-                    <div className={styles.formGrid2}>
-                      <div className={styles.field}>
-                        <label htmlFor="idLabelInput">Nama Tampilan Brand</label>
-                        <input
-                          id="idLabelInput"
-                          type="text"
-                          required
-                          className="form-input"
-                          value={identityForm.label}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, label: e.target.value }))}
-                        />
-                      </div>
-                      <div className={styles.field}>
-                        <label htmlFor="idKeyInput">Identity Key (unik per tenant)</label>
-                        <input
-                          id="idKeyInput"
-                          type="text"
-                          required
-                          className={`form-input ${styles.hexInput}`}
-                          value={identityForm.identity_key}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, identity_key: e.target.value }))}
-                        />
-                      </div>
-                    </div>
-
-                    <div className={styles.formGrid2}>
-                      <div className={styles.field}>
-                        <label htmlFor="idBrandSelect">Brand</label>
-                        <select
-                          id="idBrandSelect"
-                          required
-                          className="form-select"
-                          value={identityForm.brand_id}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, brand_id: e.target.value }))}
-                        >
-                          <option value="">Pilih Brand</option>
-                          {brands.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.brand_name || b.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className={styles.field}>
-                        <label htmlFor="idLayoutSelect">Default Layout Template</label>
-                        <select
-                          id="idLayoutSelect"
-                          className="form-select"
-                          value={identityForm.default_layout_key}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, default_layout_key: e.target.value }))}
-                        >
-                          {(templates.length > 0 ? templates : [{ key: 'architectural_editorial_v1', aspect_ratio: '4:5' }]).map((t) => (
-                            <option key={t.key} value={t.key}>
-                              {t.key} ({t.aspect_ratio || '4:5'})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className={styles.formGrid2}>
-                      <div className={styles.field}>
-                        <label htmlFor="idTaglineInput">Tagline Header</label>
-                        <input
-                          id="idTaglineInput"
-                          type="text"
-                          className="form-input"
-                          value={identityForm.tagline}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, tagline: e.target.value }))}
-                        />
-                      </div>
-                      <div className={styles.field}>
-                        <label htmlFor="idEntityInput">Entitas Footer</label>
-                        <input
-                          id="idEntityInput"
-                          type="text"
-                          className="form-input"
-                          value={identityForm.entity}
-                          onChange={(e) => setIdentityForm((prev) => ({ ...prev, entity: e.target.value }))}
-                        />
-                      </div>
-                    </div>
-
+                  <div className={styles.formGrid2}>
                     <div className={styles.field}>
-                      <label>Palet Warna (Validasi WCAG AA &gt;= 4.5:1)</label>
-                      <div className={styles.formGrid2}>
-                        {PALETTE_FIELDS.map((pf) => {
-                          const val = identityForm.palette[pf.key] || '#000000';
-                          const validHex = /^#[0-9A-Fa-f]{6}$/.test(val) ? val : '#000000';
-                          return (
-                            <div key={pf.key} className={styles.field}>
-                              <label htmlFor={`color_${pf.key}`}>{pf.label}</label>
-                              <div className={styles.colorRow}>
-                                <input
-                                  type="color"
-                                  className={styles.colorPicker}
-                                  value={validHex}
-                                  aria-label={`Pilih warna ${pf.label}`}
-                                  onChange={(e) => handleColorChange(pf.key, e.target.value)}
-                                />
-                                <input
-                                  id={`color_${pf.key}`}
-                                  type="text"
-                                  maxLength={7}
-                                  className={`form-input ${styles.hexInput}`}
-                                  value={val}
-                                  onChange={(e) => handleColorChange(pf.key, e.target.value)}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <label htmlFor="idLabelInput">Nama Tampilan Brand</label>
+                      <input
+                        id="idLabelInput"
+                        type="text"
+                        required
+                        className="form-input"
+                        value={identityForm.label}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, label: e.target.value }))}
+                      />
                     </div>
-
                     <div className={styles.field}>
-                      <label htmlFor="newPhraseField">Frasa Terlarang (Claim Guard Server-Side)</label>
-                      <div className={styles.phraseList}>
-                        {identityForm.forbidden_phrases.map((phrase, idx) => (
-                          <span key={phrase + idx} className={styles.phraseChip}>
-                            <span>{phrase}</span>
-                            <button
-                              type="button"
-                              className={styles.phraseRemove}
-                              aria-label={`Hapus frasa ${phrase}`}
-                              onClick={() => handleRemovePhrase(idx)}
-                            >
-                              &times;
-                            </button>
-                          </span>
+                      <label htmlFor="idKeyInput">Identity Key (unik per tenant)</label>
+                      <input
+                        id="idKeyInput"
+                        type="text"
+                        required
+                        className={`form-input ${styles.hexInput}`}
+                        value={identityForm.identity_key}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, identity_key: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.formGrid2}>
+                    <div className={styles.field}>
+                      <label htmlFor="idBrandSelect">Brand</label>
+                      <select
+                        id="idBrandSelect"
+                        required
+                        className="form-select"
+                        value={identityForm.brand_id}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, brand_id: e.target.value }))}
+                      >
+                        <option value="">Pilih Brand</option>
+                        {brands.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.brand_name || b.name}
+                          </option>
                         ))}
-                      </div>
-                      <div className={styles.phraseAddRow}>
-                        <input
-                          id="newPhraseField"
-                          type="text"
-                          className="form-input"
-                          value={newPhrase}
-                          placeholder="Tambah frasa terlarang baru..."
-                          onChange={(e) => setNewPhrase(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddPhrase();
-                            }
-                          }}
-                        />
-                        <button type="button" className="btn btn-secondary" onClick={handleAddPhrase}>
-                          Tambah
-                        </button>
-                      </div>
+                      </select>
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="idLayoutSelect">Default Layout Template</label>
+                      <select
+                        id="idLayoutSelect"
+                        className="form-select"
+                        value={identityForm.default_layout_key}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, default_layout_key: e.target.value }))}
+                      >
+                        {(templates.length > 0 ? templates : [{ key: 'architectural_editorial_v1', aspect_ratio: '4:5' }]).map((t) => (
+                          <option key={t.key} value={t.key}>
+                            {t.key} ({t.aspect_ratio || '4:5'})
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
-                  <div className={styles.actionBar}>
-                    <span className={styles.gateNote}>
-                      {wcagAudit.passed
-                        ? 'Semua 6 pasangan warna lulus WCAG AA (>= 4.5:1).'
-                        : 'Simpan dikunci karena ada pasangan warna di bawah 4.5:1.'}
-                    </span>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled={savingIdentity || !wcagAudit.passed}
-                    >
-                      {savingIdentity ? 'Menyimpan...' : 'Simpan Identitas'}
-                    </button>
+                  <div className={styles.formGrid2}>
+                    <div className={styles.field}>
+                      <label htmlFor="idTaglineInput">Tagline Header</label>
+                      <input
+                        id="idTaglineInput"
+                        type="text"
+                        className="form-input"
+                        value={identityForm.tagline}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, tagline: e.target.value }))}
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="idEntityInput">Entitas Footer</label>
+                      <input
+                        id="idEntityInput"
+                        type="text"
+                        className="form-input"
+                        value={identityForm.entity}
+                        onChange={(e) => setIdentityForm((prev) => ({ ...prev, entity: e.target.value }))}
+                      />
+                    </div>
                   </div>
-                </form>
 
-                <div className={styles.panel}>
-                  <div className={styles.panelHead}>
-                    <h3>Audit Kontras WCAG AA</h3>
-                  </div>
-                  <div className={styles.formSection}>
-                    <div className={styles.wcagList}>
-                      {wcagAudit.checks.map((chk) => (
-                        <div key={chk.key} className={styles.wcagRow}>
-                          <div className={styles.wcagPair}>
-                            <span className={styles.wcagSwatch} style={{ color: chk.fg, background: chk.bg }}>
-                              Aa
-                            </span>
-                            <span>{chk.label}</span>
+                  <div className={styles.field}>
+                    <label>Palet Warna (Validasi WCAG AA &gt;= 4.5:1)</label>
+                    <div className={styles.formGrid2}>
+                      {PALETTE_FIELDS.map((pf) => {
+                        const val = identityForm.palette[pf.key] || '#000000';
+                        const validHex = /^#[0-9A-Fa-f]{6}$/.test(val) ? val : '#000000';
+                        return (
+                          <div key={pf.key} className={styles.field}>
+                            <label htmlFor={`color_${pf.key}`}>{pf.label}</label>
+                            <div className={styles.colorRow}>
+                              <input
+                                type="color"
+                                className={styles.colorPicker}
+                                value={validHex}
+                                aria-label={`Pilih warna ${pf.label}`}
+                                onChange={(e) => handleColorChange(pf.key, e.target.value)}
+                              />
+                              <input
+                                id={`color_${pf.key}`}
+                                type="text"
+                                maxLength={7}
+                                className={`form-input ${styles.hexInput}`}
+                                value={val}
+                                onChange={(e) => handleColorChange(pf.key, e.target.value)}
+                              />
+                            </div>
                           </div>
-                          <span className={`${styles.wcagRatio} ${chk.passed ? styles.wcagPass : styles.wcagFail}`}>
-                            {chk.ratio.toFixed(2)}:1 {chk.passed ? 'LULUS' : 'GAGAL'}
-                          </span>
-                        </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={styles.field}>
+                    <label htmlFor="newPhraseField">Frasa Terlarang (Claim Guard Server-Side)</label>
+                    <div className={styles.phraseList}>
+                      {identityForm.forbidden_phrases.map((phrase, idx) => (
+                        <span key={phrase + idx} className={styles.phraseChip}>
+                          <span>{phrase}</span>
+                          <button
+                            type="button"
+                            className={styles.phraseRemove}
+                            aria-label={`Hapus frasa ${phrase}`}
+                            onClick={() => handleRemovePhrase(idx)}
+                          >
+                            &times;
+                          </button>
+                        </span>
                       ))}
+                    </div>
+                    <div className={styles.phraseAddRow}>
+                      <input
+                        id="newPhraseField"
+                        type="text"
+                        className="form-input"
+                        value={newPhrase}
+                        placeholder="Tambah frasa terlarang baru..."
+                        onChange={(e) => setNewPhrase(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddPhrase();
+                          }
+                        }}
+                      />
+                      <button type="button" className="btn btn-secondary" onClick={handleAddPhrase}>
+                        Tambah
+                      </button>
                     </div>
                   </div>
                 </div>
-              </div>
+
+                <div className={styles.actionBar}>
+                  <span className={styles.gateNote}>
+                    {wcagAudit.passed
+                      ? 'Semua 6 pasangan warna lulus WCAG AA (>= 4.5:1).'
+                      : 'Simpan dikunci karena ada pasangan warna di bawah 4.5:1.'}
+                  </span>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={savingIdentity || !wcagAudit.passed}
+                  >
+                    {savingIdentity ? 'Menyimpan...' : 'Simpan Identitas'}
+                  </button>
+                </div>
+              </form>
+
+              {/* BLOK 3: AUDIT KONTRAS WCAG AA & PREVIEW SLIDE */}
+              <section className={styles.panel} aria-label="Audit kontras WCAG AA dan preview slide">
+                <div className={styles.panelHead}>
+                  <h3>3. Audit Kontras WCAG AA (&gt;= 4.5:1) &amp; Preview Slide</h3>
+                </div>
+                <div className={styles.formSection}>
+                  <div className={styles.wcagGrid}>
+                    {wcagAudit.checks.map((chk) => (
+                      <div key={chk.key} className={styles.wcagRow}>
+                        <div className={styles.wcagPair}>
+                          <span className={styles.wcagSwatch} style={{ color: chk.fg, background: chk.bg }}>
+                            Aa
+                          </span>
+                          <span>{chk.label}</span>
+                        </div>
+                        <span className={`${styles.wcagRatio} ${chk.passed ? styles.wcagPass : styles.wcagFail}`}>
+                          {chk.ratio.toFixed(2)}:1 {chk.passed ? 'LULUS' : 'GAGAL'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className={styles.field}>
+                    <label>Preview Langsung (Cover Gelap &amp; Edukasi Terang)</label>
+                    <div className={styles.livePreviewRow}>
+                      <div
+                        className={styles.miniSlide}
+                        style={{ background: previewPalette.dark_bg, color: '#FFFFFF' }}
+                      >
+                        <div className={styles.miniRibbon}>
+                          <span style={{ background: stripe1 }} />
+                          <span style={{ background: stripe2 }} />
+                          <span style={{ background: stripe3 }} />
+                        </div>
+                        <div className={styles.miniTop}>
+                          <div className={styles.miniBrandRow}>
+                            {identityForm.logo_url && (
+                              <span className={styles.miniLogoTile}>
+                                <img src={identityForm.logo_url} width={18} height={18} alt="Logo preview gelap" />
+                              </span>
+                            )}
+                            <span className={styles.miniWordmark}>{identityForm.label || 'BRAND'}</span>
+                          </div>
+                          <span style={{ fontSize: '0.54rem', color: previewPalette.dark_accent, fontWeight: 700 }}>
+                            01 / 05
+                          </span>
+                        </div>
+                        <div className={styles.miniContent}>
+                          <div className={styles.miniKicker} style={{ color: previewPalette.dark_accent }}>
+                            COVER
+                          </div>
+                          <div className={styles.miniTitle}>{identityForm.tagline || 'Judul Utama Carousel'}</div>
+                          <div
+                            className={styles.miniCta}
+                            style={{ background: previewPalette.dark_accent, color: previewPalette.dark_accent_ink }}
+                          >
+                            {identityForm.default_cta_title || 'Simpan & Cek Bio'}
+                          </div>
+                        </div>
+                        <div className={styles.miniFoot} style={{ color: previewPalette.dark_accent }}>
+                          <span>4:5</span>
+                          <span>Geser &rarr;</span>
+                        </div>
+                      </div>
+
+                      <div
+                        className={styles.miniSlide}
+                        style={{ background: previewPalette.paper_bg, color: previewPalette.ink }}
+                      >
+                        <div className={styles.miniRibbon}>
+                          <span style={{ background: stripe1 }} />
+                          <span style={{ background: stripe2 }} />
+                          <span style={{ background: stripe3 }} />
+                        </div>
+                        <div className={styles.miniTop}>
+                          <div className={styles.miniBrandRow}>
+                            {identityForm.logo_url && (
+                              <span className={styles.miniLogoTile}>
+                                <img src={identityForm.logo_url} width={18} height={18} alt="Logo preview terang" />
+                              </span>
+                            )}
+                            <span className={styles.miniWordmark}>{identityForm.label || 'BRAND'}</span>
+                          </div>
+                          <span style={{ fontSize: '0.54rem', color: previewPalette.muted, fontWeight: 700 }}>
+                            02 / 05
+                          </span>
+                        </div>
+                        <div className={styles.miniContent}>
+                          <div className={styles.miniKicker} style={{ color: previewPalette.light_accent }}>
+                            EDUKASI
+                          </div>
+                          <div className={styles.miniTitle}>Perbandingan &amp; Langkah</div>
+                          <div
+                            className={styles.miniCard}
+                            style={{
+                              border: `1px solid ${previewPalette.line || '#CBD5E1'}`,
+                              color: previewPalette.muted
+                            }}
+                          >
+                            Kontras teks dan latar diuji otomatis memenuhi WCAG AA (&gt;= 4.5:1).
+                          </div>
+                        </div>
+                        <div className={styles.miniFoot} style={{ color: previewPalette.muted }}>
+                          <span>4:5</span>
+                          <span>Geser &rarr;</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
             </section>
           )}
         </div>
