@@ -11,7 +11,7 @@ Dokumen ini menjadi pedoman wajib setiap perubahan pada template Remotion (`remo
 - **`9:16` (`meta_default`):** `top >= 108px`, `bottom >= 225px`, `side >= 64px` (`strict_reels`: `top >= 140px`, `bottom >= 270px`).
 - **`4:5`:** `top >= 52px`, `bottom >= 120px`, `side >= 60px`.
 - `SubtitlePill` wajib ditempatkan di dalam area safe-zone bawah dan tidak boleh menabrak tombol/kartu CTA akhir maupun viewport `phone_frame`.
-- `top_chip` pada mode `phone_frame` ditempatkan di atas bezel (`top: 180` pada `9:16`, `top: 68` pada `4:5`) tanpa menutup status bar bezel.
+- `top_chip` pada mode `phone_frame` ditempatkan di atas bezel (`top: 180` pada `9:16`, `top: 112` pada `4:5`) tanpa menutup status bar bezel ataupun `BrandHeaderBar`.
 
 ## 3. Aturan Font, Animasi, & Aksesibilitas
 - **Font Loading Guardrail:** Wajib memuat font Google resmi (`Plus Jakarta Sans` + `Inter`) lewat `@remotion/google-fonts` dengan mekanisme `waitUntilDone()` agar frame `0` tidak jatuh ke Arial / Times New Roman.

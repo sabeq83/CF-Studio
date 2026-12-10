@@ -33,7 +33,10 @@ import {
   getRemotionBundle,
   renderModularRemotionVideo
 } from '../lib/remotion-engine.js';
-import { runRemotionWorkerTick } from '../lib/remotion-worker.js';
+import {
+  runRemotionWorkerTick,
+  enrichStoryboardWithProductAssets
+} from '../lib/remotion-worker.js';
 import {
   enforceRemotionApprovalGate,
   resolveRemotionPayloadForSchedule
@@ -1027,6 +1030,33 @@ test('Remotion Pro Polish v1 Smoke Render: HybridClipOverlayV1 (clip + phone_fra
   } finally {
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
+});
+
+test('enrichStoryboardWithProductAssets skips auto-fill demo_clips for counter_card, brand_cta, outro_cta, and explicit backdrop_variant', () => {
+  const enriched = enrichStoryboardWithProductAssets(
+    {
+      scenes: [
+        { overlay_type: 'hook_card', title: 'Regular scene gets clip', voText: 'Scene reguler.' },
+        { overlay_type: 'counter_card', counter: { label: 'Margin', from: 0, to: 42, format: 'percent' }, voText: 'Counter scene.' },
+        { overlay_type: 'brand_cta', title: 'CTA Brand', voText: 'CTA scene.' },
+        { overlay_type: 'outro_cta', title: 'Outro', voText: 'Outro scene.' },
+        { overlay_type: 'chips', backdrop_variant: 'particles', chips: ['A', 'B'], voText: 'Backdrop scene.' }
+      ]
+    },
+    {
+      compositionKey: 'HybridClipOverlayV1',
+      purpose: 'paid_ad',
+      productCtx: {
+        demoClips: ['https://example.com/demo1.mp4', 'https://example.com/demo2.mp4']
+      }
+    }
+  );
+
+  assert.equal(enriched.scenes[0].clip_url, 'https://example.com/demo1.mp4');
+  assert.equal(enriched.scenes[1].clip_url, undefined);
+  assert.equal(enriched.scenes[2].clip_url, undefined);
+  assert.equal(enriched.scenes[3].clip_url, undefined);
+  assert.equal(enriched.scenes[4].clip_url, undefined);
 });
 
 test.after(async () => {

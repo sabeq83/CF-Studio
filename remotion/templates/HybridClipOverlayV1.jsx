@@ -34,8 +34,8 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, backdropVariant, topCh
 
   const isShort = Boolean(safeZone?.isShort);
   const pw = isShort ? 492 : 420;
-  const vh = isShort ? 960 : 832;
-  const py = isShort ? 266 : 142;
+  const vh = isShort ? 960 : 770;
+  const py = isShort ? 266 : 178;
 
   const chipBg = topChipTone === 'danger'
     ? '#A33F2B'
@@ -82,7 +82,7 @@ const PhoneFrameMediaLayer = ({ clipUrl, backdropClipUrl, backdropVariant, topCh
             position: 'absolute',
             left: 44,
             right: 44,
-            top: isShort ? 180 : 68,
+            top: isShort ? 180 : 112,
             display: 'flex',
             justifyContent: 'center',
             zIndex: 25
