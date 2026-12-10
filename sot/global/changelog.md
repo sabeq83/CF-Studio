@@ -1,5 +1,9 @@
 # Changelog
 
+## V2.82.1 — HybridClipOverlayV1 Phone Frame Mode & Top Chip (10/12/2026)
+- Tambah dukungan media_mode phone_frame, backdrop_clip_url, dan top_chip (4:5 & 9:16) di HybridClipOverlayV1
+- Tambah ALLOWED_MEDIA_MODES, validasi REMOTION_MEDIA_MODE_INVALID, audit Claim Guard top_chip, dan unit test render dual-ratio
+
 ## V2.82.0 — Mesin Carousel, Multi-Type Catalog, Static Ads & Remotion Modular v2 (10/12/2026)
 - Tambah Mesin Carousel 2 Lapis (architectural_editorial_v1 x carousel_identities), dukungan Repliz album, Claim Guard, WCAG AA, dan Hard Approval Gate
 - Tambah Multi-Type Product Catalog (physical_affiliate, digital_product, b2b_catalog) dengan guard lintas divisi serta Mesin Gambar Statis 4:5/1:1/9:16 dan ekspor Ad Creative Pack Drive
