@@ -16,7 +16,7 @@ function resolveAllowedBrandIds(user) {
   return Array.isArray(user?.assignedBrandIds) ? user.assignedBrandIds : [];
 }
 
-export const GET = withTenantContext(async (request, user) => {
+export const GET = withTenantContext(async (request, _context, user) => {
   try {
     const tenantId = getActiveTenantId();
     const qs = new URL(request.url).searchParams;
@@ -45,7 +45,7 @@ export const GET = withTenantContext(async (request, user) => {
   }
 });
 
-export const POST = withTenantContext(async (request, user) => {
+export const POST = withTenantContext(async (request, _context, user) => {
   try {
     const tenantId = getActiveTenantId();
     const body = await request.json();
