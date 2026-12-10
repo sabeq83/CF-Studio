@@ -28,7 +28,7 @@ export const POST = withTenantContext(async (req, { params }) => {
     }
 
     // 3. Generate Image on G-Labs
-    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_pro';
+    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_2';
 
     let productData = null;
     if (campaign.target_product_id) {

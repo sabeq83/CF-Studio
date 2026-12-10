@@ -474,8 +474,8 @@ export default function AutoPipelinePage() {
     activePresetConfig?.clip_duration ||
     4
   );
-  const rawVideoModel = activePresetConfig?.visual_engine?.video_model || activePresetConfig?.video_model || 'omni_flash';
-  const videoModelName = rawVideoModel === 'veo_31_lite' ? 'Google Veo (8s)' : 'Veo Omni Flash (4s)';
+  const rawVideoModel = activePresetConfig?.visual_engine?.video_model || activePresetConfig?.video_model || 'omni_flash_12';
+  const videoModelName = rawVideoModel === 'veo_31_lite' ? 'Google Veo (8s)' : 'Veo Omni Flash 1.2 (4s)';
   const bs = activePresetConfig?.basic_strategy || {};
   const wf = activePresetConfig?.workflow || {};
   const presetAudioEngineMode = wf.audio_engine_mode || bs.audio_engine_mode || 'minimax_tts';
@@ -6494,7 +6494,7 @@ export default function AutoPipelinePage() {
                             </div>
                           </td>
                           <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            {camp.format_klip || `${camp.target_clips_count || 8} Klip @ ${camp.clip_duration || 4}s (${camp.video_model || 'omni_flash'})`}
+                            {camp.format_klip || `${camp.target_clips_count || 8} Klip @ ${camp.clip_duration || 4}s (${camp.video_model || 'omni_flash_12'})`}
                           </td>
                           <td style={{ padding: '0.85rem 1rem' }}>
                             <span style={{

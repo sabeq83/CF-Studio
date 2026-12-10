@@ -5,7 +5,7 @@ import { captureCanonicalFormData } from '@/lib/campaign-configuration/capture';
 
 import { useState, useEffect } from 'react';
 import { resolvePlannerInstructions } from '@/lib/prompt-instructions';
-import { VIDEO_MODELS, getWordsPerClipOptions, getDefaultWordsPerClip } from '@/lib/words-per-clip-presets';
+import { VIDEO_MODELS, getWordsPerClipOptions, getDefaultWordsPerClip, isOmniFlashModel, normalizeUiVideoModel } from '@/lib/words-per-clip-presets';
 import VisualIdentitySelector from '../VisualIdentitySelector';
 import BridgeSegmentsEditor from './BridgeSegmentsEditor';
 import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
@@ -251,15 +251,15 @@ export default function PillarConfigurationForm({
     if (config.visual_engine) {
       setVisualStyle(config.visual_engine.visual_style || 'Cinematic');
       setVisualMode(config.visual_engine.visual_mode || 'hybrid_lock');
-      const mod = config.visual_engine.video_model || 'veo_31_lite';
+      const mod = normalizeUiVideoModel(config.visual_engine.video_model || 'veo_31_lite');
       setVideoModel(mod);
-      const dur = Number(config.visual_engine.clip_duration ?? (mod === 'omni_flash' ? 4 : 8));
+      const dur = Number(config.visual_engine.clip_duration ?? (isOmniFlashModel(mod) ? 4 : 8));
       setClipDuration(dur);
       setFaceVisibility(config.visual_engine.face_visibility || 'Faceless');
       setTargetClipsCount(Number(config.visual_engine.target_clips_count ?? 4));
       setWordsPerClip(config.visual_engine.words_per_clip || getDefaultWordsPerClip(dur));
       setAspectRatio(config.visual_engine.aspect_ratio || '9:16');
-      if (mod === 'omni_flash') {
+      if (isOmniFlashModel(mod)) {
         setTargetAi('Google Veo Omni Flash');
       } else if (mod === 'veo_31_lite') {
         setTargetAi('Google Veo (8s)');
@@ -628,7 +628,7 @@ export default function PillarConfigurationForm({
           mandatory_outro_line: mandatoryOutroLine,
           narrative_mode: narrativeMode,
           visual_style: visualStyle,
-          target_ai: videoModel === 'omni_flash' ? 'Google Veo Omni Flash' : targetAi,
+          target_ai: isOmniFlashModel(videoModel) ? 'Google Veo Omni Flash' : targetAi,
           video_model: videoModel,
           clip_duration: Number(clipDuration),
           aspect_ratio: aspectRatio,
@@ -1295,7 +1295,7 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit}>
                         onChange={e => {
                           const mod = e.target.value;
                           setVideoModel(mod);
-                          if (mod !== 'omni_flash' && clipDuration === 10) {
+                          if (!isOmniFlashModel(mod) && clipDuration === 10) {
                             setClipDuration(8);
                             setWordsPerClip(getDefaultWordsPerClip(8));
                           }
@@ -1322,8 +1322,8 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit}>
                         <option value={4}>4s per klip</option>
                         <option value={6}>6s per klip</option>
                         <option value={8}>8s per klip (Default)</option>
-                        {videoModel === 'omni_flash' && (
-                          <option value={10}>10s per klip (Khusus Omni Flash)</option>
+                        {isOmniFlashModel(videoModel) && (
+                          <option value={10}>10s per klip (Khusus Omni Flash 1.2)</option>
                         )}
                       </select>
                     </div>

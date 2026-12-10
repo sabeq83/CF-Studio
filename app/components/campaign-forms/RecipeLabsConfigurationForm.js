@@ -2435,7 +2435,7 @@ return (
                     <h5 style={{ color: 'var(--text-primary)', marginTop: 0, marginBottom: '6px', fontSize: '0.9rem' }}>1. Kampanye Static (Gambar & Resep)</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '0.8rem', margin: 0, color: 'var(--text-muted)' }}>
                       <li><strong>Output:</strong> Dokumen Resep (Markdown) + 4 Gambar T2I (Bahan mentah, Proses, Matang, Plating) + Grid Poster 2x2.</li>
-                      <li><strong>G-Labs:</strong> Menggunakan model <code>nano_banana_pro</code> (rasio 1:1) untuk merender visual instruksional yang estetis secara otomatis.</li>
+                      <li><strong>G-Labs:</strong> Menggunakan model default <code>nano_banana_2</code> (sesuai pengaturan G-Labs, rasio 1:1) untuk merender visual instruksional yang estetis secara otomatis.</li>
                       <li><strong>Nextcloud:</strong> Bundel resep diunggah ke folder <code>/{"{"}ParentFolder{"}"}/{"{"}Category{"}"}_{"{"}Title{"}"}</code>.</li>
                     </ul>
                   </div>

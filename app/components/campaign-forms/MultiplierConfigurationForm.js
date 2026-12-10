@@ -11,7 +11,7 @@ import { normalizeBridgePayload } from '@/lib/bridging/bridge-plan';
 import { resolveCampaignProductPhotoPath } from '@/lib/product-photo-policy';
 import { useEffect, useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS } from '@/lib/words-per-clip-presets';
+import { getWordsPerClipOptions, getDefaultWordsPerClip, VIDEO_MODELS, isOmniFlashModel, normalizeUiVideoModel } from '@/lib/words-per-clip-presets';
 import { GEMINI_VOICES, MINIMAX_VOICES, MINIMAX_ENGLISH_VOICES, getDefaultVoicePersona } from '@/lib/voice-constants';
 import { getDemographicOptions } from '@/lib/demographic-constants';
 import { formatWibDateTime } from '@/lib/date-wib';
@@ -234,7 +234,7 @@ function MultiplierLabPageContent({ mode = 'direct', onCapture, onSuccess, onCan
       setVisualStyle(config.visual_engine.visual_style || 'Cinematic');
       setRecipeVisualStyle(config.visual_engine.recipe_visual_style || 'default');
       setVisualMode(config.visual_engine.visual_mode || 'hybrid_lock');
-      setVideoModel(config.visual_engine.video_model || 'veo_31_lite');
+      setVideoModel(normalizeUiVideoModel(config.visual_engine.video_model || 'veo_31_lite'));
       const dur = Number(config.visual_engine.clip_duration ?? 8);
       setClipDuration(dur);
       setFaceVisibility(config.visual_engine.face_visibility || 'Faceless');
@@ -2506,7 +2506,7 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                           onChange={e => {
                             const mod = e.target.value;
                             setVideoModel(mod);
-                            if (mod !== 'omni_flash' && clipDuration === 10) {
+                            if (!isOmniFlashModel(mod) && clipDuration === 10) {
                               setClipDuration(8);
                               setWordsPerClip(getDefaultWordsPerClip(8));
                             }
@@ -2532,8 +2532,8 @@ const canonicalConfigurationForm0 = (<form onSubmit={handleSubmit} style={{ disp
                           <option value={4}>4s per klip</option>
                           <option value={6}>6s per klip</option>
                           <option value={8}>8s per klip (Default)</option>
-                          {videoModel === 'omni_flash' && (
-                            <option value={10}>10s per klip (Khusus Omni Flash)</option>
+                          {isOmniFlashModel(videoModel) && (
+                            <option value={10}>10s per klip (Khusus Omni Flash 1.2)</option>
                           )}
                         </select>
                       </div>

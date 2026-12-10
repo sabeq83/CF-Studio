@@ -266,7 +266,7 @@ test('Operator presets shopee_2clip_showcase_vo and shopee_2clip_showcase_no_vo 
   const voPreset = resolveOperatorPreset('shopee_2clip_showcase_vo');
   assert.equal(voPreset.basic_strategy.narrative_mode, 'Direct_Showcase');
   assert.equal(voPreset.visual_engine.target_clips_count, 2);
-  assert.equal(voPreset.visual_engine.video_model, 'omni_flash');
+  assert.equal(voPreset.visual_engine.video_model, 'omni_flash_12');
   assert.equal(voPreset.product_bridging.bridge_at_clip, 1);
   assert.equal(voPreset.product_bridging.bridge_duration_clips, 2);
 

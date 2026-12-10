@@ -79,7 +79,7 @@ export const POST = withTenantContext(async (req, { params }) => {
     const productBase64 = await resolveProductBase64({}, productData);
 
     // 3. Trigger image generation
-    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_pro';
+    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_2';
     const t2iResult = await generateImage({
       prompt: t2i_prompt,
       model: imageModel,

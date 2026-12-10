@@ -77,7 +77,7 @@ const fileToBase64 = (filePath) => {
 async function runItemRegenerateStartFramesBackground(itemId, campaign, item, newVideoPlan) {
   const db = getDb();
   try {
-    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_pro';
+    const imageModel = await getSetting('webhook_image_model') || 'nano_banana_2';
     
     let productBase64 = null;
     if (campaign.product_ref_image_path) {

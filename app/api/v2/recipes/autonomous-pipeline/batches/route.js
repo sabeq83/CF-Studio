@@ -96,7 +96,7 @@ export const GET = withTenantContext(async (request, _context, user) => {
           visual_identity_preset_id: c.visual_identity_preset_id || 'vi_default',
           operator_preset_key: pKey,
           bridging_summary: bridgeSummary,
-          format_klip: `${c.target_clips_count || 8} Klip @ ${c.clip_duration || 4}s (${c.video_model || 'omni_flash'})`,
+          format_klip: `${c.target_clips_count || 8} Klip @ ${c.clip_duration || 4}s (${c.video_model || 'omni_flash_12'})`,
           status: c.status || 'running',
           total_items: 1,
           target_detail_url: '/pillar-campaigns',
