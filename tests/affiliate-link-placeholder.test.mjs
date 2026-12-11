@@ -49,6 +49,19 @@ test('formatEnrichedCaption replaces {{AFFILIATE_LINK}} in place without duplica
   assert.equal(out, 'Resep cepat! Beli bahan asli di sini: https://s.shopee.co.id/abc123 #Herbal');
 });
 
+test('formatEnrichedCaption injects deterministic Shopee block before brand+product hashtags when placeholder was stripped', () => {
+  const out = formatEnrichedCaption({
+    originalCaption: 'Masak sehat lebih praktis di rumah.\n\n#nutribake #AstaMie #MealPrep #HomeCooking',
+    matchedProduct: {
+      product_name: 'Asta Gilingan Mie Manual Stainless Steel Pasta Maker',
+      affiliate_link: 'https://s.shopee.co.id/gSHVaCvfl'
+    }
+  });
+  assert.equal(out.includes('https://s.shopee.co.id/gSHVaCvfl'), true);
+  assert.equal(out.includes('🛒 Dapatkan Asta Gilingan Mie Manual Stainless Steel Pasta Maker original di Shopee:'), true);
+  assert.equal(out.endsWith('#nutribake #AstaMie #MealPrep #HomeCooking'), true);
+});
+
 test('normalizeSocialMediaPackage resolves {{AFFILIATE_LINK}} when product has link', () => {
   const pkg = normalizeSocialMediaPackage({
     title: 'Sarapan Oat',
